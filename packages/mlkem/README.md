@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/dajiaji/crystals-kyber-js/main/assets/webpqc-logo.png" alt="webpqc logo" width="200" />
+  <img src="https://raw.githubusercontent.com/dajiaji/webpqc/main/assets/webpqc-logo.png" alt="webpqc logo" width="200" />
 </p>
 
 <h1 align="center"> @webpqc/mlkem</h1>
@@ -7,13 +7,13 @@
 <div align="center">
 <a href="https://jsr.io/@webpqc/mlkem"><img src="https://jsr.io/badges/@webpqc/mlkem" alt="JSR"/></a>
 <a href="https://www.npmjs.com/package/mlkem"><img src="https://img.shields.io/npm/v/mlkem?color=%23EE3214" alt="NPM"/></a>
-<img src="https://github.com/dajiaji/crystals-kyber-js/actions/workflows/ci_browsers.yml/badge.svg" alt="Browser CI" />
-<img src="https://github.com/dajiaji/crystals-kyber-js/actions/workflows/ci_node.yml/badge.svg" alt="Node.js CI" />
-<img src="https://github.com/dajiaji/crystals-kyber-js/actions/workflows/ci_deno.yml/badge.svg" alt="Deno CI" />
-<img src="https://github.com/dajiaji/crystals-kyber-js/actions/workflows/ci_cloudflare.yml/badge.svg" alt="Cloudflare Workers CI" />
-<img src="https://github.com/dajiaji/crystals-kyber-js/actions/workflows/ci_bun.yml/badge.svg" alt="bun CI" />
-<a href="https://codecov.io/gh/dajiaji/crystals-kyber-js">
-  <img src="https://codecov.io/gh/dajiaji/crystals-kyber-js/branch/main/graph/badge.svg?token=7I7JGKDDJ2" alt="codecov" />
+<img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_browsers.yml/badge.svg" alt="Browser CI" />
+<img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_node.yml/badge.svg" alt="Node.js CI" />
+<img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_deno.yml/badge.svg" alt="Deno CI" />
+<img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_cloudflare.yml/badge.svg" alt="Cloudflare Workers CI" />
+<img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_bun.yml/badge.svg" alt="bun CI" />
+<a href="https://codecov.io/gh/dajiaji/webpqc">
+  <img src="https://codecov.io/gh/dajiaji/webpqc/branch/main/graph/badge.svg?token=7I7JGKDDJ2" alt="codecov" />
 </a>
 </div>
 
@@ -24,7 +24,7 @@ An ML-KEM (NIST FIPS 203) and CRYSTALS-KYBER implementation written in TypeScrip
 
 <div align="center">
 
-[Documentation for main](https://dajiaji.github.io/crystals-kyber-js/docs/main/)
+[Documentation for main](https://dajiaji.github.io/webpqc/docs/main/)
 
 </div>
 

@@ -67,14 +67,14 @@ await build({
       "An ML-DSA (NIST FIPS 204) implementation written in TypeScript for various JavaScript runtimes",
     repository: {
       type: "git",
-      url: "git+https://github.com/dajiaji/crystals-kyber-js.git",
+      url: "git+https://github.com/dajiaji/webpqc.git",
     },
     funding: {
       type: "github",
       url: "https://github.com/sponsors/dajiaji",
     },
     homepage:
-      "https://github.com/dajiaji/crystals-kyber-js/tree/main/packages/mldsa#readme",
+      "https://github.com/dajiaji/webpqc/tree/main/packages/mldsa#readme",
     license: "MIT",
     main: "./esm/mod.js",
     module: "./esm/mod.js",
@@ -103,7 +103,7 @@ await build({
     },
     author: "Ajitomi Daisuke",
     bugs: {
-      url: "https://github.com/dajiaji/crystals-kyber-js/issues",
+      url: "https://github.com/dajiaji/webpqc/issues",
     },
     // Scoped packages are private by default.
     ...(isScoped ? { publishConfig: { access: "public" } } : {}),
