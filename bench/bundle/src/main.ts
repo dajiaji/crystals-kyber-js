@@ -1,6 +1,6 @@
 /**
- * Bundle size benchmark for `@webpqc/mlkem`, `@webpqc/mldsa` and
- * `@webpqc/hqc`.
+ * Bundle size benchmark for `@webpqc/mlkem`, `@webpqc/mldsa`, `@webpqc/hqc`
+ * and `@webpqc/slhdsa`.
  *
  * For each parameter set, bundles a minimal "typical" application per
  * operation (key generation, encap / decap, sign / verify) with real-world
