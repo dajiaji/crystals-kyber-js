@@ -69,6 +69,10 @@ await build({
       type: "git",
       url: "git+https://github.com/dajiaji/crystals-kyber-js.git",
     },
+    funding: {
+      type: "github",
+      url: "https://github.com/sponsors/dajiaji",
+    },
     homepage:
       "https://github.com/dajiaji/crystals-kyber-js/tree/main/packages/mlkem#readme",
     license: "MIT",
