@@ -65,3 +65,11 @@ jobs:
           nohup bun src/index.js &
           sleep 3
           deno test --import-map=../../../../../npm/import_map.json hqc.spec.ts --allow-net --config=../../../../../deno.json
+      - name: Build test bundle for slhdsa
+        run: deno task minify:webpqc-slhdsa > packages/slhdsa/test/runtimes/slhdsa.js
+      - name: Run test for slhdsa
+        working-directory: ./packages/slhdsa/test/runtimes/bun
+        run: |
+          nohup bun src/index.js &
+          sleep 3
+          deno test --import-map=../../../../../npm/import_map.json slhdsa.spec.ts --allow-net --config=../../../../../deno.json

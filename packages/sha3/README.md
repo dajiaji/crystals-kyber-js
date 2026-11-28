@@ -21,16 +21,18 @@ Each package publishes its copies to JSR, though Git ignores them, with
 `"!src/sha3/"` in `publish.exclude` of its `deno.json`. Without it,
 `deno publish` fails rather than publishing a package without them.
 
-| File            | Contents                                                                                                     | Copied to               |
-| --------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| `src/keccak.ts` | The Keccak permutation and `KeccakCore`, a minimal sponge with no dependencies and no input validation.      | `mlkem`, `mldsa`, `hqc` |
-| `src/sha3.ts`   | `Keccak`, the validating hash interface on `KeccakCore`, and the hash functions (`sha3_256`, `shake256`, …). | `mlkem`, `hqc`          |
-| `src/utils.ts`  | Utilities for `sha3.ts`.                                                                                     | `mlkem`, `hqc`          |
+| File            | Contents                                                                                                     | Copied to                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `src/keccak.ts` | The Keccak permutation and `KeccakCore`, a minimal sponge with no dependencies and no input validation.      | `mlkem`, `mldsa`, `hqc`, `slhdsa` |
+| `src/sha3.ts`   | `Keccak`, the validating hash interface on `KeccakCore`, and the hash functions (`sha3_256`, `shake256`, …). | `mlkem`, `hqc`                    |
+| `src/utils.ts`  | Utilities for `sha3.ts`.                                                                                     | `mlkem`, `hqc`                    |
 
 The implementations of ML-KEM, ML-DSA and HQC use only `KeccakCore`, which keeps
-their bundles small. `@webpqc/mlkem` also exports the hash functions of
-`sha3.ts` for applications; a bundler drops them if an application does not use
-them. `hqc` has `sha3.ts` only for its tests.
+their bundles small. The one of SLH-DSA also calls the permutation `keccakP`
+directly, for the hashes of a single block which it spends almost all its time
+on. `@webpqc/mlkem` also exports the hash functions of `sha3.ts` for
+applications; a bundler drops them if an application does not use them. `hqc`
+has `sha3.ts` only for its tests.
 
 The tests are in
 [packages/mlkem/test/hashes.test.ts](../mlkem/test/hashes.test.ts). The list of

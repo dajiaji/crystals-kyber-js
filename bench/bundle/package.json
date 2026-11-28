@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Bundle size benchmark: ML-KEM, ML-DSA and HQC applications",
+  "description": "Bundle size benchmark: ML-KEM, ML-DSA, HQC and SLH-DSA applications",
   "engines": {
     "node": ">=24"
   },

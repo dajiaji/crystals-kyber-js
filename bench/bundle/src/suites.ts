@@ -4,8 +4,9 @@
  * Each library side is described as `[package, exportName]`.
  *
  * - `webpqc`: the packages of this repository, bundled from their sources.
- *   `@webpqc/mldsa` has a factory function per role: the signer does key
- *   generation and signing, and the verifier only verification.
+ *   `@webpqc/mldsa` and `@webpqc/slhdsa` have a factory function per role:
+ *   the signer does key generation and signing, and the verifier only
+ *   verification.
  * - `noble`: `@noble/post-quantum`, the pure JavaScript implementation which
  *   is most widely used. It does not implement HQC, so the HQC suites are
  *   measured for `@webpqc/hqc` only.
@@ -38,6 +39,7 @@ export interface Suite {
 const WEBPQC_ML_KEM = "@webpqc/mlkem";
 const WEBPQC_ML_DSA = "@webpqc/mldsa";
 const WEBPQC_HQC = "@webpqc/hqc";
+const WEBPQC_SLH_DSA = "@webpqc/slhdsa";
 
 /** ML-KEM.KeyGen_internal takes d || z. */
 const ML_KEM_SEED_SIZE = 64;
@@ -64,8 +66,28 @@ const hqc = (level: number) => (): Import => [
   `createHqc${level}`,
 ];
 
+/** A factory function per role, as ML-DSA. */
+const slhDsa = (name: string) => (role: Role): Import => [
+  WEBPQC_SLH_DSA,
+  `createSlhDsaShake${name}${role === "verify" ? "Verifier" : "Signer"}`,
+];
+
 const NOBLE_ML_KEM = "@noble/post-quantum/ml-kem.js";
 const NOBLE_ML_DSA = "@noble/post-quantum/ml-dsa.js";
+const NOBLE_SLH_DSA = "@noble/post-quantum/slh-dsa.js";
+
+/**
+ * slh_keygen_internal takes SK.seed || SK.prf || PK.seed, each of which has
+ * n octets: n is 16, 24 or 32 for the security category 1, 3 or 5.
+ */
+const slhDsaSuite = (name: string, n: number): Suite => ({
+  id: `slhdsashake${name}`,
+  label: `SLH-DSA-SHAKE-${name}`,
+  kind: "dsa",
+  seedSize: 3 * n,
+  webpqc: slhDsa(name),
+  noble: [NOBLE_SLH_DSA, `slh_dsa_shake_${name}`],
+});
 
 export const SUITES: readonly Suite[] = [
   {
@@ -137,4 +159,10 @@ export const SUITES: readonly Suite[] = [
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(5),
   },
+  slhDsaSuite("128s", 16),
+  slhDsaSuite("128f", 16),
+  slhDsaSuite("192s", 24),
+  slhDsaSuite("192f", 24),
+  slhDsaSuite("256s", 32),
+  slhDsaSuite("256f", 32),
 ];
