@@ -108,6 +108,12 @@ jobs:
           deno task minify:webpqc-hqc > packages/hqc/test/runtimes/browsers/pages/src/hqc.js
           mkdir pages/tests/hqc
           cp -rf packages/hqc/test/runtimes/browsers/pages/* pages/tests/hqc
+      - name: Build docs for slhdsa
+        run: |
+          (cd packages/slhdsa && typedoc --name "API reference for slhdsa/main" --out ../../pages/docs/slhdsa/main mod.ts)
+          deno task minify:webpqc-slhdsa > packages/slhdsa/test/runtimes/browsers/pages/src/slhdsa.js
+          mkdir pages/tests/slhdsa
+          cp -rf packages/slhdsa/test/runtimes/browsers/pages/* pages/tests/slhdsa
       - uses: peaceiris/actions-gh-pages@4f9cc6602d3f66b9c108549d475ec49e8ef4d45e # v4.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

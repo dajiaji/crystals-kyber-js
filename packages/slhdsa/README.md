@@ -19,6 +19,12 @@ An SLH-DSA (NIST FIPS 205) implementation written in TypeScript.<br>
 </div>
 <p></p>
 
+<div align="center">
+
+[Documentation for main](https://dajiaji.github.io/webpqc/docs/slhdsa/main/)
+
+</div>
+
 - ✅ SLH-DSA ([NIST FIPS 205](https://csrc.nist.gov/pubs/fips/205/final))
   support: the six parameter sets with SHAKE, SLH-DSA-SHAKE-128s, -128f, -192s,
   -192f, -256s and -256f.
@@ -36,13 +42,28 @@ An SLH-DSA (NIST FIPS 205) implementation written in TypeScript.<br>
   (the ACVP test vectors by NIST).
 
 > [!WARNING]
-> This package is under development and not published yet. The API may change,
-> and the implementation has not been audited.
+> This package is at an early stage. The API may change, and the implementation
+> has not been audited.
 
 > [!NOTE]
 > In the future, this package aims to use the native SLH-DSA defined by
 > [Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)
 > when available, and fall back to the TypeScript implementation otherwise.
+
+## Installation
+
+`@webpqc/slhdsa` is published on [JSR](https://jsr.io/@webpqc/slhdsa) and
+[npm](https://www.npmjs.com/package/@webpqc/slhdsa). It is an ESM-only package,
+and requires Node.js 20 or later.
+
+```sh
+# Node.js, Cloudflare Workers and Bun, using npm:
+npm install @webpqc/slhdsa
+# Node.js, Cloudflare Workers and Bun, using jsr:
+npx jsr add @webpqc/slhdsa
+# Deno:
+deno add jsr:@webpqc/slhdsa
+```
 
 ## Usage
 

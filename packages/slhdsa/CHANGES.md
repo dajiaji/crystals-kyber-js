@@ -2,7 +2,7 @@
 
 ## Version 0.0.1
 
-Not released yet
+Released 2026-11-29
 
 - Add SLH-DSA-SHAKE-128s, SLH-DSA-SHAKE-128f, SLH-DSA-SHAKE-192s,
   SLH-DSA-SHAKE-192f, SLH-DSA-SHAKE-256s and SLH-DSA-SHAKE-256f (NIST FIPS 205).
