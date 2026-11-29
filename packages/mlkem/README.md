@@ -5,6 +5,10 @@
 <h1 align="center"> @webpqc/mlkem</h1>
 
 <div align="center">
+An ML-KEM (NIST FIPS 203) and CRYSTALS-KYBER implementation written in TypeScript.<br>
+</div>
+
+<div align="center">
 <a href="https://jsr.io/@webpqc/mlkem"><img src="https://jsr.io/badges/@webpqc/mlkem" alt="JSR"/></a>
 <a href="https://www.npmjs.com/package/mlkem"><img src="https://img.shields.io/npm/v/mlkem?color=%23EE3214" alt="NPM"/></a>
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_browsers.yml/badge.svg" alt="Browser CI" />
@@ -17,9 +21,6 @@
 </a>
 </div>
 
-<div align="center">
-An ML-KEM (NIST FIPS 203) and CRYSTALS-KYBER implementation written in TypeScript.<br>
-</div>
 <p></p>
 
 <div align="center">

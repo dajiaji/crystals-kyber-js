@@ -5,6 +5,10 @@
 <h1 align="center">@webpqc/mldsa</h1>
 
 <div align="center">
+An ML-DSA (NIST FIPS 204) implementation written in TypeScript.<br>
+</div>
+
+<div align="center">
 <a href="https://jsr.io/@webpqc/mldsa"><img src="https://jsr.io/badges/@webpqc/mldsa" alt="JSR"/></a>
 <a href="https://www.npmjs.com/package/@webpqc/mldsa"><img src="https://img.shields.io/npm/v/@webpqc/mldsa?color=%23EE3214" alt="NPM"/></a>
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_browsers.yml/badge.svg" alt="Browser CI" />
@@ -14,9 +18,6 @@
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_bun.yml/badge.svg" alt="bun CI" />
 </div>
 
-<div align="center">
-An ML-DSA (NIST FIPS 204) implementation written in TypeScript.<br>
-</div>
 <p></p>
 
 <div align="center">
