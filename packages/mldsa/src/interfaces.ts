@@ -21,23 +21,26 @@ export interface MlDsaVerifyOptions {
 }
 
 /**
- * Interface for synchronous key generation and signing of ML-DSA.
+ * Interface for signing of ML-DSA with the private key which the instance
+ * holds.
  *
  * Use the async factory functions {@link createMlDsa44Signer},
  * {@link createMlDsa65Signer}, or {@link createMlDsa87Signer} to create
  * instances that implement this interface.
  */
 export interface MlDsaSignerInterface {
-  /** Generates a keypair [publicKey, privateKey]. */
-  generateKeyPair(): [Uint8Array, Uint8Array];
-  /** Derives a keypair [publicKey, privateKey] deterministically from a 32-octet seed. */
-  deriveKeyPair(seed: Uint8Array): [Uint8Array, Uint8Array];
   /** Signs a message: returns signature. */
-  sign(sk: Uint8Array, msg: Uint8Array, opts?: MlDsaSignOptions): Uint8Array;
+  sign(msg: Uint8Array, opts?: MlDsaSignOptions): Promise<Uint8Array>;
+  /**
+   * Erases the private key which the instance holds. `sign` rejects after
+   * this.
+   */
+  destroy(): void;
 }
 
 /**
- * Interface for synchronous verification of ML-DSA.
+ * Interface for verification of ML-DSA with the public key which the
+ * instance holds.
  *
  * Use the async factory functions {@link createMlDsa44Verifier},
  * {@link createMlDsa65Verifier}, or {@link createMlDsa87Verifier} to create
@@ -45,11 +48,10 @@ export interface MlDsaSignerInterface {
  * verifies signatures does not bundle the code for signing.
  */
 export interface MlDsaVerifierInterface {
-  /** Verifies a signature: returns true if the signature is valid. */
+  /** Verifies a signature: resolves to true if the signature is valid. */
   verify(
-    pk: Uint8Array,
     sig: Uint8Array,
     msg: Uint8Array,
     opts?: MlDsaVerifyOptions,
-  ): boolean;
+  ): Promise<boolean>;
 }

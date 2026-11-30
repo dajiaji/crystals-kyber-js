@@ -1,12 +1,15 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
 import { MlDsaError } from "../mod.ts";
 import {
-  createTestableMlDsa,
+  getSuite,
   hexToBytes,
+  type MlDsaSuite,
   PARAMETER_SETS,
+  signMu,
   testVectorPath,
+  verifyMu,
 } from "./utils.ts";
 
 // The vectors published by Project Wycheproof (C2SP/wycheproof), which
@@ -73,10 +76,10 @@ PARAMETER_SETS.forEach((parameterSet) =>
       kind: string,
       getPrivateKey: (
         group: SignGroup,
-        deriveKeyPair: (seed: Uint8Array) => [Uint8Array, Uint8Array],
-      ) => Uint8Array,
+        suite: MlDsaSuite,
+      ) => Promise<Uint8Array>,
     ) {
-      const ctx = await createTestableMlDsa(parameterSet);
+      const suite = getSuite(parameterSet);
       const file = await load<SignGroup>(parameterSet, kind);
       let count = 0;
       let invalid = 0;
@@ -91,10 +94,12 @@ PARAMETER_SETS.forEach((parameterSet) =>
           count++;
           if (t.result === "invalid") {
             invalid++;
-            assertThrows(
-              () => {
-                const sk = getPrivateKey(group, (s) => ctx.deriveKeyPair(s));
-                ctx.sign(sk, hexToBytes(t.msg as string), {
+            // a malformed private key is rejected when the signer is created
+            await assertRejects(
+              async () => {
+                const sk = await getPrivateKey(group, suite);
+                const signer = await suite.createSigner(sk);
+                await signer.sign(hexToBytes(t.msg as string), {
                   context,
                   seed: rnd,
                 });
@@ -105,19 +110,26 @@ PARAMETER_SETS.forEach((parameterSet) =>
             );
             continue;
           }
-          const sk = getPrivateKey(group, (s) => ctx.deriveKeyPair(s));
-          const pk = hexToBytes(group.publicKey as string);
+          const sk = await getPrivateKey(group, suite);
+          const signer = await suite.createSigner(sk);
+          const verifier = await suite.createVerifier(
+            hexToBytes(group.publicKey as string),
+          );
           if (t.msg !== undefined) {
             const msg = hexToBytes(t.msg);
-            const sig = ctx.sign(sk, msg, { context, seed: rnd });
+            const sig = await signer.sign(msg, { context, seed: rnd });
             assertEquals(sig, expected, label);
-            assertEquals(ctx.verify(pk, sig, msg, { context }), true, label);
+            assertEquals(
+              await verifier.verify(sig, msg, { context }),
+              true,
+              label,
+            );
           }
           if (t.mu !== undefined) {
             const mu = hexToBytes(t.mu);
-            const sig = ctx.signMu(sk, mu, rnd);
+            const sig = signMu(signer, mu, rnd);
             assertEquals(sig, expected, label);
-            assertEquals(ctx.verifyMu(pk, sig, mu), true, label);
+            assertEquals(verifyMu(verifier, sig, mu), true, label);
           }
         }
       }
@@ -128,8 +140,11 @@ PARAMETER_SETS.forEach((parameterSet) =>
     }
 
     it("should pass the sign_seed tests", async () => {
-      await runSignTests("sign_seed", (group, deriveKeyPair) => {
-        const [pk, sk] = deriveKeyPair(hexToBytes(group.privateSeed as string));
+      // the seed is the private key
+      await runSignTests("sign_seed", async (group, suite) => {
+        const [pk, sk] = await suite.deriveKeyPair(
+          hexToBytes(group.privateSeed as string),
+        );
         assertEquals(pk, hexToBytes(group.publicKey as string));
         return sk;
       });
@@ -138,17 +153,36 @@ PARAMETER_SETS.forEach((parameterSet) =>
     it("should pass the sign_noseed tests", async () => {
       await runSignTests(
         "sign_noseed",
-        (group) => hexToBytes(group.privateKey as string),
+        // the private key in the expanded form
+        (group) => Promise.resolve(hexToBytes(group.privateKey as string)),
       );
     });
 
     it("should pass the verify tests", async () => {
-      const ctx = await createTestableMlDsa(parameterSet);
+      const suite = getSuite(parameterSet);
       const file = await load<VerifyGroup>(parameterSet, "verify");
       let count = 0;
       let invalid = 0;
       for (const group of file.testGroups) {
         const pk = hexToBytes(group.publicKey);
+        if (pk.length !== suite.pk) {
+          // A public key of an incorrect length is rejected when the
+          // verifier is created, so there is nothing to verify with.
+          await assertRejects(
+            () => suite.createVerifier(pk),
+            MlDsaError,
+            "invalid public key",
+          );
+          for (const t of group.tests) {
+            const label = `tcId ${t.tcId}: ${t.comment}`;
+            assertEquals(t.result, "invalid", label);
+            assertEquals(t.flags, ["IncorrectPublicKeyLength"], label);
+            invalid++;
+            count++;
+          }
+          continue;
+        }
+        const verifier = await suite.createVerifier(pk);
         for (const t of group.tests) {
           const label = `tcId ${t.tcId}: ${t.comment}`;
           const context = t.ctx === undefined ? undefined : hexToBytes(t.ctx);
@@ -157,16 +191,16 @@ PARAMETER_SETS.forEach((parameterSet) =>
           if (t.flags.includes("InvalidContext")) {
             // Only a context that is too long is reported as an error.
             assertEquals(t.result, "invalid", label);
-            assertThrows(
-              () => ctx.verify(pk, sig, msg, { context }),
+            await assertRejects(
+              () => verifier.verify(sig, msg, { context }),
               MlDsaError,
               "context must be at most 255 bytes in length",
               label,
             );
           } else {
-            // Anything else, including a public key or a signature of an
-            // incorrect length, has to give false without throwing.
-            const actual = ctx.verify(pk, sig, msg, { context });
+            // Anything else, including a signature of an incorrect length,
+            // has to give false without rejecting.
+            const actual = await verifier.verify(sig, msg, { context });
             assertEquals(actual, t.result === "valid", label);
           }
           if (t.result === "invalid") invalid++;

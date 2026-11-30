@@ -21,7 +21,7 @@ import {
   WOTS_PK,
 } from "./address.ts";
 import type { SlhDsaParams } from "./params.ts";
-import { assertBytes } from "./utils.ts";
+import { assertBytes, byteLengthOf } from "./utils.ts";
 
 const SHAKE256_RATE = 136;
 const KECCAK_STATE_SIZE = 200;
@@ -140,10 +140,17 @@ export class SlhDsaBase {
       return EMPTY;
     }
     assertBytes(ctx, "context");
-    if (ctx.byteLength > MAX_CONTEXT_SIZE) {
+    if (byteLengthOf(ctx) > MAX_CONTEXT_SIZE) {
       throw new Error("context must be at most 255 bytes in length");
     }
-    return ctx;
+    // A copy as a plain Uint8Array, so that the length which is encoded
+    // before the context is the number of the octets which are hashed,
+    // whatever `length` or `byteLength` a subclass of Uint8Array reports.
+    const copy = new Uint8Array(ctx);
+    if (copy.byteLength > MAX_CONTEXT_SIZE) {
+      throw new Error("context must be at most 255 bytes in length");
+    }
+    return copy;
   }
 
   /**
@@ -151,7 +158,7 @@ export class SlhDsaBase {
    * Algorithm 22 and 24), as the parts to be hashed one after another.
    */
   protected _formatMessage(msg: Uint8Array, ctx: Uint8Array): Uint8Array[] {
-    return [Uint8Array.of(0, ctx.byteLength), ctx, msg];
+    return [Uint8Array.of(0, byteLengthOf(ctx)), ctx, msg];
   }
 
   /** Wipes what an operation left behind in the working buffers. */

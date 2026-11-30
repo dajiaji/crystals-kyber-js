@@ -35,6 +35,16 @@ const typedArrayByteLength =
     )!.get as (this: unknown) => number)();
 
 /**
+ * The number of the elements which a Uint8Array really has, whatever
+ * `byteLength` a subclass of it reports. The length of a key, a seed or a
+ * signature is validated with it, as the elements are what is copied and
+ * read afterwards.
+ */
+export function byteLengthOf(value: Uint8Array): number {
+  return typedArrayByteLength.call(value);
+}
+
+/**
  * Asserts that an argument is a Uint8Array which still has its elements.
  *
  * Another type such as ArrayBuffer has `byteLength` but no elements to read,

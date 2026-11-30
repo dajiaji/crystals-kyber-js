@@ -71,30 +71,34 @@ deno add jsr:@webpqc/slhdsa
 import {
   createSlhDsaShake128sSigner,
   createSlhDsaShake128sVerifier,
+  generateSlhDsaShake128sKeyPair,
 } from "@webpqc/slhdsa";
 
-// Create a pre-initialized signer, which generates keys and signs.
-// There is one for each parameter set, e.g. createSlhDsaShake256fSigner.
-const signer = await createSlhDsaShake128sSigner();
-
-// The signer generates a key pair.
-const [pk, sk] = signer.generateKeyPair();
+// Generate a key pair.
+// There are the functions for each parameter set, e.g.
+// generateSlhDsaShake256fKeyPair.
+const [pk, sk] = await generateSlhDsaShake128sKeyPair();
 //// Deterministic key generation is also supported
 // const seed = new Uint8Array(48); // 3n octets: SK.seed || SK.prf || PK.seed
 // globalThis.crypto.getRandomValues(seed);
-// const [pk, sk] = signer.deriveKeyPair(seed);
+// const [pk, sk] = await deriveSlhDsaShake128sKeyPair(seed);
 
-// The signer signs a message with sk.
+// Create a signer which holds sk, and sign messages with it.
+const signer = await createSlhDsaShake128sSigner(sk);
 const msg = new TextEncoder().encode("hello world");
-const sig = signer.sign(sk, msg);
+const sig = await signer.sign(msg);
 
-// Create a pre-initialized verifier, which only verifies.
-const verifier = await createSlhDsaShake128sVerifier();
+// Erase the private key which the signer holds, when it is no longer needed.
+signer.destroy();
 
-// The verifier verifies the signature with pk.
-const ok = verifier.verify(pk, sig, msg);
+// Create a verifier which holds pk, and verify signatures with it.
+const verifier = await createSlhDsaShake128sVerifier(pk);
+const ok = await verifier.verify(sig, msg);
 // ok === true
 ```
+
+A signer and a verifier hold a copy of the key which they are created with, and
+are used for any number of messages. All the operations return a promise.
 
 ### Context string
 
@@ -105,16 +109,17 @@ has to pass the same one.
 import {
   createSlhDsaShake128fSigner,
   createSlhDsaShake128fVerifier,
+  generateSlhDsaShake128fKeyPair,
 } from "@webpqc/slhdsa";
 
-const signer = await createSlhDsaShake128fSigner();
-const verifier = await createSlhDsaShake128fVerifier();
-const [pk, sk] = signer.generateKeyPair();
+const [pk, sk] = await generateSlhDsaShake128fKeyPair();
+const signer = await createSlhDsaShake128fSigner(sk);
+const verifier = await createSlhDsaShake128fVerifier(pk);
 const msg = new TextEncoder().encode("hello world");
 const context = new TextEncoder().encode("my protocol v1");
 
-const sig = signer.sign(sk, msg, { context });
-const ok = verifier.verify(pk, sig, msg, { context });
+const sig = await signer.sign(msg, { context });
+const ok = await verifier.verify(sig, msg, { context });
 // ok === true
 ```
 
@@ -126,13 +131,16 @@ FIPS 205, which uses no randomness. Passing an n-octet `seed` (`addrnd` in FIPS
 205) in place of it makes the hedged variant reproducible.
 
 ```ts
-import { createSlhDsaShake128fSigner } from "@webpqc/slhdsa";
+import {
+  createSlhDsaShake128fSigner,
+  generateSlhDsaShake128fKeyPair,
+} from "@webpqc/slhdsa";
 
-const signer = await createSlhDsaShake128fSigner();
-const [_pk, sk] = signer.generateKeyPair();
+const [_pk, sk] = await generateSlhDsaShake128fKeyPair();
+const signer = await createSlhDsaShake128fSigner(sk);
 const msg = new TextEncoder().encode("hello world");
 
-const sig = signer.sign(sk, msg, { deterministic: true });
+const sig = await signer.sign(msg, { deterministic: true });
 ```
 
 ## Parameter sets
@@ -152,11 +160,11 @@ the size of a hash value.
 | SLH-DSA-SHAKE-256f | 5                 | 32 | 64         | 128         | 49856     |
 
 SLH-DSA is slow by design, as a signature is made of millions of hash
-computations with the `s` parameter sets. As the operations are synchronous,
-signing with them blocks the thread for seconds: run it in a worker where that
-matters. Verification is fast with all the parameter sets. The times below are
-rough ones on a laptop, to show the orders of magnitude; `deno task bench`
-measures them, next to the ones of
+computations with the `s` parameter sets. The operations return a promise, but
+they are computed on the calling thread for now, so signing with them blocks the
+thread for seconds: run it in a worker where that matters. Verification is fast
+with all the parameter sets. The times below are rough ones on a laptop, to show
+the orders of magnitude; `deno task bench` measures them, next to the ones of
 [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum).
 
 | Parameter set      | Key generation | Signing | Verification |
@@ -170,42 +178,50 @@ measures them, next to the ones of
 
 ## API
 
-The factory functions return a promise of an instance whose operations are
-synchronous. There are two kinds of them for each parameter set, so that a
-bundler includes only the code of the role which an application uses:
+All the functions and the methods below, except `destroy`, return a promise.
+There are four functions for each parameter set, e.g. for SLH-DSA-SHAKE-128s:
 
-| Factory function                                                          | Returns                   |
-| ------------------------------------------------------------------------- | ------------------------- |
-| `createSlhDsaShake128sSigner()`, ..., `createSlhDsaShake256fSigner()`     | `SlhDsaSignerInterface`   |
-| `createSlhDsaShake128sVerifier()`, ..., `createSlhDsaShake256fVerifier()` | `SlhDsaVerifierInterface` |
+| Function                             | Resolves to                                                 |
+| ------------------------------------ | ----------------------------------------------------------- |
+| `generateSlhDsaShake128sKeyPair()`   | A key pair `[publicKey, privateKey]`.                       |
+| `deriveSlhDsaShake128sKeyPair(seed)` | A key pair `[publicKey, privateKey]` from a 3n-octet seed.  |
+| `createSlhDsaShake128sSigner(sk)`    | `SlhDsaSignerInterface`, which holds the private key `sk`.  |
+| `createSlhDsaShake128sVerifier(pk)`  | `SlhDsaVerifierInterface`, which holds the public key `pk`. |
 
-| Interface                 | Method                        | Description                                                        |
-| ------------------------- | ----------------------------- | ------------------------------------------------------------------ |
-| `SlhDsaSignerInterface`   | `generateKeyPair()`           | Generates a key pair `[publicKey, privateKey]`.                    |
-| `SlhDsaSignerInterface`   | `deriveKeyPair(seed)`         | Derives a key pair `[publicKey, privateKey]` from a 3n-octet seed. |
-| `SlhDsaSignerInterface`   | `sign(sk, msg, opts?)`        | Signs a message and returns the signature.                         |
-| `SlhDsaVerifierInterface` | `verify(pk, sig, msg, opts?)` | Verifies a signature and returns `true` if it is valid.            |
+The signer is separated from the verifier, so that a bundler includes only the
+code of the role which an application uses.
 
-The seed of `deriveKeyPair` is `SK.seed || SK.prf || PK.seed` of FIPS 205, each
-of which has n octets. The private key is
-`SK.seed || SK.prf || PK.seed ||
-PK.root`, and the public key is
+| Interface                 | Method                    | Description                                                 |
+| ------------------------- | ------------------------- | ----------------------------------------------------------- |
+| `SlhDsaSignerInterface`   | `sign(msg, opts?)`        | Signs a message and resolves to the signature.              |
+| `SlhDsaSignerInterface`   | `destroy()`               | Erases the private key which the signer holds.              |
+| `SlhDsaVerifierInterface` | `verify(sig, msg, opts?)` | Verifies a signature and resolves to `true` if it is valid. |
+
+The seed of `deriveSlhDsaShake*KeyPair` is `SK.seed || SK.prf || PK.seed` of
+FIPS 205, each of which has n octets. The private key is
+`SK.seed || SK.prf || PK.seed || PK.root`, and the public key is
 `PK.seed || PK.root`.
 
-`verify` returns `false` for an invalid signature, and also for a signature or a
-public key of an incorrect length. The methods throw `SlhDsaError` for any other
-invalid argument: one which is not a `Uint8Array`, a private key of an incorrect
-length, a context string longer than 255 octets, or a seed of an incorrect
+A signer and a verifier hold a copy of the key, so what is done with the
+`Uint8Array` given has no effect on them afterwards. `destroy` overwrites the
+copy of the private key with zeros, and `sign` rejects after it. It does not
+touch the private key of the caller.
+
+`verify` resolves to `false` for an invalid signature, and also for a signature
+of an incorrect length. The functions and the methods reject with `SlhDsaError`
+for any other invalid argument: one which is not a `Uint8Array`, a private key
+or a public key of an incorrect length (when the signer or the verifier is
+created), a context string longer than 255 octets, or a seed of an incorrect
 length. A `Uint8Array` which has lost its elements is also such an argument: one
 whose buffer was detached, e.g. transferred to a worker, or resized so that the
 view is out of bounds. It would otherwise be taken for an empty message or
 context string.
 
-`sign` also throws `SlhDsaError` if the root which it computes does not match
-the `PK.root` of the private key. The root is the one of the hypertree, which
-the last step of signing computes anyway from `SK.seed` and `PK.seed`, so the
-check costs nothing. It detects a private key in which these three parts do not
-belong together, e.g. one of another parameter set of the same security
+`sign` also rejects with `SlhDsaError` if the root which it computes does not
+match the `PK.root` of the private key. The root is the one of the hypertree,
+which the last step of signing computes anyway from `SK.seed` and `PK.seed`, so
+the check costs nothing. It detects a private key in which these three parts do
+not belong together, e.g. one of another parameter set of the same security
 category, which has the same length. It is not an integrity check of the whole
 private key: `SK.prf` is not a part of the computation, so a change in it is not
 detected, and gives signatures which are still valid.

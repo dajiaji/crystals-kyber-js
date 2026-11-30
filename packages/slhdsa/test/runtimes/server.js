@@ -1,16 +1,28 @@
 import {
-  createSlhDsaShake128sSigner,
-  createSlhDsaShake128sVerifier,
   createSlhDsaShake128fSigner,
   createSlhDsaShake128fVerifier,
-  createSlhDsaShake192sSigner,
-  createSlhDsaShake192sVerifier,
+  createSlhDsaShake128sSigner,
+  createSlhDsaShake128sVerifier,
   createSlhDsaShake192fSigner,
   createSlhDsaShake192fVerifier,
-  createSlhDsaShake256sSigner,
-  createSlhDsaShake256sVerifier,
+  createSlhDsaShake192sSigner,
+  createSlhDsaShake192sVerifier,
   createSlhDsaShake256fSigner,
   createSlhDsaShake256fVerifier,
+  createSlhDsaShake256sSigner,
+  createSlhDsaShake256sVerifier,
+  deriveSlhDsaShake128fKeyPair,
+  deriveSlhDsaShake128sKeyPair,
+  deriveSlhDsaShake192fKeyPair,
+  deriveSlhDsaShake192sKeyPair,
+  deriveSlhDsaShake256fKeyPair,
+  deriveSlhDsaShake256sKeyPair,
+  generateSlhDsaShake128fKeyPair,
+  generateSlhDsaShake128sKeyPair,
+  generateSlhDsaShake192fKeyPair,
+  generateSlhDsaShake192sKeyPair,
+  generateSlhDsaShake256fKeyPair,
+  generateSlhDsaShake256sKeyPair,
 } from "./slhdsa.js";
 
 function compare(x, y) {
@@ -30,12 +42,42 @@ function compare(x, y) {
 }
 
 const SUITES = {
-  "/shake128s": [createSlhDsaShake128sSigner, createSlhDsaShake128sVerifier],
-  "/shake128f": [createSlhDsaShake128fSigner, createSlhDsaShake128fVerifier],
-  "/shake192s": [createSlhDsaShake192sSigner, createSlhDsaShake192sVerifier],
-  "/shake192f": [createSlhDsaShake192fSigner, createSlhDsaShake192fVerifier],
-  "/shake256s": [createSlhDsaShake256sSigner, createSlhDsaShake256sVerifier],
-  "/shake256f": [createSlhDsaShake256fSigner, createSlhDsaShake256fVerifier],
+  "/shake128s": [
+    generateSlhDsaShake128sKeyPair,
+    deriveSlhDsaShake128sKeyPair,
+    createSlhDsaShake128sSigner,
+    createSlhDsaShake128sVerifier,
+  ],
+  "/shake128f": [
+    generateSlhDsaShake128fKeyPair,
+    deriveSlhDsaShake128fKeyPair,
+    createSlhDsaShake128fSigner,
+    createSlhDsaShake128fVerifier,
+  ],
+  "/shake192s": [
+    generateSlhDsaShake192sKeyPair,
+    deriveSlhDsaShake192sKeyPair,
+    createSlhDsaShake192sSigner,
+    createSlhDsaShake192sVerifier,
+  ],
+  "/shake192f": [
+    generateSlhDsaShake192fKeyPair,
+    deriveSlhDsaShake192fKeyPair,
+    createSlhDsaShake192fSigner,
+    createSlhDsaShake192fVerifier,
+  ],
+  "/shake256s": [
+    generateSlhDsaShake256sKeyPair,
+    deriveSlhDsaShake256sKeyPair,
+    createSlhDsaShake256sSigner,
+    createSlhDsaShake256sVerifier,
+  ],
+  "/shake256f": [
+    generateSlhDsaShake256fKeyPair,
+    deriveSlhDsaShake256fKeyPair,
+    createSlhDsaShake256fSigner,
+    createSlhDsaShake256fVerifier,
+  ],
 };
 
 export async function testServer(request) {
@@ -45,33 +87,35 @@ export async function testServer(request) {
   if (suite === undefined) {
     return new Response("ng: invalid path", { status: 404 });
   }
-  const [createSigner, createVerifier] = suite;
+  const [generateKeyPair, deriveKeyPair, createSigner, createVerifier] =
+    suite;
   try {
     // generateKeyPair/sign/verify with a context string. There is only one
     // signature, as signing takes seconds with the "s" parameter sets.
-    const signer = await createSigner();
-    const [pk, sk] = signer.generateKeyPair();
+    const [pk, sk] = await generateKeyPair();
+    const signer = await createSigner(sk);
     const msg = new TextEncoder().encode("hello world");
     const context = new TextEncoder().encode("context");
-    const sig = signer.sign(sk, msg, { context });
-    const verifier = await createVerifier();
-    if (!verifier.verify(pk, sig, msg, { context })) {
+    const sig = await signer.sign(msg, { context });
+    signer.destroy();
+    const verifier = await createVerifier(pk);
+    if (!(await verifier.verify(sig, msg, { context }))) {
       throw new Error("The signature was rejected.");
     }
     if (
-      verifier.verify(pk, sig, new TextEncoder().encode("hello world!"), {
+      await verifier.verify(sig, new TextEncoder().encode("hello world!"), {
         context,
       })
     ) {
       throw new Error("The signature was accepted for another message.");
     }
-    if (verifier.verify(pk, sig, msg)) {
+    if (await verifier.verify(sig, msg)) {
       throw new Error("The signature was accepted without its context.");
     }
 
     // deriveKeyPair: the first three quarters of a private key are the seed
     // which it is derived from (SK.seed || SK.prf || PK.seed).
-    const [dPk, dSk] = signer.deriveKeyPair(sk.slice(0, sk.length / 4 * 3));
+    const [dPk, dSk] = await deriveKeyPair(sk.slice(0, sk.length / 4 * 3));
     if (!compare(dPk, pk) || !compare(dSk, sk)) {
       throw new Error("The derived keypair mismatches the generated one.");
     }

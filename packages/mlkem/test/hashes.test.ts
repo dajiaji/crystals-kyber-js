@@ -334,6 +334,37 @@ describe("Keccak XOF continuation", () => {
   });
 });
 
+describe("Keccak input length", () => {
+  // A Uint8Array which reports another number of elements than it has.
+  class FakeLength extends Uint8Array {
+    #reported: number;
+    constructor(size: number, reported: number) {
+      super(size);
+      this.#reported = reported;
+    }
+    override get length(): number {
+      return this.#reported;
+    }
+  }
+
+  it("absorbs all the octets which the input has", () => {
+    const digest = (data: Uint8Array): Uint8Array =>
+      new Keccak(136, 0x1f, 32, true).updateUnsafe(data).writeIntoUnsafe(
+        new Uint8Array(32),
+      );
+    // shorter than a block, a block, and longer than a block
+    for (const size of [0, 1, 135, 136, 137, 300]) {
+      const plain = new Uint8Array(size);
+      for (let i = 0; i < size; i++) plain[i] = i * 7 + 1;
+      for (const reported of [0, 1, size + 1, 1000]) {
+        const data = new FakeLength(size, reported);
+        data.set(plain);
+        assertEquals(digest(data), digest(plain));
+      }
+    }
+  });
+});
+
 describe("Keccak zeroization", () => {
   // deno-lint-ignore no-explicit-any
   const internals = (v: unknown): any => v;

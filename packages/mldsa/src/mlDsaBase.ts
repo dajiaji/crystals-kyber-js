@@ -8,7 +8,7 @@ import { Keccak } from "./deps.ts";
 import { D, N, Q } from "./consts.ts";
 import type { MlDsaParams } from "./params.ts";
 import { newPolyVec, type Poly } from "./poly.ts";
-import { assertBytes } from "./utils.ts";
+import { assertBytes, byteLengthOf } from "./utils.ts";
 
 const SHAKE128_RATE = 168;
 export const SHAKE256_RATE = 136;
@@ -90,7 +90,7 @@ export class MlDsaBase {
     msg: Uint8Array,
     ctx: Uint8Array,
   ): void {
-    this._h(out, tr, Uint8Array.of(0, ctx.byteLength), ctx, msg);
+    this._h(out, tr, Uint8Array.of(0, byteLengthOf(ctx)), ctx, msg);
   }
 
   protected _checkContext(ctx?: Uint8Array): Uint8Array {
@@ -98,10 +98,17 @@ export class MlDsaBase {
       return new Uint8Array(0);
     }
     assertBytes(ctx, "context");
-    if (ctx.byteLength > MAX_CONTEXT_SIZE) {
+    if (byteLengthOf(ctx) > MAX_CONTEXT_SIZE) {
       throw new Error("context must be at most 255 bytes in length");
     }
-    return ctx;
+    // A copy as a plain Uint8Array, so that the length which is encoded
+    // before the context is the number of the octets which are hashed,
+    // whatever `length` or `byteLength` a subclass of Uint8Array reports.
+    const copy = new Uint8Array(ctx);
+    if (copy.byteLength > MAX_CONTEXT_SIZE) {
+      throw new Error("context must be at most 255 bytes in length");
+    }
+    return copy;
   }
 
   // H: SHAKE256 over the concatenation of `inputs`, filling `out`.

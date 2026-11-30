@@ -98,13 +98,13 @@ export function describeAcvp(
           "SLH-DSA-keyGen-FIPS205",
           parameterSet,
         );
-        const ctx = await createTestableSlhDsa(parameterSet);
+        const ctx = createTestableSlhDsa(parameterSet);
         let count = 0;
         for (const group of groups) {
           for (const t of group.tests) {
             if (count >= keyGenLimit) break;
             const seed = hexToBytes(t.skSeed + t.skPrf + t.pkSeed);
-            const [pk, sk] = ctx.deriveKeyPair(seed);
+            const [pk, sk] = await ctx.deriveKeyPair(seed);
             assertEquals(pk, hexToBytes(t.pk), `tcId ${t.tcId}: pk`);
             assertEquals(sk, hexToBytes(t.sk), `tcId ${t.tcId}: sk`);
             count++;
@@ -120,7 +120,7 @@ export function describeAcvp(
           "SLH-DSA-sigGen-FIPS205",
           parameterSet,
         );
-        const ctx = await createTestableSlhDsa(parameterSet);
+        const ctx = createTestableSlhDsa(parameterSet);
         // The tests to generate the signature for: the first one of each
         // test group, then the second one of each, and so on.
         const toGenerate = new Set<SigGenTest>();
@@ -147,7 +147,7 @@ export function describeAcvp(
             if (group.signatureInterface === "external") {
               const context = hexToBytes(t.context as string);
               if (generate) {
-                const sig = ctx.sign(
+                const sig = await ctx.sign(
                   sk,
                   msg,
                   addrnd === undefined
@@ -157,7 +157,7 @@ export function describeAcvp(
                 assertEquals(sig, expected, label);
               }
               assertEquals(
-                ctx.verify(pk, expected, msg, { context }),
+                await ctx.verify(pk, expected, msg, { context }),
                 true,
                 label,
               );
@@ -187,7 +187,7 @@ export function describeAcvp(
           "SLH-DSA-sigVer-FIPS205",
           parameterSet,
         );
-        const ctx = await createTestableSlhDsa(parameterSet);
+        const ctx = createTestableSlhDsa(parameterSet);
         let count = 0;
         let rejected = 0;
         for (const group of groups) {
@@ -197,7 +197,7 @@ export function describeAcvp(
             const sig = hexToBytes(t.signature);
             const msg = hexToBytes(t.message);
             const actual = group.signatureInterface === "external"
-              ? ctx.verify(pk, sig, msg, {
+              ? await ctx.verify(pk, sig, msg, {
                 context: hexToBytes(t.context as string),
               })
               : ctx.verifyInternal(pk, sig, msg);

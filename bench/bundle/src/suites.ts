@@ -4,9 +4,9 @@
  * Each library side is described as `[package, exportName]`.
  *
  * - `webpqc`: the packages of this repository, bundled from their sources.
- *   `@webpqc/mldsa` and `@webpqc/slhdsa` have a factory function per role:
- *   the signer does key generation and signing, and the verifier only
- *   verification.
+ *   `@webpqc/mldsa` and `@webpqc/slhdsa` have functions per role: the ones
+ *   which derive a key pair, and the factory functions of a signer, which
+ *   holds a private key, and of a verifier, which holds a public key.
  * - `noble`: `@noble/post-quantum`, the pure JavaScript implementation which
  *   is most widely used. It does not implement HQC, so the HQC suites are
  *   measured for `@webpqc/hqc` only.
@@ -14,6 +14,9 @@
 
 /** `[package, exportName]` */
 export type Import = readonly [pkg: string, name: string];
+
+/** `[package, exportName, ...]`: the functions which an application uses. */
+export type Imports = readonly [pkg: string, ...names: string[]];
 
 /** A key encapsulation mechanism or a digital signature algorithm. */
 export type Kind = "kem" | "dsa";
@@ -30,8 +33,8 @@ export interface Suite {
   readonly kind: Kind;
   /** The size in bytes of the seed which a key pair is derived from. */
   readonly seedSize: number;
-  /** The factory function which the application of the role uses. */
-  readonly webpqc: (role: Role) => Import;
+  /** The functions which the application of the role uses. */
+  readonly webpqc: (role: Role) => Imports;
   /** Absent if `@noble/post-quantum` does not implement the algorithm. */
   readonly noble?: Import;
 }
@@ -49,27 +52,40 @@ const ML_DSA_SEED_SIZE = 32;
 const HQC_SEED_SIZE = 32;
 
 /** One factory function for all the roles. */
-const mlKem = (size: number) => (): Import => [
+const mlKem = (size: number) => (): Imports => [
   WEBPQC_ML_KEM,
   `createMlKem${size}`,
 ];
 
-/** The verifier for `verify`, and the signer for the other roles. */
-const mlDsa = (size: number) => (role: Role): Import => [
-  WEBPQC_ML_DSA,
-  `createMlDsa${size}${role === "verify" ? "Verifier" : "Signer"}`,
-];
+/**
+ * The signer for `sign`, and the verifier for `verify`. The private key is
+ * the seed, so `keygen` also expands it to the form of FIPS 204, which
+ * `@noble/post-quantum` has.
+ */
+const mlDsa = (size: number) => (role: Role): Imports =>
+  role === "keygen"
+    ? [
+      WEBPQC_ML_DSA,
+      `deriveMlDsa${size}KeyPair`,
+      `expandMlDsa${size}PrivateKey`,
+    ]
+    : [
+      WEBPQC_ML_DSA,
+      `createMlDsa${size}${role === "verify" ? "Verifier" : "Signer"}`,
+    ];
 
 /** One factory function for all the roles. */
-const hqc = (level: number) => (): Import => [
+const hqc = (level: number) => (): Imports => [
   WEBPQC_HQC,
   `createHqc${level}`,
 ];
 
-/** A factory function per role, as ML-DSA. */
-const slhDsa = (name: string) => (role: Role): Import => [
+/** The signer for `sign`, and the verifier for `verify`, as ML-DSA. */
+const slhDsa = (name: string) => (role: Role): Imports => [
   WEBPQC_SLH_DSA,
-  `createSlhDsaShake${name}${role === "verify" ? "Verifier" : "Signer"}`,
+  role === "keygen"
+    ? `deriveSlhDsaShake${name}KeyPair`
+    : `createSlhDsaShake${name}${role === "verify" ? "Verifier" : "Signer"}`,
 ];
 
 const NOBLE_ML_KEM = "@noble/post-quantum/ml-kem.js";

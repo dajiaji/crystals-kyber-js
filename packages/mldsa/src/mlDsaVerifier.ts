@@ -26,42 +26,53 @@ import {
   montgomeryMul,
   newPolyVec,
   ntt,
+  type Poly,
   reduce,
   simpleBitPack,
   simpleBitUnpack,
   useHint,
 } from "./poly.ts";
-import { assertBytes } from "./utils.ts";
+import { assertBytes, byteLengthOf, copyBytes } from "./utils.ts";
 
 /**
  * Verification of ML-DSA.
  *
- * Use one of the factory functions to create an initialized instance:
+ * An instance holds a public key, which verifies any number of signatures.
+ * Use one of the factory functions to create an instance:
  * `createMlDsa44Verifier`, `createMlDsa65Verifier` or `createMlDsa87Verifier`.
  */
 export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
-  /** Verifies a signature: returns true if the signature is valid. */
-  verify(
-    pk: Uint8Array,
+  // The public key which the instance holds, decoded (FIPS 204, Algorithm
+  // 23), with what verification derives from it each time: the matrix A,
+  // tr = H(pk, 64) and NTT(t1 * 2^d).
+  protected _a: Poly[][] = [];
+  protected _tr: Uint8Array = new Uint8Array(TR_SIZE);
+  protected _t1: Poly[] = [];
+
+  /** Verifies a signature: resolves to true if the signature is valid. */
+  // The operation is synchronous for now. It is async so that it can be
+  // delegated to the Web Cryptography API.
+  // deno-lint-ignore require-await
+  async verify(
     sig: Uint8Array,
     msg: Uint8Array,
     opts?: MlDsaVerifyOptions,
-  ): boolean {
+  ): Promise<boolean> {
     const mu = new Uint8Array(MU_SIZE);
     try {
-      assertBytes(pk, "pk");
       assertBytes(sig, "sig");
       assertBytes(msg, "msg");
       const ctx = this._checkContext(opts?.context);
-      // FIPS 204, Section 3.6.2: a public key or a signature of an incorrect
-      // length is rejected, before hashing the message.
-      if (!this._hasValidSizes(pk, sig)) {
+      // FIPS 204, Section 3.6.2: a signature of an incorrect length is
+      // rejected, before hashing the message.
+      if (byteLengthOf(sig) !== this._sigSize) {
         return false;
       }
-      const tr = new Uint8Array(TR_SIZE);
-      this._h(tr, pk);
-      this._computeMu(mu, tr, msg, ctx);
-      return this._verifyMu(pk, mu, sig);
+      // The signature is decoded from a copy, which has the length validated
+      // above and does not change meanwhile: see copyBytes().
+      const copy = copyBytes(sig);
+      this._computeMu(mu, this._tr, msg, ctx);
+      return this._verifyMu(mu, copy);
     } catch (e: unknown) {
       throw new MlDsaError(e);
     } finally {
@@ -71,30 +82,62 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
     }
   }
 
-  /** @internal */
+  /**
+   * Creates a verifier which holds a public key.
+   * @internal
+   */
   // deno-lint-ignore require-await
-  static async _create(params: MlDsaParams): Promise<MlDsaVerifier> {
-    return new MlDsaVerifier(params);
+  static async _create(
+    params: MlDsaParams,
+    pk: Uint8Array,
+  ): Promise<MlDsaVerifier> {
+    const verifier = new MlDsaVerifier(params);
+    try {
+      assertBytes(pk, "pk");
+      if (byteLengthOf(pk) !== verifier._pkSize) {
+        throw new Error("invalid public key");
+      }
+      // The key is read only once, here: what the verifier holds is derived
+      // from the copy, so that it belongs together. See copyBytes().
+      const key = copyBytes(pk);
+      if (key.byteLength !== verifier._pkSize) {
+        throw new Error("invalid public key");
+      }
+      verifier._importKey(key);
+      return verifier;
+    } catch (e: unknown) {
+      throw new MlDsaError(e);
+    } finally {
+      verifier._zeroHashes();
+    }
   }
 
-  private _hasValidSizes(pk: Uint8Array, sig: Uint8Array): boolean {
-    return pk.byteLength === this._pkSize && sig.byteLength === this._sigSize;
+  // pkDecode (FIPS 204, Algorithm 23). The caller must have validated the
+  // length of the public key, and must call _zeroHashes() afterwards.
+  private _importKey(pk: Uint8Array): void {
+    const k = this._k;
+    const t1 = newPolyVec(k);
+    for (let i = 0; i < k; i++) {
+      simpleBitUnpack(t1[i], pk, SEED_SIZE + i * T1_POLY_SIZE, T1_BITS);
+      for (let j = 0; j < N; j++) t1[i][j] <<= D;
+      ntt(t1[i]);
+    }
+    this._a = this._expandA(pk.subarray(0, SEED_SIZE));
+    this._h(this._tr, pk);
+    this._t1 = t1;
   }
 
   /**
    * The main part of ML-DSA.Verify_internal (FIPS 204, Algorithm 8), starting
    * from the message representative mu.
    *
-   * The caller must have validated the type of the arguments, and must call
+   * It verifies with the public key which the instance holds. The caller
+   * must have validated the type of the arguments, and must call
    * _zeroHashes() afterwards.
    * @internal
    */
-  protected _verifyMu(
-    pk: Uint8Array,
-    mu: Uint8Array,
-    sig: Uint8Array,
-  ): boolean {
-    if (!this._hasValidSizes(pk, sig)) {
+  protected _verifyMu(mu: Uint8Array, sig: Uint8Array): boolean {
+    if (byteLengthOf(sig) !== this._sigSize) {
       return false;
     }
     const k = this._k;
@@ -136,8 +179,8 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
       }
     }
 
-    const rho = pk.subarray(0, SEED_SIZE);
-    const a = this._expandA(rho);
+    const a = this._a;
+    const t1 = this._t1;
     const c = new Int32Array(N);
     this._sampleInBall(c, cTilde);
     ntt(c);
@@ -145,14 +188,10 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
 
     // w'_approx = NTT^-1(A * NTT(z) - NTT(c) * NTT(t1 * 2^d))
     const w = new Int32Array(N);
-    const t1 = new Int32Array(N);
     const w1Packed = new Uint8Array(k * this._w1PolySize);
     for (let i = 0; i < k; i++) {
       matrixRowMul(w, a[i], z);
-      simpleBitUnpack(t1, pk, SEED_SIZE + i * T1_POLY_SIZE, T1_BITS);
-      for (let j = 0; j < N; j++) t1[j] <<= D;
-      ntt(t1);
-      for (let j = 0; j < N; j++) w[j] -= montgomeryMul(c[j], t1[j]);
+      for (let j = 0; j < N; j++) w[j] -= montgomeryMul(c[j], t1[i][j]);
       reduce(w);
       invNtt(w);
       // w1' = UseHint(h, w'_approx)

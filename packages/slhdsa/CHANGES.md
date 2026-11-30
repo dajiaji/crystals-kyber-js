@@ -1,5 +1,20 @@
 # Changes
 
+## Unreleased
+
+- **Breaking:** A signer and a verifier hold a key, and all the operations are
+  asynchronous, so that they can be delegated to the Web Cryptography API in the
+  future.
+  - Key generation is done by the functions `generateSlhDsaShake*KeyPair()` and
+    `deriveSlhDsaShake*KeyPair(seed)`, which replace `generateKeyPair()` and
+    `deriveKeyPair(seed)` of the signer.
+  - `createSlhDsaShake*Signer(sk)` takes the private key, and
+    `createSlhDsaShake*Verifier(pk)` takes the public key. They reject for a key
+    of an incorrect length.
+  - `sign(msg, opts?)` and `verify(sig, msg, opts?)` take no key, and return a
+    promise.
+  - Add `destroy()` to the signer, which erases the private key which it holds.
+
 ## Version 0.0.1
 
 Released 2026-11-29

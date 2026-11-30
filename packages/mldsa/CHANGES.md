@@ -1,5 +1,21 @@
 # Changes
 
+## Unreleased
+
+- **Breaking change**: Make all the operations asynchronous, and let a signer
+  hold a private key and a verifier a public key, so that the operations can be
+  delegated to the Web Cryptography API when it supports ML-DSA.
+  - Key generation is done by the functions `generateMlDsa*KeyPair()` and
+    `deriveMlDsa*KeyPair(seed)`, not by a signer.
+  - The private key is the 32-octet seed of FIPS 204, not the expanded form.
+    `expandMlDsa*PrivateKey(seed)` gives the expanded form.
+  - `createMlDsa*Signer(sk)` takes a private key, a seed or the expanded form,
+    and `createMlDsa*Verifier(pk)` takes a public key. An invalid key is
+    rejected there.
+  - `sign(msg, opts?)` and `verify(sig, msg, opts?)` return a promise, and take
+    no key.
+  - Add `destroy()` to a signer, which erases the private key it holds.
+
 ## Version 0.0.1
 
 Released 2026-11-28

@@ -16,6 +16,18 @@
  * @module
  */
 
+/**
+ * The getter of %TypedArray%.prototype.length. Unlike the property of the
+ * value, it cannot be overridden by a subclass of Uint8Array, so it gives the
+ * number of the elements which are really there: all of them are absorbed,
+ * whatever length the value reports.
+ */
+const typedArrayLength = /* @__PURE__ */ (() =>
+  Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(Uint8Array.prototype),
+    "length",
+  )!.get as (this: unknown) => number)();
+
 // The round constants of Iota. They are computed with 32-bit integers only:
 // they are 64-bit values with bits only at 2^j - 1 (j = 0..6), which are kept
 // as two 32-bit halves. (The constants of Rho and Pi are written out in
@@ -438,7 +450,7 @@ export class KeccakCore {
   /** Absorbs data. Caller must ensure valid state and input. */
   updateUnsafe(data: Uint8Array): this {
     const { blockLen, state } = this;
-    const len = data.length;
+    const len = typedArrayLength.call(data);
     for (let pos = 0; pos < len;) {
       const take = Math.min(blockLen - this.pos, len - pos);
       for (let i = 0; i < take; i++) state[this.pos++] ^= data[pos++];

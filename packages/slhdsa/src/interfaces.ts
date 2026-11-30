@@ -27,26 +27,26 @@ export interface SlhDsaVerifyOptions {
 }
 
 /**
- * Interface for synchronous key generation and signing of SLH-DSA.
+ * Interface for signing of SLH-DSA with the private key which the instance
+ * holds.
  *
  * Use one of the async factory functions, e.g.
  * {@link createSlhDsaShake128sSigner}, to create instances that implement
  * this interface.
  */
 export interface SlhDsaSignerInterface {
-  /** Generates a keypair [publicKey, privateKey]. */
-  generateKeyPair(): [Uint8Array, Uint8Array];
-  /**
-   * Derives a keypair [publicKey, privateKey] deterministically from a
-   * 3n-octet seed (`SK.seed || SK.prf || PK.seed` in FIPS 205).
-   */
-  deriveKeyPair(seed: Uint8Array): [Uint8Array, Uint8Array];
   /** Signs a message: returns signature. */
-  sign(sk: Uint8Array, msg: Uint8Array, opts?: SlhDsaSignOptions): Uint8Array;
+  sign(msg: Uint8Array, opts?: SlhDsaSignOptions): Promise<Uint8Array>;
+  /**
+   * Erases the private key which the instance holds. `sign` rejects after
+   * this.
+   */
+  destroy(): void;
 }
 
 /**
- * Interface for synchronous verification of SLH-DSA.
+ * Interface for verification of SLH-DSA with the public key which the
+ * instance holds.
  *
  * Use one of the async factory functions, e.g.
  * {@link createSlhDsaShake128sVerifier}, to create instances that implement
@@ -54,11 +54,10 @@ export interface SlhDsaSignerInterface {
  * bundle the code for signing.
  */
 export interface SlhDsaVerifierInterface {
-  /** Verifies a signature: returns true if the signature is valid. */
+  /** Verifies a signature: resolves to true if the signature is valid. */
   verify(
-    pk: Uint8Array,
     sig: Uint8Array,
     msg: Uint8Array,
     opts?: SlhDsaVerifyOptions,
-  ): boolean;
+  ): Promise<boolean>;
 }

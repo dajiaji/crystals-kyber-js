@@ -1,4 +1,10 @@
-import type { SlhDsaSignerInterface, SlhDsaVerifierInterface } from "../mod.ts";
+import type {
+  SlhDsaSignerInterface,
+  SlhDsaSignOptions,
+  SlhDsaVerifierInterface,
+  SlhDsaVerifyOptions,
+} from "../mod.ts";
+import { SlhDsaError } from "../src/errors.ts";
 import {
   SLH_DSA_SHAKE_128F,
   SLH_DSA_SHAKE_128S,
@@ -32,42 +38,131 @@ export function hexToBytes(v: string): Uint8Array {
   return res;
 }
 
-/**
- * A signer and a verifier of the same parameter set as one object, for the
- * tests which need both.
- */
-export interface SlhDsaPair
-  extends SlhDsaSignerInterface, SlhDsaVerifierInterface {
-  readonly signer: SlhDsaSignerInterface;
-  readonly verifier: SlhDsaVerifierInterface;
+type KeyPair = [Uint8Array, Uint8Array];
+
+/** The functions of a parameter set which the package exports. */
+export interface SlhDsaFunctions<
+  S extends SlhDsaSignerInterface = SlhDsaSignerInterface,
+  V extends SlhDsaVerifierInterface = SlhDsaVerifierInterface,
+> {
+  generateKeyPair(): Promise<KeyPair>;
+  deriveKeyPair(seed: Uint8Array): Promise<KeyPair>;
+  createSigner(sk: Uint8Array): Promise<S>;
+  createVerifier(pk: Uint8Array): Promise<V>;
 }
 
-function pairOf<
+/**
+ * The functions of a parameter set, with `sign` and `verify` for the tests
+ * which use a key only once: they create a signer or a verifier for the key
+ * given, and the signer is destroyed afterwards.
+ */
+export interface SlhDsaSuite<
+  S extends SlhDsaSignerInterface = SlhDsaSignerInterface,
+  V extends SlhDsaVerifierInterface = SlhDsaVerifierInterface,
+> extends SlhDsaFunctions<S, V> {
+  sign(
+    sk: Uint8Array,
+    msg: Uint8Array,
+    opts?: SlhDsaSignOptions,
+  ): Promise<Uint8Array>;
+  verify(
+    pk: Uint8Array,
+    sig: Uint8Array,
+    msg: Uint8Array,
+    opts?: SlhDsaVerifyOptions,
+  ): Promise<boolean>;
+}
+
+export function createSuite<
   S extends SlhDsaSignerInterface,
   V extends SlhDsaVerifierInterface,
->(signer: S, verifier: V): SlhDsaPair & { signer: S; verifier: V } {
+>(fns: SlhDsaFunctions<S, V>): SlhDsaSuite<S, V> {
   return {
-    signer,
-    verifier,
-    generateKeyPair: () => signer.generateKeyPair(),
-    deriveKeyPair: (seed) => signer.deriveKeyPair(seed),
-    sign: (sk, msg, opts) => signer.sign(sk, msg, opts),
-    verify: (pk, sig, msg, opts) => verifier.verify(pk, sig, msg, opts),
+    generateKeyPair: () => fns.generateKeyPair(),
+    deriveKeyPair: (seed) => fns.deriveKeyPair(seed),
+    createSigner: (sk) => fns.createSigner(sk),
+    createVerifier: (pk) => fns.createVerifier(pk),
+    sign: async (sk, msg, opts) => {
+      const signer = await fns.createSigner(sk);
+      try {
+        return await signer.sign(msg, opts);
+      } finally {
+        signer.destroy();
+      }
+    },
+    verify: async (pk, sig, msg, opts) => {
+      const verifier = await fns.createVerifier(pk);
+      return await verifier.verify(sig, msg, opts);
+    },
   };
 }
 
-export async function createPair(
-  createSigner: () => Promise<SlhDsaSignerInterface>,
-  createVerifier: () => Promise<SlhDsaVerifierInterface>,
-): Promise<SlhDsaPair> {
-  return pairOf(await createSigner(), await createVerifier());
+/**
+ * A signer with the internal interface of FIPS 205 exposed, which the test
+ * vectors for slh_sign_internal need.
+ */
+export class TestableSigner extends SlhDsaSigner {
+  static create(params: SlhDsaParams, sk: Uint8Array): TestableSigner {
+    try {
+      const signer = new TestableSigner(params, globalThis.crypto);
+      signer._importKey(sk);
+      return signer;
+    } catch (e: unknown) {
+      throw new SlhDsaError(e);
+    }
+  }
+
+  /**
+   * slh_sign_internal for a message M. `addrnd` is absent for the
+   * deterministic variant.
+   */
+  signInternal(msg: Uint8Array, addrnd?: Uint8Array): Uint8Array {
+    try {
+      // PK.seed is used in place of addrnd for the deterministic variant
+      const n = this._n;
+      const optRand = addrnd ?? this._privateKey().subarray(2 * n, 3 * n);
+      return this._signInternal([msg], optRand);
+    } catch (e: unknown) {
+      throw new SlhDsaError(e);
+    } finally {
+      // _signInternal leaves the cleanup to its caller, as sign() does it
+      this._zero();
+    }
+  }
 }
 
 /**
- * SLH-DSA with the internal interfaces of FIPS 205 exposed, which the test
- * vectors for slh_sign_internal / slh_verify_internal need.
+ * A verifier with the internal interface of FIPS 205 exposed, which the test
+ * vectors for slh_verify_internal need.
  */
-export interface TestableSlhDsa extends SlhDsaPair {
+export class TestableVerifier extends SlhDsaVerifier {
+  static create(params: SlhDsaParams, pk: Uint8Array): TestableVerifier {
+    try {
+      const verifier = new TestableVerifier(params);
+      verifier._importKey(pk);
+      return verifier;
+    } catch (e: unknown) {
+      throw new SlhDsaError(e);
+    }
+  }
+
+  /** slh_verify_internal for a message M. */
+  verifyInternal(sig: Uint8Array, msg: Uint8Array): boolean {
+    try {
+      return this._verifyInternal(sig, [msg]);
+    } finally {
+      // _verifyInternal leaves the cleanup to its caller, as verify() does it
+      this._zero();
+    }
+  }
+}
+
+/**
+ * SLH-DSA with the internal interfaces of FIPS 205 exposed, for the tests
+ * which use a key only once.
+ */
+export interface TestableSlhDsa
+  extends SlhDsaSuite<TestableSigner, TestableVerifier> {
   /**
    * slh_sign_internal for a message M. `addrnd` is absent for the
    * deterministic variant.
@@ -79,35 +174,6 @@ export interface TestableSlhDsa extends SlhDsaPair {
   ): Uint8Array;
   /** slh_verify_internal for a message M. */
   verifyInternal(pk: Uint8Array, sig: Uint8Array, msg: Uint8Array): boolean;
-}
-
-class TestableSigner extends SlhDsaSigner {
-  signInternal(
-    sk: Uint8Array,
-    msg: Uint8Array,
-    addrnd?: Uint8Array,
-  ): Uint8Array {
-    try {
-      // PK.seed is used in place of addrnd for the deterministic variant
-      const n = sk.length / 4;
-      const optRand = addrnd ?? sk.subarray(2 * n, 3 * n);
-      return this._signInternal(sk, [msg], optRand);
-    } finally {
-      // _signInternal leaves the cleanup to its caller, as sign() does it
-      this._zero();
-    }
-  }
-}
-
-class TestableVerifier extends SlhDsaVerifier {
-  verifyInternal(pk: Uint8Array, sig: Uint8Array, msg: Uint8Array): boolean {
-    try {
-      return this._verifyInternal(pk, sig, [msg]);
-    } finally {
-      // _verifyInternal leaves the cleanup to its caller, as verify() does it
-      this._zero();
-    }
-  }
 }
 
 /** The parameter sets, by the name the test vectors use. */
@@ -131,19 +197,29 @@ const PARAMS: Record<string, SlhDsaParams> = {
   "SLH-DSA-SHAKE-256f": SLH_DSA_SHAKE_256F,
 };
 
-// deno-lint-ignore require-await
-export async function createTestableSlhDsa(
-  name: string,
-): Promise<TestableSlhDsa> {
+export function createTestableSlhDsa(name: string): TestableSlhDsa {
   const params = PARAMS[name];
   if (params === undefined) {
     throw new Error(`unknown parameter set: ${name}`);
   }
-  const signer = new TestableSigner(params, globalThis.crypto);
-  const verifier = new TestableVerifier(params);
   return {
-    ...pairOf(signer, verifier),
-    signInternal: (sk, msg, addrnd) => signer.signInternal(sk, msg, addrnd),
-    verifyInternal: (pk, sig, msg) => verifier.verifyInternal(pk, sig, msg),
+    ...createSuite({
+      generateKeyPair: () => SlhDsaSigner._generateKeyPair(params),
+      deriveKeyPair: (seed) => SlhDsaSigner._deriveKeyPair(params, seed),
+      // deno-lint-ignore require-await
+      createSigner: async (sk) => TestableSigner.create(params, sk),
+      // deno-lint-ignore require-await
+      createVerifier: async (pk) => TestableVerifier.create(params, pk),
+    }),
+    signInternal: (sk, msg, addrnd) => {
+      const signer = TestableSigner.create(params, sk);
+      try {
+        return signer.signInternal(msg, addrnd);
+      } finally {
+        signer.destroy();
+      }
+    },
+    verifyInternal: (pk, sig, msg) =>
+      TestableVerifier.create(params, pk).verifyInternal(sig, msg),
   };
 }

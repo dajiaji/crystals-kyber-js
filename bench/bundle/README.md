@@ -19,8 +19,8 @@ are verified against each other: the report has `-` for the other side.
 
 ## Usage
 
-Requires Node.js >= 24, npm and Deno. The sources are TypeScript, which Node.js runs
-directly.
+Requires Node.js >= 24, npm and Deno. The sources are TypeScript, which Node.js
+runs directly.
 
 ```sh
 cd bench/bundle
@@ -105,18 +105,24 @@ the verification of the bundles of those suites takes a while.
 - **sign** / **verify**: signs a message with a private key, and verifies the
   signature with a public key.
 
-The `@webpqc` applications create an instance with a factory function of the
-parameter set, and the `@noble/post-quantum` ones import the object of the
-parameter set (e.g. `ml_kem768`).
+The `@webpqc` applications use the functions of the parameter set, and the
+`@noble/post-quantum` ones import the object of the parameter set (e.g.
+`ml_kem768`).
 
-| Package          | Role                         | Factory function (e.g.)           |
-| ---------------- | ---------------------------- | --------------------------------- |
-| `@webpqc/mlkem`  | `keygen` / `encap` / `decap` | `createMlKem768()`                |
-| `@webpqc/mldsa`  | `keygen` / `sign`            | `createMlDsa65Signer()`           |
-| `@webpqc/mldsa`  | `verify`                     | `createMlDsa65Verifier()`         |
-| `@webpqc/hqc`    | `keygen` / `encap` / `decap` | `createHqc3()`                    |
-| `@webpqc/slhdsa` | `keygen` / `sign`            | `createSlhDsaShake128sSigner()`   |
-| `@webpqc/slhdsa` | `verify`                     | `createSlhDsaShake128sVerifier()` |
+| Package          | Role                         | Function (e.g.)                                                |
+| ---------------- | ---------------------------- | -------------------------------------------------------------- |
+| `@webpqc/mlkem`  | `keygen` / `encap` / `decap` | `createMlKem768()`                                             |
+| `@webpqc/mldsa`  | `keygen`                     | `deriveMlDsa65KeyPair(seed)` / `expandMlDsa65PrivateKey(seed)` |
+| `@webpqc/mldsa`  | `sign`                       | `createMlDsa65Signer(sk)`                                      |
+| `@webpqc/mldsa`  | `verify`                     | `createMlDsa65Verifier(pk)`                                    |
+| `@webpqc/hqc`    | `keygen` / `encap` / `decap` | `createHqc3()`                                                 |
+| `@webpqc/slhdsa` | `keygen`                     | `deriveSlhDsaShake128sKeyPair(seed)`                           |
+| `@webpqc/slhdsa` | `sign`                       | `createSlhDsaShake128sSigner(sk)`                              |
+| `@webpqc/slhdsa` | `verify`                     | `createSlhDsaShake128sVerifier(pk)`                            |
+
+A private key of `@webpqc/mldsa` is the 32-octet seed. The `keygen` application
+also expands it to the form of FIPS 204, which `@noble/post-quantum` has, so
+that the key pairs of both libraries can be compared.
 
 `@webpqc/mldsa` and `@webpqc/slhdsa` separate the verifier from the signer, so
 that an application which only verifies signatures does not bundle the code for
