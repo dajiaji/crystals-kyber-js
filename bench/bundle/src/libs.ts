@@ -35,9 +35,24 @@ const webpqc: Lib = {
   supports: () => true,
   packages: (suite) => [suite.webpqc("keygen")[0]],
   entry(suite, role) {
-    const [pkg, create] = suite.webpqc(role);
+    const [pkg, ...names] = suite.webpqc(role);
+    const [create, expand] = names;
+    // A signer holds a private key and a verifier a public key, and their
+    // operations are async. A KEM instance holds no key.
+    const dsaKeygen = expand === undefined
+      ? `export async function keygen(seed) {
+  const [pk, sk] = await ${create}(seed);
+  return { pk, sk };
+}`
+      : `export async function keygen(seed) {
+  const [pk] = await ${create}(seed);
+  const sk = await ${expand}(seed);
+  return { pk, sk };
+}`;
     const body: Record<Role, string> = {
-      keygen: `export async function keygen(seed) {
+      keygen: suite.kind === "dsa"
+        ? dsaKeygen
+        : `export async function keygen(seed) {
   const ctx = await ${create}();
   const [pk, sk] = ctx.deriveKeyPair(seed);
   return { pk, sk };
@@ -52,15 +67,15 @@ const webpqc: Lib = {
   return ctx.decap(ct, sk);
 }`,
       sign: `export async function sign(sk, msg) {
-  const ctx = await ${create}();
-  return ctx.sign(sk, msg);
+  const signer = await ${create}(sk);
+  return await signer.sign(msg);
 }`,
       verify: `export async function verify(pk, sig, msg) {
-  const ctx = await ${create}();
-  return ctx.verify(pk, sig, msg);
+  const verifier = await ${create}(pk);
+  return await verifier.verify(sig, msg);
 }`,
     };
-    return `import { ${create} } from "${pkg}";
+    return `import { ${names.join(", ")} } from "${pkg}";
 ${body[role]}
 `;
   },

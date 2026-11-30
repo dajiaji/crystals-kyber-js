@@ -2,10 +2,13 @@ import { assertEquals } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
 import {
-  createTestableMlDsa,
+  getSuite,
   hexToBytes,
-  type TestableMlDsa,
+  signInternal,
+  signMu,
   testVectorPath,
+  verifyInternal,
+  verifyMu,
 } from "./utils.ts";
 
 // The vectors published by NIST for the Automated Cryptographic Validation
@@ -57,28 +60,24 @@ async function loadGroups<T>(name: string): Promise<TestGroup<T>[]> {
   return JSON.parse(data).testGroups;
 }
 
-const instances = new Map<string, Promise<TestableMlDsa>>();
-
-function getInstance(parameterSet: string): Promise<TestableMlDsa> {
-  let instance = instances.get(parameterSet);
-  if (instance === undefined) {
-    instance = createTestableMlDsa(parameterSet);
-    instances.set(parameterSet, instance);
-  }
-  return instance;
-}
-
 describe("ACVP", () => {
   describe("ML-DSA-keyGen-FIPS204", () => {
     it("should derive the expected key pairs", async () => {
       const groups = await loadGroups<KeyGenTest>("ML-DSA-keyGen-FIPS204");
       let count = 0;
       for (const group of groups) {
-        const ctx = await getInstance(group.parameterSet);
+        const suite = getSuite(group.parameterSet);
         for (const t of group.tests) {
-          const [pk, sk] = ctx.deriveKeyPair(hexToBytes(t.seed));
+          const seed = hexToBytes(t.seed);
+          const [pk, sk] = await suite.deriveKeyPair(seed);
           assertEquals(pk, hexToBytes(t.pk), `tcId ${t.tcId}: pk`);
-          assertEquals(sk, hexToBytes(t.sk), `tcId ${t.tcId}: sk`);
+          // the private key is the seed, and the vector has the expanded form
+          assertEquals(sk, seed, `tcId ${t.tcId}: seed`);
+          assertEquals(
+            await suite.expandPrivateKey(sk),
+            hexToBytes(t.sk),
+            `tcId ${t.tcId}: sk`,
+          );
           count++;
         }
       }
@@ -98,11 +97,11 @@ describe("ACVP", () => {
           skipped += group.tests.length;
           continue;
         }
-        const ctx = await getInstance(group.parameterSet);
+        const suite = getSuite(group.parameterSet);
         for (const t of group.tests) {
           const label = `tgId ${group.tgId}, tcId ${t.tcId}`;
-          const sk = hexToBytes(t.sk);
-          const pk = hexToBytes(t.pk);
+          const signer = await suite.createSigner(hexToBytes(t.sk));
+          const verifier = await suite.createVerifier(hexToBytes(t.pk));
           const rnd = group.deterministic
             ? new Uint8Array(32)
             : hexToBytes(t.rnd as string);
@@ -110,19 +109,23 @@ describe("ACVP", () => {
           if (group.signatureInterface === "external") {
             const msg = hexToBytes(t.message as string);
             const context = hexToBytes(t.context as string);
-            const sig = ctx.sign(sk, msg, { context, seed: rnd });
+            const sig = await signer.sign(msg, { context, seed: rnd });
             assertEquals(sig, expected, label);
-            assertEquals(ctx.verify(pk, sig, msg, { context }), true, label);
+            assertEquals(
+              await verifier.verify(sig, msg, { context }),
+              true,
+              label,
+            );
           } else if (group.externalMu) {
             const mu = hexToBytes(t.mu as string);
-            const sig = ctx.signMu(sk, mu, rnd);
+            const sig = signMu(signer, mu, rnd);
             assertEquals(sig, expected, label);
-            assertEquals(ctx.verifyMu(pk, sig, mu), true, label);
+            assertEquals(verifyMu(verifier, sig, mu), true, label);
           } else {
             const msg = hexToBytes(t.message as string);
-            const sig = ctx.signInternal(sk, msg, rnd);
+            const sig = signInternal(signer, msg, rnd);
             assertEquals(sig, expected, label);
-            assertEquals(ctx.verifyInternal(pk, sig, msg), true, label);
+            assertEquals(verifyInternal(verifier, sig, msg), true, label);
           }
           count++;
         }
@@ -147,21 +150,23 @@ describe("ACVP", () => {
           skipped += group.tests.length;
           continue;
         }
-        const ctx = await getInstance(group.parameterSet);
+        const suite = getSuite(group.parameterSet);
         for (const t of group.tests) {
           const label = `tgId ${group.tgId}, tcId ${t.tcId}: ${t.reason}`;
-          const pk = hexToBytes(t.pk);
+          const verifier = await suite.createVerifier(hexToBytes(t.pk));
           const sig = hexToBytes(t.signature);
           let actual: boolean;
           if (group.signatureInterface === "external") {
-            actual = ctx.verify(pk, sig, hexToBytes(t.message as string), {
-              context: hexToBytes(t.context as string),
-            });
+            actual = await verifier.verify(
+              sig,
+              hexToBytes(t.message as string),
+              { context: hexToBytes(t.context as string) },
+            );
           } else if (group.externalMu) {
-            actual = ctx.verifyMu(pk, sig, hexToBytes(t.mu as string));
+            actual = verifyMu(verifier, sig, hexToBytes(t.mu as string));
           } else {
-            actual = ctx.verifyInternal(
-              pk,
+            actual = verifyInternal(
+              verifier,
               sig,
               hexToBytes(t.message as string),
             );

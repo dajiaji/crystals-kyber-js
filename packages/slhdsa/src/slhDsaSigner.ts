@@ -21,16 +21,32 @@ import { SlhDsaError } from "./errors.ts";
 import type { SlhDsaSignerInterface, SlhDsaSignOptions } from "./interfaces.ts";
 import type { SlhDsaParams } from "./params.ts";
 import { SlhDsaBase, W_MAX } from "./slhDsaBase.ts";
-import { assertBytes } from "./utils.ts";
+import { assertBytes, byteLengthOf } from "./utils.ts";
+
+function getCrypto(): Crypto {
+  if (globalThis.crypto === undefined) {
+    throw new Error("Web Crypto API is not available");
+  }
+  return globalThis.crypto;
+}
 
 /**
  * Key generation and signing of SLH-DSA.
  *
- * Use one of the factory functions to create an initialized instance, e.g.
- * `createSlhDsaShake128sSigner`.
+ * An instance holds a private key, which signs any number of messages until
+ * destroy() erases it. Use one of the factory functions to create an
+ * instance, e.g. `createSlhDsaShake128sSigner`.
  */
 export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
   protected _api: Crypto;
+  // The private key which the instance holds: a copy of the one given.
+  //
+  // They are private fields of JavaScript, not properties: what serializes
+  // or inspects an instance, such as JSON.stringify(), structuredClone() or
+  // console.log(), must not copy the private key to where destroy() cannot
+  // erase it.
+  #hasKey = false;
+  #sk: Uint8Array;
   // The address for PRF, which generates the secret values.
   protected _skAdrs: Uint8Array = new Uint8Array(ADRS_SIZE);
   // The nodes of a Merkle tree at one height: 2^h' or 2^a leaves at first.
@@ -41,53 +57,23 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
   constructor(params: SlhDsaParams, api: Crypto) {
     super(params);
     this._api = api;
+    this.#sk = new Uint8Array(this._skSize);
     this._tree = new Uint8Array(
       (1 << Math.max(params.hPrime, params.a)) * params.n,
     );
     this._forsSk = new Uint8Array(params.n);
   }
 
-  /** Generates a keypair [publicKey, privateKey]. */
-  generateKeyPair(): [Uint8Array, Uint8Array] {
-    const seed = new Uint8Array(3 * this._n);
-    try {
-      this._api.getRandomValues(seed);
-      return this._keyGenInternal(seed);
-    } catch (e: unknown) {
-      throw new SlhDsaError(e);
-    } finally {
-      // the seed has SK.seed and SK.prf, so do not leave it behind
-      seed.fill(0);
-      this._zero();
-    }
-  }
-
-  /**
-   * Derives a keypair [publicKey, privateKey] deterministically from a
-   * 3n-octet seed (`SK.seed || SK.prf || PK.seed` in FIPS 205).
-   */
-  deriveKeyPair(seed: Uint8Array): [Uint8Array, Uint8Array] {
-    try {
-      assertBytes(seed, "seed");
-      if (seed.byteLength !== 3 * this._n) {
-        throw new Error(`seed must be ${3 * this._n} bytes in length`);
-      }
-      return this._keyGenInternal(seed);
-    } catch (e: unknown) {
-      throw new SlhDsaError(e);
-    } finally {
-      this._zero();
-    }
-  }
-
   /** Signs a message: returns signature. */
-  sign(sk: Uint8Array, msg: Uint8Array, opts?: SlhDsaSignOptions): Uint8Array {
+  // The operation is synchronous for now. It is async so that it can be
+  // delegated to the Web Cryptography API.
+  // deno-lint-ignore require-await
+  async sign(msg: Uint8Array, opts?: SlhDsaSignOptions): Promise<Uint8Array> {
     let generated: Uint8Array | undefined;
     try {
       const n = this._n;
-      assertBytes(sk, "sk");
-      if (sk.byteLength !== this._skSize) {
-        throw new Error("invalid private key");
+      if (!this.#hasKey) {
+        throw new Error("the signer has been destroyed");
       }
       assertBytes(msg, "msg");
       const ctx = this._checkContext(opts?.context);
@@ -98,17 +84,17 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
           throw new Error("seed must not be given for deterministic signing");
         }
         // PK.seed
-        optRand = sk.subarray(2 * n, 3 * n);
+        optRand = this.#sk.subarray(2 * n, 3 * n);
       } else if (optRand === undefined) {
         optRand = generated = new Uint8Array(n);
         this._api.getRandomValues(optRand);
       } else {
         assertBytes(optRand, "seed");
-        if (optRand.byteLength !== n) {
+        if (byteLengthOf(optRand) !== n) {
           throw new Error(`seed must be ${n} bytes in length`);
         }
       }
-      return this._signInternal(sk, this._formatMessage(msg, ctx), optRand);
+      return this._signInternal(this._formatMessage(msg, ctx), optRand);
     } catch (e: unknown) {
       throw new SlhDsaError(e);
     } finally {
@@ -118,13 +104,99 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
     }
   }
 
-  /** @internal */
+  /** Erases the private key which the instance holds. */
+  destroy(): void {
+    this.#hasKey = false;
+    this.#sk.fill(0);
+  }
+
+  /**
+   * The private key which the instance holds, not copied. The tests of the
+   * internal interfaces of FIPS 205 and of destroy() need it.
+   * @internal
+   */
+  protected _privateKey(): Uint8Array {
+    return this.#sk;
+  }
+
+  /**
+   * Creates a signer which holds a copy of a private key.
+   * @internal
+   */
   // deno-lint-ignore require-await
-  static async _create(params: SlhDsaParams): Promise<SlhDsaSigner> {
-    if (globalThis.crypto === undefined) {
-      throw new Error("Web Crypto API is not available");
+  static async _create(
+    params: SlhDsaParams,
+    sk: Uint8Array,
+  ): Promise<SlhDsaSigner> {
+    try {
+      const signer = new SlhDsaSigner(params, getCrypto());
+      signer._importKey(sk);
+      return signer;
+    } catch (e: unknown) {
+      throw new SlhDsaError(e);
     }
-    return new SlhDsaSigner(params, globalThis.crypto);
+  }
+
+  /**
+   * Holds a copy of a private key, after validating its type and length.
+   * @internal
+   */
+  protected _importKey(sk: Uint8Array): void {
+    assertBytes(sk, "sk");
+    if (byteLengthOf(sk) !== this._skSize) {
+      throw new Error("invalid private key");
+    }
+    this.#sk.set(sk);
+    this.#hasKey = true;
+  }
+
+  /**
+   * Generates a keypair [publicKey, privateKey].
+   * @internal
+   */
+  // deno-lint-ignore require-await
+  static async _generateKeyPair(
+    params: SlhDsaParams,
+  ): Promise<[Uint8Array, Uint8Array]> {
+    const seed = new Uint8Array(3 * params.n);
+    let signer: SlhDsaSigner | undefined;
+    try {
+      const api = getCrypto();
+      api.getRandomValues(seed);
+      signer = new SlhDsaSigner(params, api);
+      return signer._keyGenInternal(seed);
+    } catch (e: unknown) {
+      throw new SlhDsaError(e);
+    } finally {
+      // the seed has SK.seed and SK.prf, so do not leave it behind
+      seed.fill(0);
+      signer?._zero();
+    }
+  }
+
+  /**
+   * Derives a keypair [publicKey, privateKey] deterministically from a
+   * 3n-octet seed (`SK.seed || SK.prf || PK.seed` in FIPS 205).
+   * @internal
+   */
+  // deno-lint-ignore require-await
+  static async _deriveKeyPair(
+    params: SlhDsaParams,
+    seed: Uint8Array,
+  ): Promise<[Uint8Array, Uint8Array]> {
+    let signer: SlhDsaSigner | undefined;
+    try {
+      assertBytes(seed, "seed");
+      if (byteLengthOf(seed) !== 3 * params.n) {
+        throw new Error(`seed must be ${3 * params.n} bytes in length`);
+      }
+      signer = new SlhDsaSigner(params, getCrypto());
+      return signer._keyGenInternal(seed);
+    } catch (e: unknown) {
+      throw new SlhDsaError(e);
+    } finally {
+      signer?._zero();
+    }
   }
 
   protected override _zero(): void {
@@ -160,21 +232,19 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
    * slh_sign_internal (FIPS 205, Algorithm 19), for a message given as the
    * parts to be hashed one after another.
    *
-   * The caller must have validated the type of the arguments, and must call
-   * _zero() afterwards.
+   * It signs with the private key which the instance holds. The caller must
+   * have validated the type of the arguments, and must call _zero()
+   * afterwards.
    *
    * @param optRand addrnd, or PK.seed for the deterministic variant.
    * @internal
    */
   protected _signInternal(
-    sk: Uint8Array,
     msgParts: Uint8Array[],
     optRand: Uint8Array,
   ): Uint8Array {
     const n = this._n;
-    if (sk.byteLength !== this._skSize) {
-      throw new Error("invalid private key");
-    }
+    const sk = this.#sk;
     const skSeed = sk.subarray(0, n);
     const skPrf = sk.subarray(n, 2 * n);
     const pkSeed = sk.subarray(2 * n, 3 * n);

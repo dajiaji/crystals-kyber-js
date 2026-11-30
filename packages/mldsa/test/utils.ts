@@ -1,13 +1,23 @@
-import type { MlDsaSignerInterface, MlDsaVerifierInterface } from "../mod.ts";
-import { Keccak } from "../src/deps.ts";
-import { MlDsaSigner } from "../src/mlDsaSigner.ts";
-import { MlDsaVerifier } from "../src/mlDsaVerifier.ts";
 import {
-  ML_DSA_44,
-  ML_DSA_65,
-  ML_DSA_87,
-  type MlDsaParams,
-} from "../src/params.ts";
+  createMlDsa44Signer,
+  createMlDsa44Verifier,
+  createMlDsa65Signer,
+  createMlDsa65Verifier,
+  createMlDsa87Signer,
+  createMlDsa87Verifier,
+  deriveMlDsa44KeyPair,
+  deriveMlDsa65KeyPair,
+  deriveMlDsa87KeyPair,
+  expandMlDsa44PrivateKey,
+  expandMlDsa65PrivateKey,
+  expandMlDsa87PrivateKey,
+  generateMlDsa44KeyPair,
+  generateMlDsa65KeyPair,
+  generateMlDsa87KeyPair,
+  type MlDsaSignerInterface,
+  type MlDsaVerifierInterface,
+} from "../mod.ts";
+import { Keccak } from "../src/deps.ts";
 
 declare const Deno: undefined;
 const isDeno = () => typeof Deno !== "undefined";
@@ -34,68 +44,76 @@ export function bytesToHex(v: Uint8Array): string {
   return [...v].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * A signer and a verifier of the same parameter set as one object, for the
- * tests which need both.
- */
-export interface MlDsaPair
-  extends MlDsaSignerInterface, MlDsaVerifierInterface {
-  readonly signer: MlDsaSignerInterface;
-  readonly verifier: MlDsaVerifierInterface;
+/** The parameter sets, by the name the test vectors use. */
+export const PARAMETER_SETS = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const;
+
+export type ParameterSet = typeof PARAMETER_SETS[number];
+
+/** The functions and the sizes in octets of a parameter set. */
+export interface MlDsaSuite {
+  readonly name: ParameterSet;
+  readonly pk: number;
+  /** The size of the private key in the expanded form. */
+  readonly sk: number;
+  readonly sig: number;
+  generateKeyPair(): Promise<[Uint8Array, Uint8Array]>;
+  deriveKeyPair(seed: Uint8Array): Promise<[Uint8Array, Uint8Array]>;
+  expandPrivateKey(seed: Uint8Array): Promise<Uint8Array>;
+  createSigner(sk: Uint8Array): Promise<MlDsaSignerInterface>;
+  createVerifier(pk: Uint8Array): Promise<MlDsaVerifierInterface>;
 }
 
-function pairOf<
-  S extends MlDsaSignerInterface,
-  V extends MlDsaVerifierInterface,
->(signer: S, verifier: V): MlDsaPair & { signer: S; verifier: V } {
-  return {
-    signer,
-    verifier,
-    generateKeyPair: () => signer.generateKeyPair(),
-    deriveKeyPair: (seed) => signer.deriveKeyPair(seed),
-    sign: (sk, msg, opts) => signer.sign(sk, msg, opts),
-    verify: (pk, sig, msg, opts) => verifier.verify(pk, sig, msg, opts),
-  };
-}
+export const SUITES: Record<ParameterSet, MlDsaSuite> = {
+  "ML-DSA-44": {
+    name: "ML-DSA-44",
+    pk: 1312,
+    sk: 2560,
+    sig: 2420,
+    generateKeyPair: generateMlDsa44KeyPair,
+    deriveKeyPair: deriveMlDsa44KeyPair,
+    expandPrivateKey: expandMlDsa44PrivateKey,
+    createSigner: createMlDsa44Signer,
+    createVerifier: createMlDsa44Verifier,
+  },
+  "ML-DSA-65": {
+    name: "ML-DSA-65",
+    pk: 1952,
+    sk: 4032,
+    sig: 3309,
+    generateKeyPair: generateMlDsa65KeyPair,
+    deriveKeyPair: deriveMlDsa65KeyPair,
+    expandPrivateKey: expandMlDsa65PrivateKey,
+    createSigner: createMlDsa65Signer,
+    createVerifier: createMlDsa65Verifier,
+  },
+  "ML-DSA-87": {
+    name: "ML-DSA-87",
+    pk: 2592,
+    sk: 4896,
+    sig: 4627,
+    generateKeyPair: generateMlDsa87KeyPair,
+    deriveKeyPair: deriveMlDsa87KeyPair,
+    expandPrivateKey: expandMlDsa87PrivateKey,
+    createSigner: createMlDsa87Signer,
+    createVerifier: createMlDsa87Verifier,
+  },
+};
 
-export async function createPair(
-  createSigner: () => Promise<MlDsaSignerInterface>,
-  createVerifier: () => Promise<MlDsaVerifierInterface>,
-): Promise<MlDsaPair> {
-  return pairOf(await createSigner(), await createVerifier());
-}
-
-/**
- * ML-DSA with the internal interfaces of FIPS 204 exposed, which the test
- * vectors for ML-DSA.Sign_internal / ML-DSA.Verify_internal need.
- */
-export interface TestableMlDsa extends MlDsaPair {
-  /** ML-DSA.Sign_internal for a formatted message M'. */
-  signInternal(sk: Uint8Array, mPrime: Uint8Array, rnd: Uint8Array): Uint8Array;
-  /** ML-DSA.Verify_internal for a formatted message M'. */
-  verifyInternal(pk: Uint8Array, sig: Uint8Array, mPrime: Uint8Array): boolean;
-  /** ML-DSA.Sign_internal with an externally computed mu. */
-  signMu(sk: Uint8Array, mu: Uint8Array, rnd: Uint8Array): Uint8Array;
-  /** ML-DSA.Verify_internal with an externally computed mu. */
-  verifyMu(pk: Uint8Array, sig: Uint8Array, mu: Uint8Array): boolean;
-}
-
-class TestableSigner extends MlDsaSigner {
-  signMu(sk: Uint8Array, mu: Uint8Array, rnd: Uint8Array): Uint8Array {
-    return this._signMu(sk, mu, rnd);
+export function getSuite(name: string): MlDsaSuite {
+  const suite = SUITES[name as ParameterSet];
+  if (suite === undefined) {
+    throw new Error(`unknown parameter set: ${name}`);
   }
+  return suite;
 }
 
-class TestableVerifier extends MlDsaVerifier {
-  verifyMu(pk: Uint8Array, sig: Uint8Array, mu: Uint8Array): boolean {
-    try {
-      return this._verifyMu(pk, mu, sig);
-    } finally {
-      // _verifyMu leaves the cleanup to its caller, as verify() does it
-      this._zeroHashes();
-    }
-  }
-}
+// The internal interfaces of FIPS 204, which the test vectors for
+// ML-DSA.Sign_internal / ML-DSA.Verify_internal need. They are not exposed
+// by the package, so the tests reach into the instances.
+
+/** The non-public members of an instance. */
+// deno-lint-ignore no-explicit-any
+export const internals = (v: unknown): any => v;
 
 // H: SHAKE256 over the concatenation of `inputs`, with a 64-octet output.
 function h64(...inputs: Uint8Array[]): Uint8Array {
@@ -104,35 +122,44 @@ function h64(...inputs: Uint8Array[]): Uint8Array {
   return h.writeIntoUnsafe(new Uint8Array(64));
 }
 
-/** The parameter sets, by the name the test vectors use. */
-export const PARAMETER_SETS = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const;
+/** ML-DSA.Sign_internal with an externally computed mu. */
+export function signMu(
+  signer: MlDsaSignerInterface,
+  mu: Uint8Array,
+  rnd: Uint8Array,
+): Uint8Array {
+  return internals(signer)._signMu(mu, rnd);
+}
 
-export type ParameterSet = typeof PARAMETER_SETS[number];
+/** ML-DSA.Sign_internal for a formatted message M'. */
+export function signInternal(
+  signer: MlDsaSignerInterface,
+  mPrime: Uint8Array,
+  rnd: Uint8Array,
+): Uint8Array {
+  // mu = H(tr || M', 64)
+  return signMu(signer, h64(internals(signer)._keyMaterial().tr, mPrime), rnd);
+}
 
-const PARAMS: Record<string, MlDsaParams> = {
-  "ML-DSA-44": ML_DSA_44,
-  "ML-DSA-65": ML_DSA_65,
-  "ML-DSA-87": ML_DSA_87,
-};
-
-// deno-lint-ignore require-await
-export async function createTestableMlDsa(
-  name: string,
-): Promise<TestableMlDsa> {
-  const params = PARAMS[name];
-  if (params === undefined) {
-    throw new Error(`unknown parameter set: ${name}`);
+/** ML-DSA.Verify_internal with an externally computed mu. */
+export function verifyMu(
+  verifier: MlDsaVerifierInterface,
+  sig: Uint8Array,
+  mu: Uint8Array,
+): boolean {
+  try {
+    return internals(verifier)._verifyMu(mu, sig);
+  } finally {
+    // _verifyMu leaves the cleanup to its caller, as verify() does it
+    internals(verifier)._zeroHashes();
   }
-  const signer = new TestableSigner(params, globalThis.crypto);
-  const verifier = new TestableVerifier(params);
-  return {
-    ...pairOf(signer, verifier),
-    // mu = H(tr || M', 64), where tr = H(pk, 64) is at the offset 64 of sk.
-    signInternal: (sk, mPrime, rnd) =>
-      signer.signMu(sk, h64(sk.subarray(64, 128), mPrime), rnd),
-    verifyInternal: (pk, sig, mPrime) =>
-      verifier.verifyMu(pk, sig, h64(h64(pk), mPrime)),
-    signMu: (sk, mu, rnd) => signer.signMu(sk, mu, rnd),
-    verifyMu: (pk, sig, mu) => verifier.verifyMu(pk, sig, mu),
-  };
+}
+
+/** ML-DSA.Verify_internal for a formatted message M'. */
+export function verifyInternal(
+  verifier: MlDsaVerifierInterface,
+  sig: Uint8Array,
+  mPrime: Uint8Array,
+): boolean {
+  return verifyMu(verifier, sig, h64(internals(verifier)._tr, mPrime));
 }

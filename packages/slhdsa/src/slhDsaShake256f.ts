@@ -7,13 +7,13 @@ import { SlhDsaSigner } from "./slhDsaSigner.ts";
 import { SlhDsaVerifier } from "./slhDsaVerifier.ts";
 
 /**
- * Creates a pre-initialized SLH-DSA-SHAKE-256f (NIST security category 5,
- * fast signing) signer with synchronous key generation and signing.
+ * Generates a key pair of SLH-DSA-SHAKE-256f (NIST security category 5,
+ * fast signing).
  *
- * The public key, the private key and the signature are 64, 128 and
- * 49856 octets in length respectively.
+ * The public key and the private key are 64 and 128 octets in length
+ * respectively.
  *
- * @returns A promise that resolves to an {@link SlhDsaSignerInterface} instance.
+ * @returns A promise that resolves to a key pair [publicKey, privateKey].
  *
  * @example
  *
@@ -21,32 +21,64 @@ import { SlhDsaVerifier } from "./slhDsaVerifier.ts";
  * import {
  *   createSlhDsaShake256fSigner,
  *   createSlhDsaShake256fVerifier,
+ *   generateSlhDsaShake256fKeyPair,
  * } from "@webpqc/slhdsa";
  *
- * const signer = await createSlhDsaShake256fSigner();
- * const [pk, sk] = signer.generateKeyPair();                 // sync
+ * const [pk, sk] = await generateSlhDsaShake256fKeyPair();
  *
+ * const signer = await createSlhDsaShake256fSigner(sk);
  * const msg = new TextEncoder().encode("hello world");
- * const sig = signer.sign(sk, msg);                          // sync
+ * const sig = await signer.sign(msg);
+ * signer.destroy();
  *
- * const verifier = await createSlhDsaShake256fVerifier();
- * const ok = verifier.verify(pk, sig, msg);                  // sync
+ * const verifier = await createSlhDsaShake256fVerifier(pk);
+ * const ok = await verifier.verify(sig, msg);
  * // ok === true
  * ```
  */
-export function createSlhDsaShake256fSigner(): Promise<
-  SlhDsaSignerInterface
+export function generateSlhDsaShake256fKeyPair(): Promise<
+  [Uint8Array, Uint8Array]
 > {
-  return SlhDsaSigner._create(SLH_DSA_SHAKE_256F);
+  return SlhDsaSigner._generateKeyPair(SLH_DSA_SHAKE_256F);
 }
 
 /**
- * Creates a pre-initialized SLH-DSA-SHAKE-256f (NIST security category 5,
- * fast signing) verifier with synchronous verification.
+ * Derives a key pair of SLH-DSA-SHAKE-256f deterministically from a
+ * 96-octet seed.
+ *
+ * @param seed A 96-octet seed (`SK.seed || SK.prf || PK.seed` in FIPS 205).
+ * @returns A promise that resolves to a key pair [publicKey, privateKey].
+ */
+export function deriveSlhDsaShake256fKeyPair(
+  seed: Uint8Array,
+): Promise<[Uint8Array, Uint8Array]> {
+  return SlhDsaSigner._deriveKeyPair(SLH_DSA_SHAKE_256F, seed);
+}
+
+/**
+ * Creates an SLH-DSA-SHAKE-256f (NIST security category 5, fast signing)
+ * signer which holds a private key.
+ *
+ * The signature is 49856 octets in length. Call `destroy()` of the signer
+ * to erase the private key which it holds, when it is no longer needed.
+ *
+ * @param sk A private key (128 octets).
+ * @returns A promise that resolves to an {@link SlhDsaSignerInterface} instance.
+ */
+export function createSlhDsaShake256fSigner(
+  sk: Uint8Array,
+): Promise<SlhDsaSignerInterface> {
+  return SlhDsaSigner._create(SLH_DSA_SHAKE_256F, sk);
+}
+
+/**
+ * Creates an SLH-DSA-SHAKE-256f (NIST security category 5, fast signing)
+ * verifier which holds a public key.
  *
  * An application which uses only this does not bundle the code for key
  * generation and signing.
  *
+ * @param pk A public key (64 octets).
  * @returns A promise that resolves to an {@link SlhDsaVerifierInterface} instance.
  *
  * @example
@@ -55,13 +87,13 @@ export function createSlhDsaShake256fSigner(): Promise<
  * import { createSlhDsaShake256fVerifier } from "@webpqc/slhdsa";
  *
  * async function verify(pk: Uint8Array, sig: Uint8Array, msg: Uint8Array) {
- *   const verifier = await createSlhDsaShake256fVerifier();
- *   return verifier.verify(pk, sig, msg);                    // sync
+ *   const verifier = await createSlhDsaShake256fVerifier(pk);
+ *   return await verifier.verify(sig, msg);
  * }
  * ```
  */
-export function createSlhDsaShake256fVerifier(): Promise<
-  SlhDsaVerifierInterface
-> {
-  return SlhDsaVerifier._create(SLH_DSA_SHAKE_256F);
+export function createSlhDsaShake256fVerifier(
+  pk: Uint8Array,
+): Promise<SlhDsaVerifierInterface> {
+  return SlhDsaVerifier._create(SLH_DSA_SHAKE_256F, pk);
 }

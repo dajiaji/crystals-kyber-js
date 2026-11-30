@@ -34,59 +34,57 @@ import {
   simpleBitPack,
   zeroPolyVec,
 } from "./poly.ts";
-import { assertBytes } from "./utils.ts";
+import { assertBytes, byteLengthOf, copyBytes } from "./utils.ts";
 
 const RHO_PRIME_SIZE = 64; // rho' and rho''
+
+function getCrypto(): Crypto {
+  if (globalThis.crypto === undefined) {
+    throw new Error("Web Crypto API is not available");
+  }
+  return globalThis.crypto;
+}
 
 /**
  * Key generation and signing of ML-DSA.
  *
- * Use one of the factory functions to create an initialized instance:
- * `createMlDsa44Signer`, `createMlDsa65Signer` or `createMlDsa87Signer`.
+ * An instance holds a private key, which signs any number of messages until
+ * destroy() erases it. Use one of the factory functions to create an
+ * instance: `createMlDsa44Signer`, `createMlDsa65Signer` or
+ * `createMlDsa87Signer`.
  */
 export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
   protected _api: Crypto;
+  // The private key which the instance holds, decoded (FIPS 204, Algorithm
+  // 25). s1, s2 and t0 are in the NTT domain, as signing uses them.
+  //
+  // They are private fields of JavaScript, not properties: what serializes
+  // or inspects an instance, such as JSON.stringify(), structuredClone() or
+  // console.log(), must not copy the private key to where destroy() cannot
+  // erase it.
+  #hasKey = false;
+  #a: Poly[][] = [];
+  #key: Uint8Array = new Uint8Array(SEED_SIZE); // K
+  #tr: Uint8Array = new Uint8Array(TR_SIZE);
+  #s1: Poly[] = [];
+  #s2: Poly[] = [];
+  #t0: Poly[] = [];
 
   constructor(params: MlDsaParams, api: Crypto) {
     super(params);
     this._api = api;
   }
 
-  /** Generates a keypair [publicKey, privateKey]. */
-  generateKeyPair(): [Uint8Array, Uint8Array] {
-    const xi = new Uint8Array(SEED_SIZE);
-    try {
-      this._api.getRandomValues(xi);
-      return this._keyGenInternal(xi);
-    } catch (e: unknown) {
-      throw new MlDsaError(e);
-    } finally {
-      // xi recovers the whole private key, so do not leave it behind
-      xi.fill(0);
-    }
-  }
-
-  /** Derives a keypair [publicKey, privateKey] deterministically from a 32-octet seed. */
-  deriveKeyPair(seed: Uint8Array): [Uint8Array, Uint8Array] {
-    try {
-      assertBytes(seed, "seed");
-      if (seed.byteLength !== SEED_SIZE) {
-        throw new Error("seed must be 32 bytes in length");
-      }
-      return this._keyGenInternal(seed);
-    } catch (e: unknown) {
-      throw new MlDsaError(e);
-    }
-  }
-
   /** Signs a message: returns signature. */
-  sign(sk: Uint8Array, msg: Uint8Array, opts?: MlDsaSignOptions): Uint8Array {
+  // The operation is synchronous for now. It is async so that it can be
+  // delegated to the Web Cryptography API.
+  // deno-lint-ignore require-await
+  async sign(msg: Uint8Array, opts?: MlDsaSignOptions): Promise<Uint8Array> {
     let generated: Uint8Array | undefined;
     const mu = new Uint8Array(MU_SIZE);
     try {
-      assertBytes(sk, "sk");
-      if (sk.byteLength !== this._skSize) {
-        throw new Error("invalid private key");
+      if (!this.#hasKey) {
+        throw new Error("the signer has been destroyed");
       }
       assertBytes(msg, "msg");
       const ctx = this._checkContext(opts?.context);
@@ -96,13 +94,12 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
         this._api.getRandomValues(rnd);
       } else {
         assertBytes(rnd, "seed");
-        if (rnd.byteLength !== SEED_SIZE) {
+        if (byteLengthOf(rnd) !== SEED_SIZE) {
           throw new Error("seed must be 32 bytes in length");
         }
       }
-      const tr = sk.subarray(2 * SEED_SIZE, 2 * SEED_SIZE + TR_SIZE);
-      this._computeMu(mu, tr, msg, ctx);
-      return this._signMu(sk, mu, rnd);
+      this._computeMu(mu, this.#tr, msg, ctx);
+      return this._signMu(mu, rnd);
     } catch (e: unknown) {
       throw new MlDsaError(e);
     } finally {
@@ -113,13 +110,211 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
     }
   }
 
-  /** @internal */
+  /** Erases the private key which the instance holds. */
+  destroy(): void {
+    this.#hasKey = false;
+    this.#key.fill(0);
+    this.#tr.fill(0);
+    zeroPolyVec(this.#s1);
+    zeroPolyVec(this.#s2);
+    zeroPolyVec(this.#t0);
+    for (const row of this.#a) zeroPolyVec(row);
+  }
+
+  /**
+   * What the instance holds of the private key, not copied. The tests of the
+   * internal interfaces of FIPS 204 and of destroy() need it.
+   * @internal
+   */
+  protected _keyMaterial(): {
+    key: Uint8Array;
+    tr: Uint8Array;
+    s1: Poly[];
+    s2: Poly[];
+    t0: Poly[];
+  } {
+    return {
+      key: this.#key,
+      tr: this.#tr,
+      s1: this.#s1,
+      s2: this.#s2,
+      t0: this.#t0,
+    };
+  }
+
+  /**
+   * Creates a signer which holds a private key: a 32-octet seed, or a
+   * private key in the expanded form of FIPS 204.
+   * @internal
+   */
   // deno-lint-ignore require-await
-  static async _create(params: MlDsaParams): Promise<MlDsaSigner> {
-    if (globalThis.crypto === undefined) {
-      throw new Error("Web Crypto API is not available");
+  static async _create(
+    params: MlDsaParams,
+    sk: Uint8Array,
+  ): Promise<MlDsaSigner> {
+    let signer: MlDsaSigner | undefined;
+    let key: Uint8Array | undefined;
+    let expanded: Uint8Array | undefined;
+    try {
+      signer = new MlDsaSigner(params, getCrypto());
+      assertBytes(sk, "sk");
+      // The length is validated before copying, so that nothing is
+      // allocated for an input of another size, and the key is read only
+      // once, here: see copyBytes().
+      const size = byteLengthOf(sk);
+      if (size !== SEED_SIZE && size !== signer._skSize) {
+        throw new Error("invalid private key");
+      }
+      key = copyBytes(sk);
+      if (key.byteLength === SEED_SIZE) {
+        expanded = signer._keyGenInternal(key)[1];
+        signer.#importKey(expanded);
+      } else if (key.byteLength === signer._skSize) {
+        signer.#importKey(key);
+      } else {
+        throw new Error("invalid private key");
+      }
+      return signer;
+    } catch (e: unknown) {
+      signer?.destroy();
+      throw new MlDsaError(e);
+    } finally {
+      key?.fill(0);
+      expanded?.fill(0);
+      signer?._zeroHashes();
     }
-    return new MlDsaSigner(params, globalThis.crypto);
+  }
+
+  /**
+   * Generates a keypair [publicKey, privateKey], whose private key is a
+   * 32-octet seed.
+   * @internal
+   */
+  // deno-lint-ignore require-await
+  static async _generateKeyPair(
+    params: MlDsaParams,
+  ): Promise<[Uint8Array, Uint8Array]> {
+    const xi = new Uint8Array(SEED_SIZE);
+    try {
+      const api = getCrypto();
+      api.getRandomValues(xi);
+      const [pk, expanded] = new MlDsaSigner(params, api)._keyGenInternal(xi);
+      expanded.fill(0);
+      return [pk, xi];
+    } catch (e: unknown) {
+      xi.fill(0);
+      throw new MlDsaError(e);
+    }
+  }
+
+  /**
+   * Derives a keypair [publicKey, privateKey] from a 32-octet seed, which is
+   * the private key itself.
+   * @internal
+   */
+  // deno-lint-ignore require-await
+  static async _deriveKeyPair(
+    params: MlDsaParams,
+    seed: Uint8Array,
+  ): Promise<[Uint8Array, Uint8Array]> {
+    let xi: Uint8Array | undefined;
+    try {
+      // The public key is derived from the copy which is returned as the
+      // private key, so that they belong together whatever happens to the
+      // seed meanwhile.
+      xi = MlDsaSigner._copySeed(seed);
+      const [pk, expanded] = new MlDsaSigner(params, getCrypto())
+        ._keyGenInternal(xi);
+      expanded.fill(0);
+      return [pk, xi];
+    } catch (e: unknown) {
+      xi?.fill(0);
+      throw new MlDsaError(e);
+    }
+  }
+
+  /**
+   * Expands a 32-octet seed to the private key in the expanded form of
+   * FIPS 204.
+   * @internal
+   */
+  // deno-lint-ignore require-await
+  static async _expandPrivateKey(
+    params: MlDsaParams,
+    seed: Uint8Array,
+  ): Promise<Uint8Array> {
+    let xi: Uint8Array | undefined;
+    try {
+      xi = MlDsaSigner._copySeed(seed);
+      return new MlDsaSigner(params, getCrypto())._keyGenInternal(xi)[1];
+    } catch (e: unknown) {
+      throw new MlDsaError(e);
+    } finally {
+      xi?.fill(0);
+    }
+  }
+
+  // A copy of a seed given by the caller, after validating its type and
+  // length.
+  private static _copySeed(seed: Uint8Array): Uint8Array {
+    assertBytes(seed, "seed");
+    // before copying, so that nothing is allocated for an input of another
+    // size
+    if (byteLengthOf(seed) !== SEED_SIZE) {
+      throw new Error("seed must be 32 bytes in length");
+    }
+    const xi = copyBytes(seed);
+    if (xi.byteLength !== SEED_SIZE) {
+      xi.fill(0);
+      throw new Error("seed must be 32 bytes in length");
+    }
+    return xi;
+  }
+
+  /**
+   * skDecode (FIPS 204, Algorithm 25): holds a private key in the expanded
+   * form, with what signing derives from it each time.
+   *
+   * The caller must have validated the length of the private key, and must
+   * call _zeroHashes() afterwards.
+   */
+  #importKey(sk: Uint8Array): void {
+    const k = this._k;
+    const l = this._l;
+    const s1 = newPolyVec(l);
+    const s2 = newPolyVec(k);
+    const t0 = newPolyVec(k);
+    let off = 2 * SEED_SIZE + TR_SIZE;
+    let bad = 0;
+    for (let i = 0; i < l; i++) {
+      bad |= bitUnpack(s1[i], sk, off, this._etaBits, this._eta);
+      off += this._etaPolySize;
+    }
+    for (let i = 0; i < k; i++) {
+      bad |= bitUnpack(s2[i], sk, off, this._etaBits, this._eta);
+      off += this._etaPolySize;
+    }
+    if (bad !== 0) {
+      zeroPolyVec(s1);
+      zeroPolyVec(s2);
+      throw new Error("invalid private key");
+    }
+    for (let i = 0; i < k; i++) {
+      bitUnpack(t0[i], sk, off, D, 1 << (D - 1));
+      off += T0_POLY_SIZE;
+    }
+    for (let i = 0; i < l; i++) ntt(s1[i]);
+    for (let i = 0; i < k; i++) {
+      ntt(s2[i]);
+      ntt(t0[i]);
+    }
+    this.#a = this._expandA(sk.subarray(0, SEED_SIZE));
+    this.#key.set(sk.subarray(SEED_SIZE, 2 * SEED_SIZE));
+    this.#tr.set(sk.subarray(2 * SEED_SIZE, 2 * SEED_SIZE + TR_SIZE));
+    this.#s1 = s1;
+    this.#s2 = s2;
+    this.#t0 = t0;
+    this.#hasKey = true;
   }
 
   /**
@@ -208,11 +403,11 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
    * The main part of ML-DSA.Sign_internal (FIPS 204, Algorithm 7), starting
    * from the message representative mu.
    *
-   * The caller must have validated the length of the arguments.
+   * It signs with the private key which the instance holds. The caller must
+   * have validated the length of the arguments.
    * @internal
    */
   protected _signMu(
-    sk: Uint8Array,
     mu: Uint8Array,
     rnd: Uint8Array,
   ): Uint8Array {
@@ -222,9 +417,11 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
     const gamma2 = this._gamma2;
     const beta = this._beta;
 
-    const s1 = newPolyVec(l);
-    const s2 = newPolyVec(k);
-    const t0 = newPolyVec(k);
+    const a = this.#a;
+    const key = this.#key;
+    const s1 = this.#s1;
+    const s2 = this.#s2;
+    const t0 = this.#t0;
     const y = newPolyVec(l);
     const yHat = newPolyVec(l);
     const z = newPolyVec(l);
@@ -238,33 +435,6 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
     const w1Packed = new Uint8Array(k * this._w1PolySize);
     const cTilde = new Uint8Array(this._cTildeSize);
     try {
-      // skDecode
-      const rho = sk.subarray(0, SEED_SIZE);
-      const key = sk.subarray(SEED_SIZE, 2 * SEED_SIZE);
-      let off = 2 * SEED_SIZE + TR_SIZE;
-      let bad = 0;
-      for (let i = 0; i < l; i++) {
-        bad |= bitUnpack(s1[i], sk, off, this._etaBits, this._eta);
-        off += this._etaPolySize;
-      }
-      for (let i = 0; i < k; i++) {
-        bad |= bitUnpack(s2[i], sk, off, this._etaBits, this._eta);
-        off += this._etaPolySize;
-      }
-      if (bad !== 0) {
-        throw new Error("invalid private key");
-      }
-      for (let i = 0; i < k; i++) {
-        bitUnpack(t0[i], sk, off, D, 1 << (D - 1));
-        off += T0_POLY_SIZE;
-      }
-      for (let i = 0; i < l; i++) ntt(s1[i]);
-      for (let i = 0; i < k; i++) {
-        ntt(s2[i]);
-        ntt(t0[i]);
-      }
-      const a = this._expandA(rho);
-
       // rho'' = H(K || rnd || mu, 64)
       this._h(rhoPP, key, rnd, mu);
 
@@ -338,7 +508,7 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
         // sigEncode
         const sig = new Uint8Array(this._sigSize);
         sig.set(cTilde, 0);
-        off = this._cTildeSize;
+        let off = this._cTildeSize;
         for (let i = 0; i < l; i++) {
           bitPack(sig, off, z[i], this._zBits, gamma1);
           off += this._zPolySize;
@@ -353,9 +523,6 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
         return sig;
       }
     } finally {
-      zeroPolyVec(s1);
-      zeroPolyVec(s2);
-      zeroPolyVec(t0);
       zeroPolyVec(y);
       zeroPolyVec(yHat);
       zeroPolyVec(z);

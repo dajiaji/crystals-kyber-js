@@ -34,7 +34,8 @@ An ML-DSA (NIST FIPS 204) implementation written in TypeScript.<br>
 - ✅ Tree-shaking friendly: the verifier is separated from the signer, so an
   application which only verifies signatures does not bundle the code for key
   generation and signing.
-- ✅ The same API style as [`@webpqc/mlkem`](../mlkem/).
+- ✅ An asynchronous API, which is ready for the native implementation of the
+  Web Cryptography API. The private key is a 32-octet seed, as it is there.
 - ✅ Passed all the tests for the pure ML-DSA published by:
   - [usnistgov/ACVP-Server](https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files)
     (the ACVP test vectors by NIST)
@@ -68,29 +69,37 @@ deno add jsr:@webpqc/mldsa
 ## Usage
 
 ```ts
-import { createMlDsa65Signer, createMlDsa65Verifier } from "@webpqc/mldsa";
+import {
+  createMlDsa65Signer,
+  createMlDsa65Verifier,
+  generateMlDsa65KeyPair,
+} from "@webpqc/mldsa";
 
-// Create a pre-initialized signer, which generates keys and signs.
-// createMlDsa44Signer and createMlDsa87Signer are also available.
-const signer = await createMlDsa65Signer();
-
-// The signer generates a key pair.
-const [pk, sk] = signer.generateKeyPair();
+// Generate a key pair. The private key is a 32-octet seed.
+// generateMlDsa44KeyPair and generateMlDsa87KeyPair are also available.
+const [pk, sk] = await generateMlDsa65KeyPair();
 //// Deterministic key generation is also supported
 // const seed = new Uint8Array(32);
 // globalThis.crypto.getRandomValues(seed);
-// const [pk, sk] = signer.deriveKeyPair(seed);
+// const [pk, sk] = await deriveMlDsa65KeyPair(seed);
 
-// The signer signs a message with sk.
+// Create a signer which holds the private key.
+// createMlDsa44Signer and createMlDsa87Signer are also available.
+const signer = await createMlDsa65Signer(sk);
+
+// The signer signs any number of messages.
 const msg = new TextEncoder().encode("hello world");
-const sig = signer.sign(sk, msg);
+const sig = await signer.sign(msg);
 
-// Create a pre-initialized verifier, which only verifies.
+// Erase the private key which the signer holds, when it is no longer needed.
+signer.destroy();
+
+// Create a verifier which holds the public key.
 // createMlDsa44Verifier and createMlDsa87Verifier are also available.
-const verifier = await createMlDsa65Verifier();
+const verifier = await createMlDsa65Verifier(pk);
 
-// The verifier verifies the signature with pk.
-const ok = verifier.verify(pk, sig, msg);
+// The verifier verifies any number of signatures.
+const ok = await verifier.verify(sig, msg);
 // ok === true
 ```
 
@@ -100,16 +109,20 @@ A signature can be bound to a context string of at most 255 octets. The verifier
 has to pass the same one.
 
 ```ts
-import { createMlDsa65Signer, createMlDsa65Verifier } from "@webpqc/mldsa";
+import {
+  createMlDsa65Signer,
+  createMlDsa65Verifier,
+  generateMlDsa65KeyPair,
+} from "@webpqc/mldsa";
 
-const signer = await createMlDsa65Signer();
-const verifier = await createMlDsa65Verifier();
-const [pk, sk] = signer.generateKeyPair();
+const [pk, sk] = await generateMlDsa65KeyPair();
+const signer = await createMlDsa65Signer(sk);
+const verifier = await createMlDsa65Verifier(pk);
 const msg = new TextEncoder().encode("hello world");
 const context = new TextEncoder().encode("my protocol v1");
 
-const sig = signer.sign(sk, msg, { context });
-const ok = verifier.verify(pk, sig, msg, { context });
+const sig = await signer.sign(msg, { context });
+const ok = await verifier.verify(sig, msg, { context });
 // ok === true
 ```
 
@@ -120,46 +133,79 @@ FIPS 204 recommends. Passing a 32-octet `seed` (`rnd` in FIPS 204) makes it
 reproducible, and 32 zero octets give the deterministic variant of FIPS 204.
 
 ```ts
-import { createMlDsa65Signer } from "@webpqc/mldsa";
+import { createMlDsa65Signer, generateMlDsa65KeyPair } from "@webpqc/mldsa";
 
-const signer = await createMlDsa65Signer();
-const [_pk, sk] = signer.generateKeyPair();
+const [_pk, sk] = await generateMlDsa65KeyPair();
+const signer = await createMlDsa65Signer(sk);
 const msg = new TextEncoder().encode("hello world");
 
-const sig = signer.sign(sk, msg, { seed: new Uint8Array(32) });
+const sig = await signer.sign(msg, { seed: new Uint8Array(32) });
+```
+
+### Private key formats
+
+The private key is the 32-octet seed of FIPS 204 (`xi`), which is also what the
+Web Cryptography API imports and exports (`raw-seed`). `createMlDsa*Signer` also
+accepts a private key in the expanded form of FIPS 204 (`skEncode`), and
+`expandMlDsa*PrivateKey` converts a seed to it, for interoperability with an
+implementation which needs that form. The expanded form cannot be converted back
+to a seed.
+
+```ts
+import {
+  createMlDsa65Signer,
+  expandMlDsa65PrivateKey,
+  generateMlDsa65KeyPair,
+} from "@webpqc/mldsa";
+
+const [_pk, sk] = await generateMlDsa65KeyPair();
+const expanded = await expandMlDsa65PrivateKey(sk); // 4032 octets
+
+// The same signer as createMlDsa65Signer(sk).
+const signer = await createMlDsa65Signer(expanded);
 ```
 
 ## API
 
-The factory functions return a promise of an instance whose operations are
-synchronous. There are two kinds of them for each parameter set, so that a
-bundler includes only the code of the role which an application uses:
+All the functions and the methods are asynchronous, so that they can be
+delegated to the Web Cryptography API when it supports ML-DSA. A signer holds a
+private key and a verifier a public key, so a key is decoded only once for any
+number of messages. They are separate, so that a bundler includes only the code
+of the role which an application uses.
 
-| Factory function                                                                  | Returns                  |
-| --------------------------------------------------------------------------------- | ------------------------ |
-| `createMlDsa44Signer()` / `createMlDsa65Signer()` / `createMlDsa87Signer()`       | `MlDsaSignerInterface`   |
-| `createMlDsa44Verifier()` / `createMlDsa65Verifier()` / `createMlDsa87Verifier()` | `MlDsaVerifierInterface` |
+There is a set of the functions for each parameter set (`44`, `65` and `87`):
 
-| Interface                | Method                        | Description                                                        |
-| ------------------------ | ----------------------------- | ------------------------------------------------------------------ |
-| `MlDsaSignerInterface`   | `generateKeyPair()`           | Generates a key pair `[publicKey, privateKey]`.                    |
-| `MlDsaSignerInterface`   | `deriveKeyPair(seed)`         | Derives a key pair `[publicKey, privateKey]` from a 32-octet seed. |
-| `MlDsaSignerInterface`   | `sign(sk, msg, opts?)`        | Signs a message and returns the signature.                         |
-| `MlDsaVerifierInterface` | `verify(pk, sig, msg, opts?)` | Verifies a signature and returns `true` if it is valid.            |
+| Function                        | Returns                             | Description                                                               |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------- |
+| `generateMlDsa65KeyPair()`      | `Promise<[Uint8Array, Uint8Array]>` | Generates a key pair `[publicKey, privateKey]`.                           |
+| `deriveMlDsa65KeyPair(seed)`    | `Promise<[Uint8Array, Uint8Array]>` | Derives a key pair `[publicKey, privateKey]` from a 32-octet seed.        |
+| `expandMlDsa65PrivateKey(seed)` | `Promise<Uint8Array>`               | Expands a private key (a seed) to the expanded form of FIPS 204.          |
+| `createMlDsa65Signer(sk)`       | `Promise<MlDsaSignerInterface>`     | Creates a signer which holds a private key: a seed, or the expanded form. |
+| `createMlDsa65Verifier(pk)`     | `Promise<MlDsaVerifierInterface>`   | Creates a verifier which holds a public key.                              |
 
-The private key is in the expanded form of FIPS 204 (`skEncode`).
+| Interface                | Method                    | Description                                                         |
+| ------------------------ | ------------------------- | ------------------------------------------------------------------- |
+| `MlDsaSignerInterface`   | `sign(msg, opts?)`        | Signs a message and resolves to the signature.                      |
+| `MlDsaSignerInterface`   | `destroy()`               | Erases the private key which the signer holds. `sign` rejects then. |
+| `MlDsaVerifierInterface` | `verify(sig, msg, opts?)` | Verifies a signature and resolves to `true` if it is valid.         |
 
-`verify` returns `false` for an invalid signature, and also for a signature or a
-public key of an incorrect length (FIPS 204, Section 3.6.2). The methods throw
-`MlDsaError` for any other invalid argument: one which is not a `Uint8Array`, a
-private key of an incorrect length or with out-of-range values, a context string
-longer than 255 octets, or a seed of an incorrect length.
+The private key which `generateMlDsa*KeyPair` and `deriveMlDsa*KeyPair` return
+is the seed itself. A signer and a verifier hold a copy of the key, so the
+caller can erase its own one after creating them.
 
-| Parameter set | Public key | Private key | Signature |
-| ------------- | ---------- | ----------- | --------- |
-| ML-DSA-44     | 1312       | 2560        | 2420      |
-| ML-DSA-65     | 1952       | 4032        | 3309      |
-| ML-DSA-87     | 2592       | 4896        | 4627      |
+`verify` resolves to `false` for an invalid signature, and also for a signature
+of an incorrect length (FIPS 204, Section 3.6.2). The functions and the methods
+reject with `MlDsaError` for any other invalid argument: one which is not a
+`Uint8Array`, a private key or a public key of an incorrect length, a private
+key in the expanded form with out-of-range values, a context string longer than
+255 octets, or a seed of an incorrect length. An invalid key is reported when
+the signer or the verifier is created.
+
+| Parameter set | Public key | Private key (seed) | Private key (expanded) | Signature |
+| ------------- | ---------- | ------------------ | ---------------------- | --------- |
+| ML-DSA-44     | 1312       | 32                 | 2560                   | 2420      |
+| ML-DSA-65     | 1952       | 32                 | 4032                   | 3309      |
+| ML-DSA-87     | 2592       | 32                 | 4896                   | 4627      |
 
 See [bench/bundle](../../bench/bundle/) for the bundle sizes of each role.
 

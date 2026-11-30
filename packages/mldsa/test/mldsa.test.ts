@@ -1,52 +1,41 @@
-import { assertEquals, assertNotEquals, assertThrows } from "@std/assert";
+import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import * as vm from "node:vm";
 
 import { Keccak } from "../src/deps.ts";
+import { MlDsaError } from "../mod.ts";
 import {
-  createMlDsa44Signer,
-  createMlDsa44Verifier,
-  createMlDsa65Signer,
-  createMlDsa65Verifier,
-  createMlDsa87Signer,
-  createMlDsa87Verifier,
-  MlDsaError,
-} from "../mod.ts";
-import { createPair, createTestableMlDsa } from "./utils.ts";
+  internals,
+  PARAMETER_SETS,
+  signInternal,
+  signMu,
+  SUITES,
+  verifyInternal,
+  verifyMu,
+} from "./utils.ts";
 
-const PARAMS = [
-  {
-    name: "MlDsa44",
-    createSigner: createMlDsa44Signer,
-    createVerifier: createMlDsa44Verifier,
-    pk: 1312,
-    sk: 2560,
-    sig: 2420,
-  },
-  {
-    name: "MlDsa65",
-    createSigner: createMlDsa65Signer,
-    createVerifier: createMlDsa65Verifier,
-    pk: 1952,
-    sk: 4032,
-    sig: 3309,
-  },
-  {
-    name: "MlDsa87",
-    createSigner: createMlDsa87Signer,
-    createVerifier: createMlDsa87Verifier,
-    pk: 2592,
-    sk: 4896,
-    sig: 4627,
-  },
-].map((p) => ({
-  ...p,
-  // a signer and a verifier as one object
-  create: () => createPair(p.createSigner, p.createVerifier),
-}));
+const PARAMS = PARAMETER_SETS.map((name) => SUITES[name]);
+const mlDsa44 = SUITES["ML-DSA-44"];
+const mlDsa65 = SUITES["ML-DSA-65"];
 
-const createMlDsa44 = PARAMS[0].create;
-const createMlDsa65 = PARAMS[1].create;
+// A Uint8Array which reports a length other than the number of its elements.
+class FakeLength extends Uint8Array {
+  #reported: number;
+  constructor(size: number, reported: number) {
+    super(size);
+    this.#reported = reported;
+  }
+  override get byteLength(): number {
+    return this.#reported;
+  }
+}
+
+// A Uint8Array which reports fewer elements than it has.
+class ShortLength extends Uint8Array {
+  override get length(): number {
+    return 1;
+  }
+}
 
 const msg = new TextEncoder().encode("hello world");
 
@@ -54,212 +43,453 @@ PARAMS.forEach((p) =>
   describe(p.name, () => {
     describe("A sample code in README.", () => {
       it("should work normally", async () => {
-        const signer = await p.createSigner();
-        const [pk, sk] = signer.generateKeyPair();
+        const [pk, sk] = await p.generateKeyPair();
         assertEquals(pk.length, p.pk);
-        assertEquals(sk.length, p.sk);
+        assertEquals(sk.length, 32);
 
-        const sig = signer.sign(sk, msg);
+        const signer = await p.createSigner(sk);
+        const sig = await signer.sign(msg);
         assertEquals(sig.length, p.sig);
+        signer.destroy();
 
-        const verifier = await p.createVerifier();
-        assertEquals(verifier.verify(pk, sig, msg), true);
+        const verifier = await p.createVerifier(pk);
+        assertEquals(await verifier.verify(sig, msg), true);
       });
 
       it("should work normally with deriveKeyPair", async () => {
-        const signer = await p.create();
         const seed = new Uint8Array(32);
         globalThis.crypto.getRandomValues(seed);
-        const [pk, sk] = signer.deriveKeyPair(seed);
-        const [pk2, sk2] = signer.deriveKeyPair(seed);
+        const [pk, sk] = await p.deriveKeyPair(seed);
+        const [pk2, sk2] = await p.deriveKeyPair(seed);
         assertEquals(pk, pk2);
         assertEquals(sk, sk2);
 
-        const sig = signer.sign(sk, msg);
-        assertEquals(signer.verify(pk, sig, msg), true);
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig = await signer.sign(msg);
+        assertEquals(await verifier.verify(sig, msg), true);
       });
     });
 
     describe("generateKeyPair", () => {
       it("should generate a different key pair each time", async () => {
-        const ctx = await p.create();
-        const [pk1, sk1] = ctx.generateKeyPair();
-        const [pk2, sk2] = ctx.generateKeyPair();
+        const [pk1, sk1] = await p.generateKeyPair();
+        const [pk2, sk2] = await p.generateKeyPair();
         assertNotEquals(pk1, pk2);
         assertNotEquals(sk1, sk2);
+      });
+
+      it("should return the seed which derives the public key", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const [pk2, _sk2] = await p.deriveKeyPair(sk);
+        assertEquals(pk2, pk);
       });
     });
 
     describe("deriveKeyPair", () => {
+      it("should return a copy of the seed as the private key", async () => {
+        const seed = new Uint8Array(32).fill(0x2a);
+        const [pk, sk] = await p.deriveKeyPair(seed);
+        assertEquals(pk.length, p.pk);
+        assertEquals(sk, seed);
+        // the seed is not modified, and is not the returned object
+        sk.fill(0);
+        assertEquals(seed, new Uint8Array(32).fill(0x2a));
+      });
+
       it("should throw MlDsaError if the seed is not 32 octets", async () => {
-        const ctx = await p.create();
         for (const size of [0, 31, 33, 64]) {
-          assertThrows(
-            () => ctx.deriveKeyPair(new Uint8Array(size)),
+          await assertRejects(
+            () => p.deriveKeyPair(new Uint8Array(size)),
             MlDsaError,
             "seed must be 32 bytes in length",
           );
         }
       });
 
-      it("should not modify the seed", async () => {
-        const ctx = await p.create();
-        const seed = new Uint8Array(32).fill(0x2a);
-        ctx.deriveKeyPair(seed);
-        assertEquals(seed, new Uint8Array(32).fill(0x2a));
+      it("should validate the number of the octets which the seed has", async () => {
+        for (const size of [16, 33]) {
+          const seed = new FakeLength(size, 32);
+          await assertRejects(
+            () => p.deriveKeyPair(seed),
+            MlDsaError,
+            "seed must be 32 bytes in length",
+          );
+          await assertRejects(
+            () => p.expandPrivateKey(seed),
+            MlDsaError,
+            "seed must be 32 bytes in length",
+          );
+        }
       });
     });
 
-    describe("sign", () => {
-      it("should be hedged by default", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const sig1 = ctx.sign(sk, msg);
-        const sig2 = ctx.sign(sk, msg);
-        assertNotEquals(sig1, sig2);
-        assertEquals(ctx.verify(pk, sig1, msg), true);
-        assertEquals(ctx.verify(pk, sig2, msg), true);
-      });
-
-      it("should be deterministic with a seed", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const seed = new Uint8Array(32);
-        const sig1 = ctx.sign(sk, msg, { seed });
-        const sig2 = ctx.sign(sk, msg, { seed });
-        assertEquals(sig1, sig2);
-        assertEquals(ctx.verify(pk, sig1, msg), true);
-        // a supplied seed belongs to the caller and is left as it is
-        assertEquals(seed, new Uint8Array(32));
-
-        const sig3 = ctx.sign(sk, msg, { seed: new Uint8Array(32).fill(1) });
-        assertNotEquals(sig1, sig3);
-        assertEquals(ctx.verify(pk, sig3, msg), true);
-      });
-
-      it("should sign an empty message", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const empty = new Uint8Array(0);
-        const sig = ctx.sign(sk, empty);
-        assertEquals(ctx.verify(pk, sig, empty), true);
-        assertEquals(ctx.verify(pk, sig, msg), false);
-      });
-
-      it("should bind the signature to the context", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const context = new Uint8Array(255).fill(0x41);
-        const sig = ctx.sign(sk, msg, { context });
-        assertEquals(ctx.verify(pk, sig, msg, { context }), true);
-        assertEquals(ctx.verify(pk, sig, msg), false);
-        assertEquals(
-          ctx.verify(pk, sig, msg, { context: context.subarray(1) }),
-          false,
-        );
-        // the empty context is the default
-        const sig2 = ctx.sign(sk, msg, { context: new Uint8Array(0) });
-        assertEquals(ctx.verify(pk, sig2, msg), true);
-      });
-
-      it("should throw MlDsaError if the context is too long", async () => {
-        const ctx = await p.create();
-        const [_pk, sk] = ctx.generateKeyPair();
-        assertThrows(
-          () => ctx.sign(sk, msg, { context: new Uint8Array(256) }),
-          MlDsaError,
-          "context must be at most 255 bytes in length",
-        );
+    describe("expandPrivateKey", () => {
+      it("should return the private key in the expanded form", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const expanded = await p.expandPrivateKey(sk);
+        assertEquals(expanded.length, p.sk);
+        assertEquals(await p.expandPrivateKey(sk), expanded);
       });
 
       it("should throw MlDsaError if the seed is not 32 octets", async () => {
-        const ctx = await p.create();
-        const [_pk, sk] = ctx.generateKeyPair();
-        for (const size of [0, 31, 33]) {
-          assertThrows(
-            () => ctx.sign(sk, msg, { seed: new Uint8Array(size) }),
+        for (const size of [0, 31, 33, p.sk]) {
+          await assertRejects(
+            () => p.expandPrivateKey(new Uint8Array(size)),
             MlDsaError,
             "seed must be 32 bytes in length",
           );
         }
       });
+    });
+
+    describe("createSigner", () => {
+      it("should validate the number of the octets which the private key has", async () => {
+        for (const reported of [32, p.sk]) {
+          await assertRejects(
+            () => p.createSigner(new FakeLength(16, reported)),
+            MlDsaError,
+            "invalid private key",
+          );
+        }
+      });
+
+      it("should accept a private key in the expanded form", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const expanded = await p.expandPrivateKey(sk);
+        const signer = await p.createSigner(sk);
+        const signer2 = await p.createSigner(expanded);
+        const verifier = await p.createVerifier(pk);
+        // the same key gives the same signature for the same seed
+        const seed = new Uint8Array(32).fill(3);
+        const sig = await signer.sign(msg, { seed });
+        assertEquals(await signer2.sign(msg, { seed }), sig);
+        assertEquals(await verifier.verify(sig, msg), true);
+      });
+
+      it("should hold a copy of the private key", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const expanded = await p.expandPrivateKey(sk);
+        const signer = await p.createSigner(sk);
+        const signer2 = await p.createSigner(expanded);
+        const seed = new Uint8Array(32);
+        const sig = await signer.sign(msg, { seed });
+        // the caller may erase its private key once the signer is created
+        sk.fill(0);
+        expanded.fill(0);
+        assertEquals(await signer.sign(msg, { seed }), sig);
+        assertEquals(await signer2.sign(msg, { seed }), sig);
+        const verifier = await p.createVerifier(pk);
+        assertEquals(await verifier.verify(sig, msg), true);
+      });
 
       it("should throw MlDsaError if the private key is invalid", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        for (const invalid of [new Uint8Array(0), sk.subarray(1), pk]) {
-          assertThrows(
-            () => ctx.sign(invalid, msg),
+        const [pk, sk] = await p.generateKeyPair();
+        const expanded = await p.expandPrivateKey(sk);
+        const longer = new Uint8Array(p.sk + 1);
+        longer.set(expanded);
+        for (
+          const invalid of [
+            new Uint8Array(0),
+            sk.subarray(1),
+            new Uint8Array(33),
+            expanded.subarray(1),
+            longer,
+            pk,
+          ]
+        ) {
+          await assertRejects(
+            () => p.createSigner(invalid),
             MlDsaError,
             "invalid private key",
           );
         }
         // s1 with out-of-range coefficients
-        const broken = sk.slice();
+        const broken = expanded.slice();
         broken.fill(0xFF, 128, 160);
-        assertThrows(
-          () => ctx.sign(broken, msg),
+        await assertRejects(
+          () => p.createSigner(broken),
           MlDsaError,
           "invalid private key",
         );
       });
     });
 
-    describe("verify", () => {
-      it("should reject a modified message, signature or key", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const [pk2, _sk2] = ctx.generateKeyPair();
-        const sig = ctx.sign(sk, msg);
-        assertEquals(ctx.verify(pk, sig, msg), true);
+    describe("sign", () => {
+      it("should be hedged by default", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig1 = await signer.sign(msg);
+        const sig2 = await signer.sign(msg);
+        assertNotEquals(sig1, sig2);
+        assertEquals(await verifier.verify(sig1, msg), true);
+        assertEquals(await verifier.verify(sig2, msg), true);
+      });
 
-        assertEquals(ctx.verify(pk2, sig, msg), false);
-        assertEquals(ctx.verify(pk, sig, msg.subarray(1)), false);
+      it("should be deterministic with a seed", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const seed = new Uint8Array(32);
+        const sig1 = await signer.sign(msg, { seed });
+        const sig2 = await signer.sign(msg, { seed });
+        assertEquals(sig1, sig2);
+        assertEquals(await verifier.verify(sig1, msg), true);
+        // a supplied seed belongs to the caller and is left as it is
+        assertEquals(seed, new Uint8Array(32));
+
+        const sig3 = await signer.sign(msg, {
+          seed: new Uint8Array(32).fill(1),
+        });
+        assertNotEquals(sig1, sig3);
+        assertEquals(await verifier.verify(sig3, msg), true);
+      });
+
+      it("should sign an empty message", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const empty = new Uint8Array(0);
+        const sig = await signer.sign(empty);
+        assertEquals(await verifier.verify(sig, empty), true);
+        assertEquals(await verifier.verify(sig, msg), false);
+      });
+
+      it("should bind the signature to the context", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const context = new Uint8Array(255).fill(0x41);
+        const sig = await signer.sign(msg, { context });
+        assertEquals(await verifier.verify(sig, msg, { context }), true);
+        assertEquals(await verifier.verify(sig, msg), false);
+        assertEquals(
+          await verifier.verify(sig, msg, { context: context.subarray(1) }),
+          false,
+        );
+        // the empty context is the default
+        const sig2 = await signer.sign(msg, { context: new Uint8Array(0) });
+        assertEquals(await verifier.verify(sig2, msg), true);
+      });
+
+      it("should throw MlDsaError if the context is too long", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        await assertRejects(
+          () => signer.sign(msg, { context: new Uint8Array(256) }),
+          MlDsaError,
+          "context must be at most 255 bytes in length",
+        );
+      });
+
+      it("should throw MlDsaError if the seed is not 32 octets", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        for (const size of [0, 31, 33]) {
+          await assertRejects(
+            () => signer.sign(msg, { seed: new Uint8Array(size) }),
+            MlDsaError,
+            "seed must be 32 bytes in length",
+          );
+        }
+      });
+    });
+
+    describe("destroy", () => {
+      it("should not have the private key as a property", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        await signer.sign(msg);
+        const { key, tr, s1, s2, t0 } = internals(signer)._keyMaterial();
+        const held = new Set<unknown>([key, tr, s1, s2, t0]);
+        // what serializes an instance copies its properties
+        for (const value of Object.values(signer)) {
+          assertEquals(held.has(value), false);
+        }
+        const json = JSON.stringify(signer);
+        assertEquals(json.includes(JSON.stringify(key)), false);
+        assertEquals(json.includes(JSON.stringify(s1[0])), false);
+        signer.destroy();
+      });
+
+      it("should erase the private key", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        await signer.sign(msg);
+        const { key, tr, s1, s2, t0 } = internals(signer)._keyMaterial();
+        const secrets: ArrayLike<number>[] = [key, tr, ...s1, ...s2, ...t0];
+        // each of them has the key before it is destroyed
+        for (const secret of secrets) {
+          assertEquals(isZero(secret), false);
+        }
+        signer.destroy();
+        for (const secret of secrets) {
+          assertEquals(isZero(secret), true);
+        }
+      });
+
+      it("should make sign reject", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        signer.destroy();
+        await assertRejects(
+          () => signer.sign(msg),
+          MlDsaError,
+          "the signer has been destroyed",
+        );
+        // destroying it again is harmless
+        signer.destroy();
+        await assertRejects(() => signer.sign(msg), MlDsaError);
+        // the key itself is not affected
+        const signer2 = await p.createSigner(sk);
+        assertEquals((await signer2.sign(msg)).length, p.sig);
+      });
+    });
+
+    describe("createVerifier", () => {
+      it("should validate the number of the octets which the public key has", async () => {
+        for (const size of [0, p.pk - 1, p.pk + 1]) {
+          await assertRejects(
+            () => p.createVerifier(new FakeLength(size, p.pk)),
+            MlDsaError,
+            "invalid public key",
+          );
+        }
+      });
+
+      it("should throw MlDsaError if the public key is invalid", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const longer = new Uint8Array(p.pk + 1);
+        longer.set(pk);
+        for (
+          const invalid of [new Uint8Array(0), pk.subarray(1), longer, sk]
+        ) {
+          await assertRejects(
+            () => p.createVerifier(invalid),
+            MlDsaError,
+            "invalid public key",
+          );
+        }
+      });
+
+      it("should hold a copy of the public key", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig = await signer.sign(msg);
+        pk.fill(0);
+        assertEquals(await verifier.verify(sig, msg), true);
+      });
+    });
+
+    describe("verify", () => {
+      it("should validate the number of the octets which the signature has", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig = await signer.sign(msg);
+        // a signature which reports the correct length, but is truncated or
+        // has an octet appended
+        const shorter = new FakeLength(p.sig - 1, p.sig);
+        shorter.set(sig.subarray(0, p.sig - 1));
+        const longer = new FakeLength(p.sig + 1, p.sig);
+        longer.set(sig);
+        assertEquals(await verifier.verify(shorter, msg), false);
+        assertEquals(await verifier.verify(longer, msg), false);
+        assertEquals(verifyMu(verifier, shorter, new Uint8Array(64)), false);
+        // the length which it reports does not matter otherwise
+        const valid = new FakeLength(p.sig, 0);
+        valid.set(sig);
+        assertEquals(await verifier.verify(valid, msg), true);
+        // a context is measured in the same way
+        await assertRejects(
+          () => verifier.verify(sig, msg, { context: new FakeLength(256, 1) }),
+          MlDsaError,
+          "context must be at most 255 bytes in length",
+        );
+      });
+
+      it("should use all the octets which the message and the seed have", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const fake = new ShortLength(msg.length);
+        fake.set(msg);
+        const seed = new ShortLength(32).fill(7);
+        const plainSeed = new Uint8Array(32).fill(7);
+        const sig = await signer.sign(fake, { seed });
+        assertEquals(await signer.sign(msg, { seed: plainSeed }), sig);
+        assertEquals(await verifier.verify(sig, msg), true);
+        assertEquals(await verifier.verify(sig, fake), true);
+        assertEquals(await verifier.verify(sig, msg.subarray(0, 1)), false);
+      });
+
+      it("should use all the octets which the context has", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const context = new ShortLength(16).fill(0x41);
+        const plain = new Uint8Array(16).fill(0x41);
+        const sig = await signer.sign(msg, { context });
+        assertEquals(await verifier.verify(sig, msg, { context: plain }), true);
+        assertEquals(await verifier.verify(sig, msg, { context }), true);
+        assertEquals(
+          await verifier.verify(sig, msg, { context: plain.subarray(0, 1) }),
+          false,
+        );
+      });
+
+      it("should reject a modified message, signature or key", async () => {
+        const [pk, sk] = await p.generateKeyPair();
+        const [pk2, _sk2] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const verifier2 = await p.createVerifier(pk2);
+        const sig = await signer.sign(msg);
+        assertEquals(await verifier.verify(sig, msg), true);
+
+        assertEquals(await verifier2.verify(sig, msg), false);
+        assertEquals(await verifier.verify(sig, msg.subarray(1)), false);
         // c~, z and the hints
         for (const pos of [0, 100, sig.length - 1]) {
           const modified = sig.slice();
           modified[pos] ^= 0x01;
-          assertEquals(ctx.verify(pk, modified, msg), false);
+          assertEquals(await verifier.verify(modified, msg), false);
         }
       });
 
       it("should reject a signature of an incorrect length", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const sig = ctx.sign(sk, msg);
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig = await signer.sign(msg);
         const longer = new Uint8Array(sig.length + 1);
         longer.set(sig);
-        assertEquals(ctx.verify(pk, new Uint8Array(0), msg), false);
-        assertEquals(ctx.verify(pk, sig.subarray(1), msg), false);
-        assertEquals(ctx.verify(pk, longer, msg), false);
-      });
-
-      it("should reject a public key of an incorrect length", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const sig = ctx.sign(sk, msg);
-        for (const invalid of [new Uint8Array(0), pk.subarray(1), sk]) {
-          assertEquals(ctx.verify(invalid, sig, msg), false);
-        }
+        assertEquals(await verifier.verify(new Uint8Array(0), msg), false);
+        assertEquals(await verifier.verify(sig.subarray(1), msg), false);
+        assertEquals(await verifier.verify(longer, msg), false);
       });
 
       it("should verify again after an early rejection", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const sig = ctx.sign(sk, msg);
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig = await signer.sign(msg);
         // malformed hints: rejected while decoding the signature
         const malformed = sig.slice();
         malformed.fill(0xFF, sig.length - 8);
-        assertEquals(ctx.verify(pk, malformed, msg), false);
-        assertEquals(ctx.verify(pk, sig, msg), true);
+        assertEquals(await verifier.verify(malformed, msg), false);
+        assertEquals(await verifier.verify(sig, msg), true);
       });
 
       it("should throw MlDsaError if the context is too long", async () => {
-        const ctx = await p.create();
-        const [pk, sk] = ctx.generateKeyPair();
-        const sig = ctx.sign(sk, msg);
-        assertThrows(
-          () => ctx.verify(pk, sig, msg, { context: new Uint8Array(256) }),
+        const [pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        const verifier = await p.createVerifier(pk);
+        const sig = await signer.sign(msg);
+        await assertRejects(
+          () => verifier.verify(sig, msg, { context: new Uint8Array(256) }),
           MlDsaError,
           "context must be at most 255 bytes in length",
         );
@@ -270,26 +500,51 @@ PARAMS.forEach((p) =>
 
 describe("interoperability between parameter sets", () => {
   it("should not accept keys of another parameter set", async () => {
-    const ctx44 = await createMlDsa44();
-    const ctx65 = await createMlDsa65();
-    const [pk, sk] = ctx44.generateKeyPair();
-    const sig = ctx44.sign(sk, msg);
-    assertThrows(() => ctx65.sign(sk, msg), MlDsaError);
-    assertEquals(ctx65.verify(pk, sig, msg), false);
+    const [pk, sk] = await mlDsa44.generateKeyPair();
+    const expanded = await mlDsa44.expandPrivateKey(sk);
+    await assertRejects(
+      () => mlDsa65.createSigner(expanded),
+      MlDsaError,
+      "invalid private key",
+    );
+    await assertRejects(
+      () => mlDsa65.createVerifier(pk),
+      MlDsaError,
+      "invalid public key",
+    );
+  });
+
+  it("should derive unrelated keys from the same seed", async () => {
+    // A seed has no parameter set by itself, so a signer of another one
+    // accepts it, as another key.
+    const [pk, sk] = await mlDsa44.generateKeyPair();
+    const signer44 = await mlDsa44.createSigner(sk);
+    const signer65 = await mlDsa65.createSigner(sk);
+    const sig44 = await signer44.sign(msg);
+    const sig65 = await signer65.sign(msg);
+    assertEquals(sig44.length, mlDsa44.sig);
+    assertEquals(sig65.length, mlDsa65.sig);
+    const verifier44 = await mlDsa44.createVerifier(pk);
+    assertEquals(await verifier44.verify(sig44, msg), true);
+    assertEquals(await verifier44.verify(sig65, msg), false);
+    const [pk65, _sk65] = await mlDsa65.deriveKeyPair(sk);
+    assertNotEquals(pk65.subarray(0, 32), pk.subarray(0, 32));
+    const verifier65 = await mlDsa65.createVerifier(pk65);
+    assertEquals(await verifier65.verify(sig65, msg), true);
   });
 });
 
 describe("separation of the signer and the verifier", () => {
   PARAMS.forEach((p) =>
     it(`${p.name} should expose only the operations of each role`, async () => {
-      const signer = await p.createSigner();
-      const verifier = await p.createVerifier();
-      assertEquals(typeof signer.generateKeyPair, "function");
-      assertEquals(typeof signer.deriveKeyPair, "function");
+      const [pk, sk] = await p.generateKeyPair();
+      const signer = await p.createSigner(sk);
+      const verifier = await p.createVerifier(pk);
       assertEquals(typeof signer.sign, "function");
+      assertEquals(typeof signer.destroy, "function");
       assertEquals("verify" in signer, false);
       assertEquals(typeof verifier.verify, "function");
-      for (const name of ["generateKeyPair", "deriveKeyPair", "sign"]) {
+      for (const name of ["sign", "destroy"]) {
         assertEquals(name in verifier, false, name);
       }
     })
@@ -298,6 +553,9 @@ describe("separation of the signer and the verifier", () => {
 
 // deno-lint-ignore no-explicit-any
 const asAny = (v: unknown): any => v;
+
+const isZero = (v: ArrayLike<number>) =>
+  Array.prototype.every.call(v, (x: number) => x === 0);
 
 describe("arguments which are not Uint8Array", () => {
   // An ArrayBuffer has `byteLength` but no elements, so it must not be
@@ -311,84 +569,99 @@ describe("arguments which are not Uint8Array", () => {
     null,
   ];
 
-  it("should be rejected by deriveKeyPair", async () => {
-    const ctx = await createMlDsa44();
+  it("should be rejected by deriveKeyPair and expandPrivateKey", async () => {
     for (const invalid of invalids) {
-      assertThrows(
-        () => ctx.deriveKeyPair(asAny(invalid)),
+      await assertRejects(
+        () => mlDsa44.deriveKeyPair(asAny(invalid)),
+        MlDsaError,
+        "seed must be a Uint8Array",
+      );
+      await assertRejects(
+        () => mlDsa44.expandPrivateKey(asAny(invalid)),
         MlDsaError,
         "seed must be a Uint8Array",
       );
     }
   });
 
-  it("should be rejected by sign", async () => {
-    const ctx = await createMlDsa44();
-    const [_pk, sk] = ctx.generateKeyPair();
+  it("should be rejected by createSigner and sign", async () => {
+    const [_pk, sk] = await mlDsa44.generateKeyPair();
+    const signer = await mlDsa44.createSigner(sk);
     for (const invalid of invalids) {
-      assertThrows(
-        () => ctx.sign(asAny(invalid), msg),
+      await assertRejects(
+        () => mlDsa44.createSigner(asAny(invalid)),
         MlDsaError,
         "sk must be a Uint8Array",
       );
-      assertThrows(
-        () => ctx.sign(sk, asAny(invalid)),
+      await assertRejects(
+        () => signer.sign(asAny(invalid)),
         MlDsaError,
         "msg must be a Uint8Array",
       );
-      assertThrows(
-        () => ctx.sign(sk, msg, { context: asAny(invalid) }),
+      await assertRejects(
+        () => signer.sign(msg, { context: asAny(invalid) }),
         MlDsaError,
         "context must be a Uint8Array",
       );
-      assertThrows(
-        () => ctx.sign(sk, msg, { seed: asAny(invalid) }),
+      await assertRejects(
+        () => signer.sign(msg, { seed: asAny(invalid) }),
         MlDsaError,
         "seed must be a Uint8Array",
       );
     }
-    assertThrows(
-      () => ctx.sign(sk, asAny(sk.buffer)),
+    await assertRejects(
+      () => mlDsa44.createSigner(asAny(sk.buffer)),
+      MlDsaError,
+      "sk must be a Uint8Array",
+    );
+    await assertRejects(
+      () => signer.sign(asAny(msg.buffer)),
       MlDsaError,
       "msg must be a Uint8Array",
     );
   });
 
-  it("should be rejected by verify", async () => {
-    const ctx = await createMlDsa44();
-    const [pk, sk] = ctx.generateKeyPair();
-    const sig = ctx.sign(sk, msg);
+  it("should be rejected by createVerifier and verify", async () => {
+    const [pk, sk] = await mlDsa44.generateKeyPair();
+    const signer = await mlDsa44.createSigner(sk);
+    const verifier = await mlDsa44.createVerifier(pk);
+    const sig = await signer.sign(msg);
     for (const invalid of invalids) {
-      assertThrows(
-        () => ctx.verify(asAny(invalid), sig, msg),
+      await assertRejects(
+        () => mlDsa44.createVerifier(asAny(invalid)),
         MlDsaError,
         "pk must be a Uint8Array",
       );
-      assertThrows(
-        () => ctx.verify(pk, asAny(invalid), msg),
+      await assertRejects(
+        () => verifier.verify(asAny(invalid), msg),
         MlDsaError,
         "sig must be a Uint8Array",
       );
-      assertThrows(
-        () => ctx.verify(pk, sig, asAny(invalid)),
+      await assertRejects(
+        () => verifier.verify(sig, asAny(invalid)),
         MlDsaError,
         "msg must be a Uint8Array",
       );
-      assertThrows(
-        () => ctx.verify(pk, sig, msg, { context: asAny(invalid) }),
+      await assertRejects(
+        () => verifier.verify(sig, msg, { context: asAny(invalid) }),
         MlDsaError,
         "context must be a Uint8Array",
       );
     }
     // The same octets as the key, the signature and the message, as
     // ArrayBuffer.
-    assertThrows(
-      () => ctx.verify(asAny(pk.buffer), sig, msg),
+    await assertRejects(
+      () => mlDsa44.createVerifier(asAny(pk.buffer)),
       MlDsaError,
       "pk must be a Uint8Array",
     );
-    assertThrows(
-      () => ctx.verify(pk, sig, asAny(msg.buffer)),
+    await assertRejects(
+      () => verifier.verify(asAny(sig.buffer), msg),
+      MlDsaError,
+      "sig must be a Uint8Array",
+    );
+    await assertRejects(
+      () => verifier.verify(sig, asAny(msg.buffer)),
       MlDsaError,
       "msg must be a Uint8Array",
     );
@@ -396,19 +669,24 @@ describe("arguments which are not Uint8Array", () => {
 
   it("should accept a subclass of Uint8Array", async () => {
     class Bytes extends Uint8Array {}
-    const ctx = await createMlDsa44();
     const seed = new Bytes(32).fill(7);
-    const [pk, sk] = ctx.deriveKeyPair(seed);
-    const [pk2, _sk2] = ctx.deriveKeyPair(new Uint8Array(32).fill(7));
+    const [pk, sk] = await mlDsa44.deriveKeyPair(seed);
+    const [pk2, _sk2] = await mlDsa44.deriveKeyPair(new Uint8Array(32).fill(7));
     assertEquals(pk, pk2);
-    const sig = ctx.sign(sk, Bytes.from(msg));
-    assertEquals(ctx.verify(pk, sig, msg), true);
+    // the private key is a plain Uint8Array, whatever the seed is
+    assertEquals(Object.getPrototypeOf(sk), Uint8Array.prototype);
+    assertEquals(sk, new Uint8Array(32).fill(7));
+    const signer = await mlDsa44.createSigner(seed);
+    const verifier = await mlDsa44.createVerifier(Bytes.from(pk));
+    const sig = await signer.sign(Bytes.from(msg));
+    assertEquals(await verifier.verify(sig, msg), true);
   });
 
   it("should accept a Uint8Array created in another realm", async () => {
-    const ctx = await createMlDsa44();
-    const [pk, sk] = ctx.deriveKeyPair(new Uint8Array(32).fill(7));
-    const sig = ctx.sign(sk, msg, { seed: new Uint8Array(32) });
+    const [pk, sk] = await mlDsa44.deriveKeyPair(new Uint8Array(32).fill(7));
+    const expanded = await mlDsa44.expandPrivateKey(sk);
+    const signer = await mlDsa44.createSigner(sk);
+    const sig = await signer.sign(msg, { seed: new Uint8Array(32) });
     for (
       const code of [
         "new Uint8Array(32).fill(7)",
@@ -417,25 +695,29 @@ describe("arguments which are not Uint8Array", () => {
     ) {
       const seed: Uint8Array = vm.runInNewContext(code);
       assertEquals(seed instanceof Uint8Array, false);
-      const [pk2, sk2] = ctx.deriveKeyPair(seed);
+      const [pk2, sk2] = await mlDsa44.deriveKeyPair(seed);
       assertEquals(pk2, pk);
       assertEquals(sk2, sk);
+      assertEquals(await mlDsa44.expandPrivateKey(seed), expanded);
     }
     const foreign = (v: Uint8Array): Uint8Array =>
       vm.runInNewContext(
         `class Bytes extends Uint8Array {}; Bytes.from([${v.join(",")}])`,
       );
-    assertEquals(
-      ctx.sign(foreign(sk), foreign(msg), {
-        seed: foreign(new Uint8Array(32)),
-      }),
-      sig,
-    );
-    assertEquals(ctx.verify(foreign(pk), foreign(sig), foreign(msg)), true);
+    for (const key of [sk, expanded]) {
+      const signer2 = await mlDsa44.createSigner(foreign(key));
+      assertEquals(
+        await signer2.sign(foreign(msg), {
+          seed: foreign(new Uint8Array(32)),
+        }),
+        sig,
+      );
+    }
+    const verifier = await mlDsa44.createVerifier(foreign(pk));
+    assertEquals(await verifier.verify(foreign(sig), foreign(msg)), true);
   });
 
   it("should reject an object which pretends to be a Uint8Array", async () => {
-    const ctx = await createMlDsa44();
     const fakes = [
       { constructor: { name: "Uint8Array" }, length: 32, byteLength: 32 },
       { [Symbol.toStringTag]: "Uint8Array", length: 32, byteLength: 32 },
@@ -444,21 +726,26 @@ describe("arguments which are not Uint8Array", () => {
       vm.runInNewContext("new Uint16Array(16)"),
     ];
     for (const fake of fakes) {
-      assertThrows(
-        () => ctx.deriveKeyPair(asAny(fake)),
+      await assertRejects(
+        () => mlDsa44.deriveKeyPair(asAny(fake)),
         MlDsaError,
         "seed must be a Uint8Array",
+      );
+      await assertRejects(
+        () => mlDsa44.createSigner(asAny(fake)),
+        MlDsaError,
+        "sk must be a Uint8Array",
+      );
+      await assertRejects(
+        () => mlDsa44.createVerifier(asAny(fake)),
+        MlDsaError,
+        "pk must be a Uint8Array",
       );
     }
   });
 });
 
 describe("zeroization of the hash states", () => {
-  // deno-lint-ignore no-explicit-any
-  const internals = (v: unknown): any => v;
-  const isZero = (v: ArrayLike<number>) =>
-    Array.prototype.every.call(v, (x: number) => x === 0);
-
   it("Keccak.reset should clear the state and the scratch buffer", () => {
     const h = new Keccak(136, 0x1f, 32, true);
     h.updateUnsafe(msg).writeIntoUnsafe(new Uint8Array(32));
@@ -469,8 +756,8 @@ describe("zeroization of the hash states", () => {
     assertEquals(isZero(internals(h)._B), true);
   });
 
-  function assertHashesCleared(pair: { signer: unknown; verifier: unknown }) {
-    for (const ctx of [pair.signer, pair.verifier]) {
+  function assertHashesCleared(...instances: unknown[]) {
+    for (const ctx of instances) {
       for (const name of ["_shake128", "_shake256"]) {
         const h = internals(ctx)[name];
         assertEquals(isZero(h.state), true, `${name}.state`);
@@ -483,52 +770,60 @@ describe("zeroization of the hash states", () => {
 
   PARAMS.forEach((p) =>
     it(`${p.name} should leave nothing behind in the hashes`, async () => {
-      const ctx = await p.create();
-      const [pk, sk] = ctx.generateKeyPair();
-      assertHashesCleared(ctx);
-      const sig = ctx.sign(sk, msg);
-      assertHashesCleared(ctx);
-      assertEquals(ctx.verify(pk, sig, msg), true);
-      assertHashesCleared(ctx);
+      const [pk, sk] = await p.generateKeyPair();
+      // created from a seed, and from a private key in the expanded form
+      const signer = await p.createSigner(sk);
+      assertHashesCleared(signer);
+      const signer2 = await p.createSigner(await p.expandPrivateKey(sk));
+      assertHashesCleared(signer2);
+      const verifier = await p.createVerifier(pk);
+      assertHashesCleared(verifier);
+
+      const sig = await signer.sign(msg);
+      assertHashesCleared(signer);
+      assertEquals(await verifier.verify(sig, msg), true);
+      assertHashesCleared(verifier);
 
       // rejected by the norm check of z, while decoding the signature
       const badZ = sig.slice();
       badZ.fill(0, 64, 128);
-      assertEquals(ctx.verify(pk, badZ, msg), false);
-      assertHashesCleared(ctx);
+      assertEquals(await verifier.verify(badZ, msg), false);
+      assertHashesCleared(verifier);
       // rejected by the decoding of the hints
       const badHints = sig.slice();
       badHints.fill(0xFF, sig.length - 8);
-      assertEquals(ctx.verify(pk, badHints, msg), false);
-      assertHashesCleared(ctx);
+      assertEquals(await verifier.verify(badHints, msg), false);
+      assertHashesCleared(verifier);
       // rejected by the comparison of c~
-      assertEquals(ctx.verify(pk, sig, msg.subarray(1)), false);
-      assertHashesCleared(ctx);
-      // rejected by the private key validation
-      const badSk = sk.slice();
-      badSk.fill(0xFF, 128, 160);
-      assertThrows(() => ctx.sign(badSk, msg), MlDsaError);
-      assertHashesCleared(ctx);
+      assertEquals(await verifier.verify(sig, msg.subarray(1)), false);
+      assertHashesCleared(verifier);
+      // rejected by the validation of the arguments
+      await assertRejects(
+        () => signer.sign(msg, { context: new Uint8Array(256) }),
+        MlDsaError,
+      );
+      assertHashesCleared(signer);
     })
   );
 
   it("should leave nothing behind after the internal interfaces", async () => {
-    const ctx = await createTestableMlDsa("ML-DSA-44");
-    const [pk, sk] = ctx.generateKeyPair();
+    const [pk, sk] = await mlDsa44.generateKeyPair();
+    const signer = await mlDsa44.createSigner(sk);
+    const verifier = await mlDsa44.createVerifier(pk);
     const mPrime = new Uint8Array(40).fill(0x5a);
     const rnd = new Uint8Array(32);
     const mu = new Uint8Array(64).fill(0xa5);
 
-    const sig = ctx.signInternal(sk, mPrime, rnd);
-    assertHashesCleared(ctx);
-    assertEquals(ctx.verifyInternal(pk, sig, mPrime), true);
-    assertHashesCleared(ctx);
+    const sig = signInternal(signer, mPrime, rnd);
+    assertHashesCleared(signer);
+    assertEquals(verifyInternal(verifier, sig, mPrime), true);
+    assertHashesCleared(verifier);
 
-    const sig2 = ctx.signMu(sk, mu, rnd);
-    assertHashesCleared(ctx);
-    assertEquals(ctx.verifyMu(pk, sig2, mu), true);
-    assertHashesCleared(ctx);
-    assertEquals(ctx.verifyMu(pk, sig, mu), false);
-    assertHashesCleared(ctx);
+    const sig2 = signMu(signer, mu, rnd);
+    assertHashesCleared(signer);
+    assertEquals(verifyMu(verifier, sig2, mu), true);
+    assertHashesCleared(verifier);
+    assertEquals(verifyMu(verifier, sig, mu), false);
+    assertHashesCleared(verifier);
   });
 });
