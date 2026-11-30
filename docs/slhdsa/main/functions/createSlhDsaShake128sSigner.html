@@ -13,23 +13,23 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="createslhdsashake128ssigner"><span class="tsd-kind-call-signature">createSlhDsaShake128sSigner</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/SlhDsaSignerInterface.html" class="tsd-signature-type tsd-kind-interface">SlhDsaSignerInterface</a><span class="tsd-signature-symbol">&gt;</span><a href="#createslhdsashake128ssigner" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="createslhdsashake128ssigner"><span class="tsd-kind-call-signature">createSlhDsaShake128sSigner</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/SlhDsaSignerInterface.html" class="tsd-signature-type tsd-kind-interface">SlhDsaSignerInterface</a><span class="tsd-signature-symbol">&gt;</span><a href="#createslhdsashake128ssigner" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Creates a pre-initialized SLH-DSA-SHAKE-128s (NIST security category 1,
-small signatures) signer with synchronous key generation and signing.</p>
-<p>The public key, the private key and the signature are 32, 64 and
-7856 octets in length respectively.</p>
+<div class="tsd-comment tsd-typography"><p>Creates an SLH-DSA-SHAKE-128s (NIST security category 1, small signatures)
+signer which holds a private key.</p>
+<p>The signature is 7856 octets in length. Call <code>destroy()</code> of the signer
+to erase the private key which it holds, when it is no longer needed.</p>
 </div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">sk</span>: <span class="tsd-signature-type">Uint8Array</span></span>
+<div class="tsd-comment tsd-typography"><p>A private key (64 octets).</p>
+</div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/SlhDsaSignerInterface.html" class="tsd-signature-type tsd-kind-interface">SlhDsaSignerInterface</a><span class="tsd-signature-symbol">&gt;</span></h4><p>A promise that resolves to an <a href="../interfaces/SlhDsaSignerInterface.html" class="tsd-kind-interface">SlhDsaSignerInterface</a> instance.</p>
-
-<div class="tsd-comment tsd-typography">
-<div class="tsd-tag-example">
-<h4 class="tsd-anchor-link" id="example">Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-2">createSlhDsaShake128sSigner</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">createSlhDsaShake128sVerifier</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&quot;@webpqc/slhdsa&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">signer</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">createSlhDsaShake128sSigner</span><span class="hl-1">();</span><br/><span class="hl-4">const</span><span class="hl-1"> [</span><span class="hl-5">pk</span><span class="hl-1">, </span><span class="hl-5">sk</span><span class="hl-1">] = </span><span class="hl-2">signer</span><span class="hl-1">.</span><span class="hl-6">generateKeyPair</span><span class="hl-1">();                 </span><span class="hl-7">// sync</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">msg</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-6">TextEncoder</span><span class="hl-1">().</span><span class="hl-6">encode</span><span class="hl-1">(</span><span class="hl-3">&quot;hello world&quot;</span><span class="hl-1">);</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">sig</span><span class="hl-1"> = </span><span class="hl-2">signer</span><span class="hl-1">.</span><span class="hl-6">sign</span><span class="hl-1">(</span><span class="hl-2">sk</span><span class="hl-1">, </span><span class="hl-2">msg</span><span class="hl-1">);                          </span><span class="hl-7">// sync</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">verifier</span><span class="hl-1"> = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-6">createSlhDsaShake128sVerifier</span><span class="hl-1">();</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">ok</span><span class="hl-1"> = </span><span class="hl-2">verifier</span><span class="hl-1">.</span><span class="hl-6">verify</span><span class="hl-1">(</span><span class="hl-2">pk</span><span class="hl-1">, </span><span class="hl-2">sig</span><span class="hl-1">, </span><span class="hl-2">msg</span><span class="hl-1">);                  </span><span class="hl-7">// sync</span><br/><span class="hl-7">// ok === true</span>
-</code><button type="button">Copy</button></pre>
-
-</div></div><aside class="tsd-sources">
+<aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/3a811119e467df824eb26c87c3629467ca0753ac/packages/slhdsa/src/slhDsaShake128s.ts#L37">packages/slhdsa/src/slhDsaShake128s.ts:37</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/85c71c50fcf3917af5f398be4b71fbd9c5347380/packages/slhdsa/src/slhDsaShake128s.ts#L68">packages/slhdsa/src/slhDsaShake128s.ts:68</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

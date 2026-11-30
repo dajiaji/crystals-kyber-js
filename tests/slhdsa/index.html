@@ -13,6 +13,14 @@
       createSlhDsaShake192fVerifier,
       createSlhDsaShake256fSigner,
       createSlhDsaShake256fVerifier,
+      deriveSlhDsaShake128fKeyPair,
+      deriveSlhDsaShake128sKeyPair,
+      deriveSlhDsaShake192fKeyPair,
+      deriveSlhDsaShake256fKeyPair,
+      generateSlhDsaShake128fKeyPair,
+      generateSlhDsaShake128sKeyPair,
+      generateSlhDsaShake192fKeyPair,
+      generateSlhDsaShake256fKeyPair,
     } from "./src/slhdsa.js";
 
     function isEqual(x, y) {
@@ -27,33 +35,39 @@
       return true;
     }
 
-    async function doSlhDsa(createSigner, createVerifier) {
+    async function doSlhDsa(
+      generateKeyPair,
+      deriveKeyPair,
+      createSigner,
+      createVerifier,
+    ) {
       try {
         // generateKeyPair/sign/verify with a context string. There is only one
         // signature, as signing takes seconds with the "s" parameter sets.
-        const signer = await createSigner();
-        const [pk, sk] = signer.generateKeyPair();
+        const [pk, sk] = await generateKeyPair();
+        const signer = await createSigner(sk);
         const msg = new TextEncoder().encode("hello world");
         const context = new TextEncoder().encode("context");
-        const sig = signer.sign(sk, msg, { context });
-        const verifier = await createVerifier();
-        if (!verifier.verify(pk, sig, msg, { context })) {
+        const sig = await signer.sign(msg, { context });
+        signer.destroy();
+        const verifier = await createVerifier(pk);
+        if (!(await verifier.verify(sig, msg, { context }))) {
           return false;
         }
         if (
-          verifier.verify(pk, sig, new TextEncoder().encode("hello world!"), {
+          await verifier.verify(sig, new TextEncoder().encode("hello world!"), {
             context,
           })
         ) {
           return false;
         }
-        if (verifier.verify(pk, sig, msg)) {
+        if (await verifier.verify(sig, msg)) {
           return false;
         }
 
-        // deriveKeyPair: the first three quarters of a private key are the
-        // seed which it is derived from (SK.seed || SK.prf || PK.seed).
-        const [dPk, dSk] = signer.deriveKeyPair(sk.slice(0, sk.length / 4 * 3));
+        // deriveKeyPair: the first three quarters of a private key are the seed
+        // which it is derived from (SK.seed || SK.prf || PK.seed).
+        const [dPk, dSk] = await deriveKeyPair(sk.slice(0, sk.length / 4 * 3));
         return isEqual(dPk, pk) && isEqual(dSk, sk);
       } catch (e) {
         console.error(e);
@@ -71,17 +85,37 @@
       // total with some browsers. The tests for the other runtimes have all
       // of them.
       for (
-        const [createSigner, createVerifier] of [
-          [createSlhDsaShake128sSigner, createSlhDsaShake128sVerifier],
-          [createSlhDsaShake128fSigner, createSlhDsaShake128fVerifier],
-          [createSlhDsaShake192fSigner, createSlhDsaShake192fVerifier],
-          [createSlhDsaShake256fSigner, createSlhDsaShake256fVerifier],
+        const fns of [
+          [
+            generateSlhDsaShake128sKeyPair,
+            deriveSlhDsaShake128sKeyPair,
+            createSlhDsaShake128sSigner,
+            createSlhDsaShake128sVerifier,
+          ],
+          [
+            generateSlhDsaShake128fKeyPair,
+            deriveSlhDsaShake128fKeyPair,
+            createSlhDsaShake128fSigner,
+            createSlhDsaShake128fVerifier,
+          ],
+          [
+            generateSlhDsaShake192fKeyPair,
+            deriveSlhDsaShake192fKeyPair,
+            createSlhDsaShake192fSigner,
+            createSlhDsaShake192fVerifier,
+          ],
+          [
+            generateSlhDsaShake256fKeyPair,
+            deriveSlhDsaShake256fKeyPair,
+            createSlhDsaShake256fSigner,
+            createSlhDsaShake256fVerifier,
+          ],
         ]
       ) {
         // The operations block the thread for seconds: let the page be
         // rendered in between.
         await new Promise((resolve) => setTimeout(resolve, 0));
-        if (await doSlhDsa(createSigner, createVerifier)) {
+        if (await doSlhDsa(...fns)) {
           pass++;
         } else {
           fail++;
