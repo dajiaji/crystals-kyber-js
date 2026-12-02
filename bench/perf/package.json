@@ -1,0 +1,22 @@
+{
+  "name": "webpqc-bench-perf",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Performance benchmark: @webpqc/* vs. @noble/post-quantum and liboqs (WebAssembly)",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "bench": "node --disable-warning=ExperimentalWarning src/main.ts --md results.md --json results.json",
+    "start": "node --disable-warning=ExperimentalWarning src/main.ts",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@noble/post-quantum": "0.7.1",
+    "@oqs/liboqs-js": "0.15.1",
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}
