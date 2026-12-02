@@ -7,10 +7,12 @@ import { N, Q } from "./consts.ts";
 import { MlKemBase } from "./mlKemBase.ts";
 import { byte, int16, uint16 } from "./utils.ts";
 
-// Exact reciprocals of powers of two. Multiplying by these is bit-identical
-// to dividing by the power of two, without a divide on secret-derived data.
-const INV_2_27 = 1 / 134217728;
-const INV_2_31 = 1 / 2147483648;
+// Integer-only Compress_d for d = 11 and d = 5; see COMPRESS_M in
+// mlKemBase.ts for the derivation. d = 11 needs one more bit of multiplier.
+const COMPRESS_M11 = 1290168; // 2 * round(2**31 / Q), shift 21
+const COMPRESS_C11 = 1047588;
+const COMPRESS_M5 = 645084; // round(2**31 / Q), shift 26
+const COMPRESS_C5 = 33554432;
 
 /**
  * Shared base for MlKem1024 and MlKem1024Impl.
@@ -48,13 +50,9 @@ export class MlKem1024Base extends MlKemBase {
     for (let rr = 0, i = 0; i < this._k; i++) {
       for (let j = 0; j < N / 8; j++) {
         for (let k = 0; k < 8; k++) {
-          // Branch-free division by Q. For d = 11 the rounding term is 1664;
-          // product reaches 2**42, so scale by the exact double 2**-31.
-          t[k] = uint16(
-            Math.floor(
-              (((u[i][8 * j + k] << 11) + 1664) * 645084) * INV_2_31,
-            ) & 0x7ff,
-          );
+          // Branch-free division by Q, integer only.
+          t[k] = ((Math.imul(u[i][8 * j + k], COMPRESS_M11) + COMPRESS_C11) >>>
+            21) & 0x7ff;
         }
         r[rr++] = byte(t[0] >> 0);
         r[rr++] = byte((t[0] >> 8) | (t[1] << 3));
@@ -85,11 +83,9 @@ export class MlKem1024Base extends MlKemBase {
     const t = new Uint8Array(8);
     for (let rr = 0, i = 0; i < N / 8; i++) {
       for (let j = 0; j < 8; j++) {
-        // Branch-free division by Q, with the reference constants for d = 5;
-        // product reaches 2**32.0, so no imul.
-        t[j] = Math.floor(
-          (((v[8 * i + j] << 5) + 1664) * 40318) * INV_2_27,
-        ) & 31;
+        // Branch-free division by Q, integer only.
+        t[j] = ((Math.imul(v[8 * i + j], COMPRESS_M5) + COMPRESS_C5) >>> 26) &
+          31;
       }
       r[rr++] = byte((t[0] >> 0) | (t[1] << 5));
       r[rr++] = byte((t[1] >> 3) | (t[2] << 2) | (t[3] << 7));

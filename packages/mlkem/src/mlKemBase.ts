@@ -15,10 +15,15 @@ import {
   uint16,
 } from "./utils.ts";
 
-// Exact reciprocals of powers of two. Multiplying by these is bit-identical
-// to dividing by the power of two, without a divide on secret-derived data.
-const INV_2_28 = 1 / 268435456;
-const INV_2_32 = 1 / 4294967296;
+// Compress_d(x) = round(x * 2**d / Q) mod 2**d, computed as
+// (x * M + C) >>> (31 - d) with M = round(2**31 / Q). Everything stays in
+// 32-bit integers: no divide and no floating point on secret-derived data.
+// The constants are exact for every x in [0, Q], which is what barrett()
+// returns; the wrap past 2**32 at the top of that range only drops a multiple
+// of 2**d, which the caller's mask removes anyway.
+const COMPRESS_M = 645084;
+const COMPRESS_C10 = 1048261; // d = 10, shift 21
+const COMPRESS_C4 = 67108864; // d = 4, shift 27
 
 /**
  * Represents the base class for the ML-KEM key encapsulation mechanism.
@@ -700,12 +705,9 @@ export class MlKemBase {
       for (let j = 0; j < N / 4; j++) {
         for (let k = 0; k < 4; k++) {
           // parse {0,...,3328} to {0,...,1023}
-          // Branch-free division by Q, as in polyToMsg. The product reaches
-          // 2**42, past imul's range, so scale by the exact double 2**-32
-          // instead; no divide is emitted on secret data.
-          t[k] = Math.floor(
-            (((u[i][4 * j + k] << 10) + 1665) * 1290167) * INV_2_32,
-          ) & 0b1111111111;
+          // Branch-free division by Q, see COMPRESS_M.
+          t[k] = ((Math.imul(u[i][4 * j + k], COMPRESS_M) + COMPRESS_C10) >>>
+            21) & 0b1111111111;
         }
         // converts 4 12-bit coefficients {0,...,3328} to 5 8-bit bytes {0,...,255}
         // 48 bits down to 40 bits per block
@@ -733,10 +735,9 @@ export class MlKemBase {
     const t = new Uint8Array(8);
     for (let rr = 0, i = 0; i < N / 8; i++) {
       for (let j = 0; j < 8; j++) {
-        // Branch-free division by Q; product reaches 2**32.0, so no imul.
-        t[j] = Math.floor(
-          (((v[8 * i + j] << 4) + 1665) * 80635) * INV_2_28,
-        ) & 0b1111;
+        // Branch-free division by Q, see COMPRESS_M.
+        t[j] = ((Math.imul(v[8 * i + j], COMPRESS_M) + COMPRESS_C4) >>> 27) &
+          0b1111;
       }
       r[rr++] = t[0] | (t[1] << 4);
       r[rr++] = t[2] | (t[3] << 4);
@@ -974,10 +975,10 @@ function reduce(r: Int16Array): Int16Array {
   return r;
 }
 
-// barrett computes a Barrett reduction; given
-// a 16-bit integer `a`, returns an integer congruent to
-// `a mod Q` in {0,...,Q+2}. The result is not fully reduced,
-// so callers that need a canonical value must still subtract Q.
+// barrett computes a Barrett reduction; given an integer `a` with
+// |a| <= 2**16, returns an integer congruent to `a mod Q` in {0,...,Q}.
+// The result is not fully reduced, so callers that need a canonical value
+// must still subtract Q.
 
 /**
  * Performs the Barrett reduction algorithm on the given number.
@@ -985,18 +986,10 @@ function reduce(r: Int16Array): Int16Array {
  * @param a - The number to be reduced.
  * @returns The result of the reduction.
  */
-const BARRETT_V = ((1 << 24) + Q / 2) / Q;
+const BARRETT_V = 20159; // ceil(2**26 / Q)
 function barrett(a: number): number {
-  let t = BARRETT_V * a >> 24;
-  t = t * Q;
-  t = a - t;
-  // BARRETT_V is a float and the shift is 24 rather than the reference 26,
-  // so the quotient can come out one too high and leave t at -1 or -2. That
-  // needs a >= 13315, which has not been observed in practice but is not
-  // ruled out by the worst-case bound on the NTT outputs. _polyToBytes
-  // subtracts Q only once, so a negative would serialise as a non-canonical
-  // coefficient. Fold it back rather than rely on the margin.
-  return t + ((t >> 31) & Q);
+  // |a * BARRETT_V| < 2**31, so imul is exact and the shift is a floor.
+  return a - Math.imul(Math.imul(a, BARRETT_V) >> 26, Q);
 }
 
 // polyToMont performs the in-place conversion of all coefficients
