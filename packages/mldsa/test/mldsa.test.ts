@@ -746,14 +746,12 @@ describe("arguments which are not Uint8Array", () => {
 });
 
 describe("zeroization of the hash states", () => {
-  it("Keccak.reset should clear the state and the scratch buffer", () => {
+  it("Keccak.reset should clear the state", () => {
     const h = new Keccak(136, 0x1f, 32, true);
     h.updateUnsafe(msg).writeIntoUnsafe(new Uint8Array(32));
     assertEquals(isZero(internals(h).state), false);
-    assertEquals(isZero(internals(h)._B), false);
     h.reset();
     assertEquals(isZero(internals(h).state), true);
-    assertEquals(isZero(internals(h)._B), true);
   });
 
   function assertHashesCleared(...instances: unknown[]) {
@@ -761,7 +759,6 @@ describe("zeroization of the hash states", () => {
       for (const name of ["_shake128", "_shake256"]) {
         const h = internals(ctx)[name];
         assertEquals(isZero(h.state), true, `${name}.state`);
-        assertEquals(isZero(h._B), true, `${name}._B`);
       }
       assertEquals(isZero(internals(ctx)._block128), true);
       assertEquals(isZero(internals(ctx)._block256), true);

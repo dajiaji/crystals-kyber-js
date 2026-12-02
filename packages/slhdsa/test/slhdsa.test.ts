@@ -913,7 +913,6 @@ describe("zeroization of the working buffers", () => {
 
   const SHARED = [
     "_state",
-    "_scratch",
     "_adrs",
     "_adrs2",
     "_digest",
@@ -934,7 +933,6 @@ describe("zeroization of the working buffers", () => {
       }
       const shake = internals(ctx)._shake;
       assertEquals(isZero(shake.state), true, "_shake.state");
-      assertEquals(isZero(shake._B), true, "_shake._B");
       // only the key which the instance holds is kept: no view of a part of
       // it is left
       assertEquals(internals(ctx)._pkSeed.length, 0, "_pkSeed");

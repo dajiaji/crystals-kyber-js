@@ -88,7 +88,6 @@ export class SlhDsaBase {
   // The Keccak state for the inputs of a single block. See _hash().
   protected _state: Uint8Array = new Uint8Array(KECCAK_STATE_SIZE);
   protected _state32: Uint32Array = new Uint32Array(this._state.buffer);
-  protected _scratch: Uint32Array = new Uint32Array(10);
   // PK.seed of the key in use, which every hash starts with.
   protected _pkSeed: Uint8Array = EMPTY;
   // Working buffers.
@@ -166,7 +165,6 @@ export class SlhDsaBase {
     // reset() zeros state and resets flags
     this._shake.reset();
     this._state.fill(0);
-    this._scratch.fill(0);
     this._pkSeed = EMPTY;
     this._adrs.fill(0);
     this._adrs2.fill(0);
@@ -230,7 +228,7 @@ export class SlhDsaBase {
     state[pos] = 0x1f;
     state[SHAKE256_RATE - 1] ^= 0x80;
     swap32IfBE(this._state32);
-    keccakP(this._state32, 24, this._scratch);
+    keccakP(this._state32, 24);
     swap32IfBE(this._state32);
     for (let i = 0; i < n; i++) {
       out[outOff + i] = state[i];

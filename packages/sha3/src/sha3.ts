@@ -101,7 +101,7 @@ export class Keccak extends KeccakCore
   }
   destroy(): void {
     this.destroyed = true;
-    clean(this.state, this._B);
+    clean(this.state);
   }
   _cloneInto(to?: Keccak): Keccak {
     const { blockLen, suffix, outputLen, rounds, enableXOF } = this;
