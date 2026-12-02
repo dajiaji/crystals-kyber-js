@@ -31,10 +31,17 @@ export interface Meta {
   verified: boolean;
   bundlers: Partial<Record<BundlerId, string>>;
   nobleVersion: string;
+  liboqsVersion: string;
   node: string;
 }
 
-/** Shown where `@noble/post-quantum` does not implement the algorithm. */
+/** The libraries which `@webpqc` is compared with, and their report names. */
+const OTHERS = [
+  { id: "@noble/post-quantum", name: "noble" },
+  { id: "@oqs/liboqs-js", name: "liboqs" },
+] as const satisfies readonly { id: LibId; name: string }[];
+
+/** Shown where a library does not implement the algorithm. */
 const NONE = "-";
 
 const fmt = (n: number): string => n.toLocaleString("en-US");
@@ -45,11 +52,14 @@ const enumerate = (list: string[]): string =>
   list.length < 2
     ? list.join("")
     : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
-const ratio = (s: ByLib<LibResult>, format: "gzip" | "brotli"): string => {
-  const noble = s["@noble/post-quantum"];
-  return noble === undefined
-    ? NONE
-    : (s["@webpqc"][format] / noble[format]).toFixed(2);
+/** @webpqc / the other library. */
+const ratio = (
+  s: ByLib<LibResult>,
+  other: LibId,
+  format: "gzip" | "brotli",
+): string => {
+  const o = s[other];
+  return o === undefined ? NONE : (s["@webpqc"][format] / o[format]).toFixed(2);
 };
 
 export function printTable(results: Result[], bundlers: BundlerId[]): void {
@@ -64,8 +74,10 @@ export function printTable(results: Result[], bundlers: BundlerId[]): void {
         for (const b of bundlers) {
           const s = r.sizes[b]!;
           row[`${b} @webpqc`] = s["@webpqc"][format];
-          row[`${b} noble`] = s["@noble/post-quantum"]?.[format] ?? NONE;
-          row[`${b} ratio`] = ratio(s, format);
+          for (const o of OTHERS) {
+            row[`${b} ${o.name}`] = s[o.id]?.[format] ?? NONE;
+            row[`${b} vs ${o.name}`] = ratio(s, o.id, format);
+          }
         }
         return row;
       }),
@@ -91,8 +103,11 @@ export function toMarkdown(
   const webpqcPackages = [
     ...new Set(results.flatMap((r) => r.packages["@webpqc"])),
   ].map((p) => `\`${p}\``);
+  const missing = OTHERS.filter((o) =>
+    results.some((r) => r.packages[o.id] === undefined)
+  ).map((o) => o.name);
   const webpqcOnly = results.some((r) =>
-    r.packages["@noble/post-quantum"] === undefined
+    OTHERS.every((o) => r.packages[o.id] === undefined)
   );
   const lines = [
     "# Bundle size benchmark",
@@ -101,16 +116,23 @@ export function toMarkdown(
       enumerate(webpqcPackages)
     }, repository sources @ \`${meta.revision}\``,
     `- noble: \`@noble/post-quantum@${meta.nobleVersion}\``,
-    "- `sideEffects: false` is honored for all packages on both sides",
+    `- liboqs: \`@oqs/liboqs-js@${meta.liboqsVersion}\` (liboqs compiled to ` +
+    "WebAssembly); its sizes include the WebAssembly binary, which the " +
+    "module of each algorithm embeds",
+    "- `sideEffects: false` is honored for all packages",
     meta.verified
-      ? "- bundles verified by cross-library key derivation, encap/decap and sign/verify"
+      ? "- bundles verified by cross-library key derivation, encap/decap and " +
+        "sign/verify (liboqs cannot derive a key pair from a seed: its " +
+        "keygen bundle generates one, which all the libraries must be able to use)"
       : "- **bundles NOT verified** (`--no-verify`)",
-    "- sizes in bytes (min / gzip -9 / brotli -11); ratios = @webpqc / noble",
-    ...(webpqcOnly
+    "- sizes in bytes (min / gzip -9 / brotli -11); ratios (vs noble, " +
+    "vs liboqs) = @webpqc / the other library",
+    ...(missing.length > 0
       ? [
-        `- \`${NONE}\`: not implemented by noble${
-          meta.verified
-            ? "; the bundles of such an algorithm are verified within @webpqc only"
+        `- \`${NONE}\`: not implemented by ${enumerate(missing)}${
+          meta.verified && webpqcOnly
+            ? "; the bundles of an algorithm which only @webpqc implements " +
+              "are verified within @webpqc only"
             : ""
         }`,
       ]
@@ -121,27 +143,46 @@ export function toMarkdown(
     "",
     ...bundlers.map((b) => `- **${b}**: ${meta.bundlers[b]}`),
   ];
+  const size = (s: LibResult | undefined, key: "min" | "gzip" | "brotli") =>
+    s === undefined ? NONE : fmt(s[key]);
   for (const b of bundlers) {
     lines.push("", `## ${b}`);
     for (const format of ["gzip", "brotli"] as const) {
+      const head = [
+        "Algorithm",
+        "Role",
+        "@webpqc package",
+        "@webpqc min",
+        `@webpqc ${format}`,
+        ...OTHERS.flatMap((o) => [
+          `${o.name} min`,
+          `${o.name} ${format}`,
+          `vs ${o.name}`,
+        ]),
+      ];
       lines.push(
         "",
         `### ${format}`,
         "",
-        `| Algorithm | Role | @webpqc package | @webpqc min | @webpqc ${format} | noble min | noble ${format} | ratio |`,
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        `| ${head.join(" | ")} |`,
+        `| --- | --- | --- | ${head.slice(3).map(() => "---:").join(" | ")} |`,
       );
       for (const r of results) {
         const s = r.sizes[b]!;
         const a = s["@webpqc"];
-        const n = s["@noble/post-quantum"];
-        lines.push(
-          `| ${r.label} | ${r.role} | ${pkgs(r.packages["@webpqc"])} | ${
-            fmt(a.min)
-          } | ${fmt(a[format])} | ${n === undefined ? NONE : fmt(n.min)} | ${
-            n === undefined ? NONE : fmt(n[format])
-          } | ${ratio(s, format)} |`,
-        );
+        const cells = [
+          r.label,
+          r.role,
+          pkgs(r.packages["@webpqc"]),
+          fmt(a.min),
+          fmt(a[format]),
+          ...OTHERS.flatMap((o) => [
+            size(s[o.id], "min"),
+            size(s[o.id], format),
+            ratio(s, o.id, format),
+          ]),
+        ];
+        lines.push(`| ${cells.join(" | ")} |`);
       }
     }
   }

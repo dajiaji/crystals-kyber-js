@@ -3,10 +3,14 @@
  */
 
 import * as esbuild from "esbuild";
+import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { TOOL_ROOT } from "../paths.ts";
 import {
+  LIBOQS_ALGORITHM,
+  liboqsTransform,
+  NODE_BUILTIN,
   WEBPQC_SPECIFIER,
   webpqcEntryPath,
   webpqcPackageOf,
@@ -42,6 +46,21 @@ const webpqcSources: esbuild.Plugin = {
   },
 };
 
+/** Makes the WebAssembly module of `@oqs/liboqs-js` part of the bundle. */
+const liboqsModules: esbuild.Plugin = {
+  name: "liboqs-modules",
+  setup(build) {
+    build.onLoad({ filter: LIBOQS_ALGORITHM }, async (args) => ({
+      contents: liboqsTransform(args.path, await readFile(args.path, "utf8")),
+      loader: "js",
+    }));
+    build.onResolve({ filter: NODE_BUILTIN }, (args) => ({
+      path: args.path,
+      external: true,
+    }));
+  },
+};
+
 function normalizeModulePath(path: string): string {
   return path.replace(/^(\.\.\/)+/, "").replace(/^.*node_modules\//, "");
 }
@@ -49,7 +68,7 @@ function normalizeModulePath(path: string): string {
 export const esbuildBundler: Bundler = {
   id: "esbuild",
   description:
-    `esbuild@${esbuild.version} (bundle, minify, format=esm, target=${TARGET})`,
+    `esbuild@${esbuild.version} (bundle, minify, format=esm, target=${TARGET}, charset=utf8)`,
   async bundle(source: string): Promise<BundleOutput> {
     const result = await esbuild.build({
       stdin: { contents: source, resolveDir: TOOL_ROOT, loader: "js" },
@@ -63,7 +82,10 @@ export const esbuildBundler: Bundler = {
       legalComments: "none",
       logLevel: "silent",
       metafile: true,
-      plugins: [webpqcSources],
+      // The WebAssembly binary which `@oqs/liboqs-js` embeds in a string
+      // literal has non-ASCII characters, which would otherwise be escaped.
+      charset: "utf8",
+      plugins: [webpqcSources, liboqsModules],
     });
     const [output] = Object.values(result.metafile.outputs);
     const modules = Object.fromEntries(

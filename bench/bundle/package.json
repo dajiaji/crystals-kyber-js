@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@noble/post-quantum": "0.7.1",
+    "@oqs/liboqs-js": "0.15.1",
     "@rollup/plugin-node-resolve": "16.0.3",
     "@rollup/plugin-terser": "1.0.2",
     "@types/node": "24.19.2",

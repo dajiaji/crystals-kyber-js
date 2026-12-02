@@ -8,9 +8,11 @@
  * is applied to every module of that package through each bundler's official
  * per-module side effects hook.
  *
- * Third-party dependencies (`@noble/post-quantum` and its dependencies) are
- * resolved from `node_modules` as usual, where each bundler reads their
- * `package.json` `sideEffects` field by itself.
+ * Third-party dependencies (`@noble/post-quantum` and its dependencies, and
+ * `@oqs/liboqs-js`) are resolved from `node_modules` as usual, where each
+ * bundler reads their `package.json` `sideEffects` field by itself.
+ * `@oqs/liboqs-js` needs its dynamic imports rewritten: see
+ * {@link liboqsTransform}.
  */
 
 import { readFileSync } from "node:fs";
@@ -34,6 +36,55 @@ export function webpqcPackageOf(path: string): string | undefined {
   if (rel.startsWith("..") || rel === "") return undefined;
   return rel.split(sep)[0];
 }
+
+/** `@oqs/liboqs-js/src/algorithms/<kind>/<family>/<name>.js` */
+export const LIBOQS_ALGORITHM: RegExp =
+  /[\\/]node_modules[\\/]@oqs[\\/]liboqs-js[\\/]src[\\/]algorithms[\\/].+\.js$/;
+
+/**
+ * `loadModule()` of an algorithm of `@oqs/liboqs-js` chooses the module which
+ * has the WebAssembly binary (a single file: the binary is embedded in it) at
+ * run time, for Deno or the others, and imports it with an expression which a
+ * bundler cannot follow:
+ *
+ * ```js
+ * const modulePath = isDeno
+ *   ? `../../../../dist/ml-kem-768.deno.js`
+ *   : `../../../../dist/ml-kem-768.min.js`;
+ * const module = await import(modulePath);
+ * ```
+ */
+const LIBOQS_LOAD_MODULE =
+  /const modulePath = isDeno\s*\?\s*([`'])[^`']+\.deno\.js\1\s*:\s*([`'])([^`']+\.min\.js)\2;\s*const module = await import\(modulePath\);/;
+
+/**
+ * Rewrites `loadModule()` of an algorithm of `@oqs/liboqs-js` to import the
+ * module for the runtimes other than Deno with a string literal, so that the
+ * bundler includes it, and with it the WebAssembly binary, in the bundle. An
+ * application for the browser has to do the same. The other modules are
+ * returned as they are.
+ */
+export function liboqsTransform(path: string, code: string): string {
+  if (!LIBOQS_ALGORITHM.test(path) || !code.includes("loadModule")) {
+    return code;
+  }
+  const out = code.replace(
+    LIBOQS_LOAD_MODULE,
+    (_match, _q1, _q2, modulePath: string) =>
+      `const module = await import(${JSON.stringify(modulePath)});`,
+  );
+  if (out === code) {
+    throw new Error(`${path}: unexpected loadModule() of @oqs/liboqs-js`);
+  }
+  return out;
+}
+
+/**
+ * Built-in modules of Node.js, which the module of an algorithm of
+ * `@oqs/liboqs-js` imports only when it runs on Node.js. They are left out of
+ * the bundle.
+ */
+export const NODE_BUILTIN: RegExp = /^node:/;
 
 const sideEffectsCache = new Map<string, boolean>();
 

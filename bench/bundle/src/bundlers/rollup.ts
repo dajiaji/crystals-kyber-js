@@ -18,6 +18,8 @@ import type { Plugin } from "rollup";
 
 import { TOOL_ROOT } from "../paths.ts";
 import {
+  liboqsTransform,
+  NODE_BUILTIN,
   WEBPQC_SPECIFIER,
   webpqcEntryPath,
   webpqcPackageOf,
@@ -69,6 +71,12 @@ function webpqcSources(entrySource: string): Plugin {
       return id === ENTRY_ID ? entrySource : null;
     },
     async transform(code, id) {
+      if (id.endsWith(".js")) {
+        // Makes the WebAssembly module of `@oqs/liboqs-js` part of the
+        // bundle.
+        const out = liboqsTransform(id, code);
+        return out === code ? null : { code: out, map: null };
+      }
       if (!id.endsWith(".ts")) return null;
       const out = await esbuild.transform(code, {
         loader: "ts",
@@ -91,6 +99,7 @@ export const rollupBundler: Bundler = {
   async bundle(source: string): Promise<BundleOutput> {
     const build = await rollup({
       input: ENTRY_ID,
+      external: (id) => NODE_BUILTIN.test(id),
       plugins: [
         webpqcSources(source),
         nodeResolve({ rootDir: TOOL_ROOT }),

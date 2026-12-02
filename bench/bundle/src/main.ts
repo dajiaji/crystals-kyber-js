@@ -5,9 +5,10 @@
  * For each parameter set, bundles a minimal "typical" application per
  * operation (key generation, encap / decap, sign / verify) with real-world
  * bundlers (esbuild, rollup + terser) and reports the minified / gzip /
- * brotli sizes. `@noble/post-quantum` is measured the same way for
- * comparison, for the algorithms which it implements. `sideEffects: false` is
- * honored for every package on both sides.
+ * brotli sizes. `@noble/post-quantum` and `@oqs/liboqs-js` (liboqs compiled
+ * to WebAssembly, whose bundles include the WebAssembly binary) are measured
+ * the same way for comparison, for the algorithms which they implement.
+ * `sideEffects: false` is honored for every package.
  */
 
 import { execFileSync } from "node:child_process";
@@ -207,6 +208,7 @@ async function main(): Promise<void> {
     verified: opts.verify,
     bundlers: Object.fromEntries(bundlers.map((b) => [b.id, b.description])),
     nobleVersion: await packageVersion("@noble/post-quantum"),
+    liboqsVersion: await packageVersion("@oqs/liboqs-js"),
     node: process.version,
   };
 

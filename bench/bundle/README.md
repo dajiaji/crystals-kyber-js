@@ -4,18 +4,42 @@ Measures minified, gzip (level 9), and brotli (quality 11) bundle sizes for
 ML-KEM, ML-DSA, HQC and SLH-DSA applications, each of which does one operation
 with one parameter set. `@webpqc/mlkem`, `@webpqc/mldsa`, `@webpqc/hqc` and
 `@webpqc/slhdsa` are bundled from the current repository sources, and
-`@noble/post-quantum` is measured the same way for comparison, for the
-algorithms which it implements.
+`@noble/post-quantum` and
+[`@oqs/liboqs-js`](https://github.com/open-quantum-safe/liboqs-js)
+([liboqs](https://github.com/open-quantum-safe/liboqs) compiled to WebAssembly,
+which [bench/perf](../perf/) also measures) are measured the same way for
+comparison, for the algorithms which they implement.
 
 Generated bundles are verified by running them against each other: all key
 generation bundles must derive the same key pair from a seed, and every encap
 (sign) bundle must interoperate with every decap (verify) bundle, across the
+libraries. `@oqs/liboqs-js` has no function which derives a key pair from a
+seed, so its key generation bundle generates a random one instead, and every
+library must be able to use that key pair as well.
+
+`@noble/post-quantum` does not implement HQC, liboqs implements an earlier
+version of it, whose keys and ciphertexts differ, and no other JavaScript
+library implements the version which `@webpqc/hqc` does (HQC specifications
+v5.1). The HQC suites are therefore measured for `@webpqc/hqc` only, and their
+bundles are verified against each other: the report has `-` for the other
 libraries.
 
-`@noble/post-quantum` does not implement HQC, and no other JavaScript library
-implements the version of it which `@webpqc/hqc` does (HQC specifications v5.1).
-The HQC suites are therefore measured for `@webpqc/hqc` only, and their bundles
-are verified against each other: the report has `-` for the other side.
+### WebAssembly (`@oqs/liboqs-js`)
+
+`@oqs/liboqs-js` has a module for each algorithm (`dist/<algorithm>.min.js`),
+built by Emscripten, which embeds the WebAssembly binary in a string literal (no
+separate `.wasm` file). The wrapper of the algorithm loads the module with a
+dynamic import of a path which it chooses at run time (Deno or the others), and
+which a bundler therefore cannot follow. The tool rewrites that import to the
+module for the runtimes other than Deno (`liboqsTransform()` in
+[`src/sources.ts`](./src/sources.ts)), as an application for the browser has to,
+so that the bundle has the WebAssembly binary: its sizes are what an application
+downloads. The module imports built-in modules of Node.js (`node:*`) when it
+runs on Node.js, and those are left out of the bundle.
+
+esbuild runs with `charset=utf8` for all the libraries, so that the non-ASCII
+characters of the binary are not escaped, which would make the bundle larger
+than the module which `@oqs/liboqs-js` ships.
 
 ## Usage
 
@@ -99,15 +123,17 @@ Signing with an SLH-DSA parameter set for small signatures (`s`) takes seconds
 with `@webpqc/slhdsa`, and several times longer with `@noble/post-quantum`, so
 the verification of the bundles of those suites takes a while.
 
-- **keygen**: derives a key pair from a seed.
+- **keygen**: derives a key pair from a seed (`@oqs/liboqs-js`: generates one).
 - **encap** / **decap**: encapsulates to a public key, and decapsulates with a
   private key.
 - **sign** / **verify**: signs a message with a private key, and verifies the
   signature with a public key.
 
-The `@webpqc` applications use the functions of the parameter set, and the
+The `@webpqc` applications use the functions of the parameter set, the
 `@noble/post-quantum` ones import the object of the parameter set (e.g.
-`ml_kem768`).
+`ml_kem768`), and the `@oqs/liboqs-js` ones its factory function (e.g.
+`createMLKEM768()` from `@oqs/liboqs-js/kem`, `createMLDSA65()` and
+`createSlhDsaShake128s()` from `@oqs/liboqs-js/sig`).
 
 | Package          | Role                         | Function (e.g.)                                                |
 | ---------------- | ---------------------------- | -------------------------------------------------------------- |
@@ -132,9 +158,9 @@ key generation and signing.
 
 | Bundler | Configuration                                                                         |
 | ------- | ------------------------------------------------------------------------------------- |
-| esbuild | Bundle, minify, ESM, target ES2022                                                    |
+| esbuild | Bundle, minify, ESM, target ES2022, charset UTF-8                                     |
 | Rollup  | `@rollup/plugin-node-resolve` + `@rollup/plugin-terser`, ESM, dynamic imports inlined |
 
 `@webpqc/*` is resolved to `packages/<name>/mod.ts`, with the `sideEffects`
 value which the package declares for npm in its `dnt.ts`. `@noble/post-quantum`
-and its dependencies are resolved from `node_modules`.
+and its dependencies, and `@oqs/liboqs-js`, are resolved from `node_modules`.
