@@ -5,7 +5,8 @@
  * Each application does one operation with one parameter set, and exports it
  * as an async function named after the role:
  *
- * - keygen: derive a key pair from a seed
+ * - keygen: derive a key pair from a seed (or, if the library cannot,
+ *           generate one)
  * - encap:  encapsulate to a public key          (ML-KEM, HQC)
  * - decap:  decapsulate with a private key       (ML-KEM, HQC)
  * - sign:   sign a message with a private key    (ML-DSA, SLH-DSA)
@@ -18,10 +19,15 @@ import type { Role, Suite } from "./suites.ts";
 export { ROLES };
 export type { Role };
 
-export type LibId = "@webpqc" | "@noble/post-quantum";
+export type LibId = "@webpqc" | "@noble/post-quantum" | "@oqs/liboqs-js";
 
 export interface Lib {
   readonly id: LibId;
+  /**
+   * Whether the keygen application derives the key pair from the seed it is
+   * given. Otherwise it generates a random one.
+   */
+  readonly derivesKeys: boolean;
   /** Whether the library implements the algorithm of the suite. */
   supports(suite: Suite): boolean;
   /** Generates the ESM source of the application entry point. */
@@ -32,6 +38,7 @@ export interface Lib {
 
 const webpqc: Lib = {
   id: "@webpqc",
+  derivesKeys: true,
   supports: () => true,
   packages: (suite) => [suite.webpqc("keygen")[0]],
   entry(suite, role) {
@@ -83,6 +90,7 @@ ${body[role]}
 
 const noble: Lib = {
   id: "@noble/post-quantum",
+  derivesKeys: true,
   supports: (suite) => suite.noble !== undefined,
   // The dependencies (@noble/hashes, @noble/curves) come along with it.
   packages: () => ["@noble/post-quantum"],
@@ -117,7 +125,50 @@ ${body[role]}
   },
 };
 
-export const LIBS: readonly Lib[] = [webpqc, noble];
+const liboqs: Lib = {
+  id: "@oqs/liboqs-js",
+  // liboqs-js has no function which derives a key pair from a seed.
+  derivesKeys: false,
+  supports: (suite) => suite.liboqs !== undefined,
+  packages: () => ["@oqs/liboqs-js"],
+  entry(suite, role) {
+    if (suite.liboqs === undefined) {
+      throw new Error(`${suite.id}: not implemented by @oqs/liboqs-js`);
+    }
+    const [pkg, create] = suite.liboqs;
+    // The instance has the WebAssembly module, and a key is given with each
+    // message.
+    const body: Record<Role, string> = {
+      keygen: `export async function keygen() {
+  const alg = await ${create}();
+  const { publicKey, secretKey } = alg.generateKeyPair();
+  return { pk: publicKey, sk: secretKey };
+}`,
+      encap: `export async function encap(pk) {
+  const alg = await ${create}();
+  const { ciphertext, sharedSecret } = alg.encapsulate(pk);
+  return { ct: ciphertext, ss: sharedSecret };
+}`,
+      decap: `export async function decap(ct, sk) {
+  const alg = await ${create}();
+  return alg.decapsulate(ct, sk);
+}`,
+      sign: `export async function sign(sk, msg) {
+  const alg = await ${create}();
+  return alg.sign(msg, sk);
+}`,
+      verify: `export async function verify(pk, sig, msg) {
+  const alg = await ${create}();
+  return alg.verify(msg, sig, pk);
+}`,
+    };
+    return `import { ${create} } from "${pkg}";
+${body[role]}
+`;
+  },
+};
+
+export const LIBS: readonly Lib[] = [webpqc, noble, liboqs];
 
 /** The libraries which implement the algorithm of the suite. */
 export function libsOf(suite: Suite): readonly Lib[] {

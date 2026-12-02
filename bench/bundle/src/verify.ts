@@ -4,7 +4,13 @@
  * For each suite, every keygen bundle derives a key pair from the same seed,
  * and all of them must agree. Then every encap (sign) bundle encapsulates
  * (signs) and every decap (verify) bundle must recover the shared secret
- * (accept the signature), cross-library. This guarantees that the measured
+ * (accept the signature), cross-library.
+ *
+ * `@oqs/liboqs-js` cannot derive a key pair from a seed, so its keygen bundle
+ * generates a random one, which every library must be able to use as well:
+ * all the encap and decap bundles are run with it, and the signature which
+ * the sign bundle of `@oqs/liboqs-js` makes with it must be accepted by every
+ * verify bundle. This guarantees that the measured
  * bundles are functional and interoperable, not trivially tree-shaken away.
  *
  * A suite which only one library implements is verified within that library:
@@ -14,7 +20,7 @@
 import { pathToFileURL } from "node:url";
 
 import { libsOf } from "./libs.ts";
-import type { LibId, Role } from "./libs.ts";
+import type { Lib, LibId, Role } from "./libs.ts";
 import type { Suite } from "./suites.ts";
 
 export type BundleFiles = Partial<
@@ -55,45 +61,69 @@ async function importBundle<T>(
 const equal = (a: Uint8Array, b: Uint8Array): boolean =>
   Buffer.compare(a, b) === 0;
 
+type KeyPair = { pk: Uint8Array; sk: Uint8Array };
+
 export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
   const libs = libsOf(suite);
   const seed = crypto.getRandomValues(new Uint8Array(suite.seedSize));
 
-  let keys: { pk: Uint8Array; sk: Uint8Array } | undefined;
+  // The key pairs derived from the seed must agree. A library which cannot
+  // derive one generates a key pair of its own, which has to work with all
+  // the libraries as well.
+  let derived: KeyPair | undefined;
+  const generated: [Lib, KeyPair][] = [];
   for (const lib of libs) {
     const keygen = await importBundle<KeygenFn>(files, lib.id, "keygen");
-    const derived = await keygen(seed);
-    if (keys === undefined) {
-      keys = derived;
-    } else if (!equal(keys.pk, derived.pk) || !equal(keys.sk, derived.sk)) {
+    const keys = await keygen(seed);
+    if (!lib.derivesKeys) {
+      generated.push([lib, keys]);
+    } else if (derived === undefined) {
+      derived = keys;
+    } else if (!equal(derived.pk, keys.pk) || !equal(derived.sk, keys.sk)) {
       throw new Error(`${suite.id}: ${lib.id}: key pair mismatch`);
     }
   }
-  const { pk, sk } = keys!;
+  if (derived === undefined) {
+    throw new Error(`${suite.id}: no library derives a key pair`);
+  }
 
   if (suite.kind === "kem") {
-    for (const sender of libs) {
-      const encap = await importBundle<EncapFn>(files, sender.id, "encap");
-      const { ct, ss } = await encap(pk);
-      for (const recipient of libs) {
-        const decap = await importBundle<DecapFn>(
-          files,
-          recipient.id,
-          "decap",
-        );
-        if (!equal(await decap(ct, sk), ss)) {
-          throw new Error(
-            `${suite.id}: ${sender.id} -> ${recipient.id}: shared secret mismatch`,
+    for (const [owner, keys] of [[undefined, derived], ...generated] as const) {
+      for (const sender of libs) {
+        const encap = await importBundle<EncapFn>(files, sender.id, "encap");
+        const { ct, ss } = await encap(keys.pk);
+        for (const recipient of libs) {
+          const decap = await importBundle<DecapFn>(
+            files,
+            recipient.id,
+            "decap",
           );
+          if (!equal(await decap(ct, keys.sk), ss)) {
+            throw new Error(
+              `${suite.id}: ${sender.id} -> ${recipient.id}${
+                owner === undefined ? "" : ` (key pair of ${owner.id})`
+              }: shared secret mismatch`,
+            );
+          }
         }
       }
     }
     return;
   }
 
+  // Signing takes long for some parameter sets, so a generated key pair is
+  // only used by its own library to sign: the derived one is used by all.
   const msg = new TextEncoder().encode("hello bundle size bench");
   const other = new TextEncoder().encode("hello bundle size bench?");
-  for (const signer of libs) {
+  const cases: [Lib, KeyPair, string][] = [
+    ...libs.map((lib): [Lib, KeyPair, string] => [lib, derived, ""]),
+    ...generated.map(([lib, keys]): [Lib, KeyPair, string] => [
+      lib,
+      keys,
+      ` (key pair of ${lib.id})`,
+    ]),
+  ];
+  for (const [signer, { pk, sk }, note] of cases) {
     const sign = await importBundle<SignFn>(files, signer.id, "sign");
     const sig = await sign(sk, msg);
     for (const verifier of libs) {
@@ -102,7 +132,7 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
         verifier.id,
         "verify",
       );
-      const label = `${suite.id}: ${signer.id} -> ${verifier.id}`;
+      const label = `${suite.id}: ${signer.id} -> ${verifier.id}${note}`;
       if (await verifySig(pk, sig, msg) !== true) {
         throw new Error(`${label}: signature rejected`);
       }
