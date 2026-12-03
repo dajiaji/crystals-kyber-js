@@ -5,6 +5,8 @@
  * A parameter set of ML-DSA (FIPS 204, Table 1).
  */
 export interface MlDsaParams {
+  /** The name of the algorithm in the Web Cryptography API. */
+  readonly name: string;
   /** The number of rows of the matrix A. */
   readonly k: number;
   /** The number of columns of the matrix A. */
@@ -25,6 +27,7 @@ export interface MlDsaParams {
 
 /** ML-DSA-44 (NIST security category 2). */
 export const ML_DSA_44: MlDsaParams = {
+  name: "ML-DSA-44",
   k: 4,
   l: 4,
   eta: 2,
@@ -37,6 +40,7 @@ export const ML_DSA_44: MlDsaParams = {
 
 /** ML-DSA-65 (NIST security category 3). */
 export const ML_DSA_65: MlDsaParams = {
+  name: "ML-DSA-65",
   k: 6,
   l: 5,
   eta: 4,
@@ -49,6 +53,7 @@ export const ML_DSA_65: MlDsaParams = {
 
 /** ML-DSA-87 (NIST security category 5). */
 export const ML_DSA_87: MlDsaParams = {
+  name: "ML-DSA-87",
   k: 8,
   l: 7,
   eta: 2,

@@ -110,6 +110,21 @@ export async function testServer(request) {
       throw new Error("The signature by the expanded private key was rejected.");
     }
 
+    // native (default) and useWebCrypto: false interoperate
+    const jsSigner = await suite.createSigner(sk, { useWebCrypto: false });
+    const jsVerifier = await suite.createVerifier(pk, {
+      useWebCrypto: false,
+    });
+    for (const opts of [{}, { context: new TextEncoder().encode("ctx") }]) {
+      if (!(await jsVerifier.verify(await signer.sign(msg, opts), msg, opts))) {
+        throw new Error("The default signature was rejected without native.");
+      }
+      if (!(await verifier.verify(await jsSigner.sign(msg, opts), msg, opts))) {
+        throw new Error("The signature without native was rejected.");
+      }
+    }
+    jsSigner.destroy();
+
     // destroy
     signer.destroy();
     let destroyed = false;

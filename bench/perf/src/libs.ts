@@ -9,9 +9,13 @@
  * themselves are timed.
  */
 
-import type { Suite } from "./suites.ts";
+import type { Op, Suite } from "./suites.ts";
 
-export type LibId = "@webpqc" | "@noble/post-quantum" | "@oqs/liboqs-js";
+export type LibId =
+  | "@webpqc"
+  | "@webpqc/webcrypto"
+  | "@noble/post-quantum"
+  | "@oqs/liboqs-js";
 
 /**
  * A key pair in the form which all the libraries read: the public key and
@@ -56,7 +60,14 @@ export interface DsaAdapter {
   importPublicKey(pk: Uint8Array): Promise<Verifier>;
 }
 
-export type Adapter = KemAdapter | DsaAdapter;
+export type Adapter = (KemAdapter | DsaAdapter) & {
+  /** Why the runtime cannot run the adapter, if it cannot. */
+  unavailable?: string;
+  /** The number of operations done by the runtime so far, if delegated. */
+  nativeCalls?: () => number;
+  /** Undoes what loading the adapter changed in the runtime, if anything. */
+  dispose?: () => void;
+};
 
 export interface Lib {
   readonly id: LibId;
@@ -64,22 +75,20 @@ export interface Lib {
   readonly name: string;
   /** Whether the library implements the algorithm of the suite. */
   supports(suite: Suite): boolean;
+  /** Whether the operation is measured for the library; default: all. */
+  measures?(op: Op): boolean;
   /** Generates the ESM source of the adapter entry point. */
   entry(suite: Suite): string;
   /** Packages the adapter depends on for the suite. */
   packages(suite: Suite): string[];
 }
 
-const webpqc: Lib = {
-  id: "@webpqc",
-  name: "webpqc",
-  supports: () => true,
-  packages: (suite) => [suite.webpqc.pkg],
-  entry(suite) {
-    const w = suite.webpqc;
-    if (suite.kind === "kem") {
-      // An instance holds no key, and its operations are synchronous.
-      return `import { ${w.create} } from "${w.pkg}";
+/** `native` sets `useWebCrypto`, for the packages which have it. */
+function webpqcEntry(suite: Suite, native: boolean): string {
+  const w = suite.webpqc;
+  if (suite.kind === "kem") {
+    // An instance holds no key, and its operations are synchronous.
+    return `import { ${w.create} } from "${w.pkg}";
 const ctx = await ${w.create}();
 export async function keygen() {
   return ctx.generateKeyPair();
@@ -96,14 +105,16 @@ export async function decap(ct, sk) {
   return ctx.decap(ct, sk);
 }
 `;
-    }
-    // A signer holds a private key and a verifier a public key, and their
-    // operations are async. The private key of ML-DSA is the seed, which is
-    // expanded for the other libraries.
-    const expand = w.expandPrivateKey;
-    const names = [w.generateKeyPair, w.createSigner, w.createVerifier];
-    if (expand !== undefined) names.push(expand);
-    return `import { ${names.join(", ")} } from "${w.pkg}";
+  }
+  // A signer holds a private key and a verifier a public key, and their
+  // operations are async. The private key of ML-DSA is the seed, which is
+  // expanded for the other libraries.
+  const expand = w.expandPrivateKey;
+  const names = [w.generateKeyPair, w.createSigner, w.createVerifier];
+  if (expand !== undefined) names.push(expand);
+  const opts = w.native === undefined ? "" : `, { useWebCrypto: ${native} }`;
+  const lines = [
+    `import { ${names.join(", ")} } from "${w.pkg}";
 export const keygen = () => ${w.generateKeyPair}();
 export async function generateKeyPair() {
 ${
@@ -115,10 +126,72 @@ ${
     }
 }
 export const importPrivateKey = (keys) =>
-  ${w.createSigner}(keys.seed ?? keys.sk);
-export const importPublicKey = (pk) => ${w.createVerifier}(pk);
-`;
-  },
+  ${w.createSigner}(keys.seed ?? keys.sk${opts});
+export const importPublicKey = (pk) => ${w.createVerifier}(pk${opts});
+`,
+  ];
+  if (native) {
+    // The library falls back silently, so delegation is checked: up front
+    // (unavailable), and per iteration (nativeCalls counts a resolved sign()
+    // and a verify() which returns true; false is re-verified in JS).
+    lines.push(`const NAME = "${w.native}";
+let calls = 0;
+const subtle = crypto.subtle;
+const sign = subtle.sign;
+const verify = subtle.verify;
+subtle.sign = async function (alg, ...args) {
+  const sig = await sign.call(this, alg, ...args);
+  if (alg?.name === NAME) calls++;
+  return sig;
+};
+subtle.verify = async function (alg, ...args) {
+  const ok = await verify.call(this, alg, ...args);
+  if (alg?.name === NAME && ok === true) calls++;
+  return ok;
+};
+export const nativeCalls = () => calls;
+export function dispose() {
+  subtle.sign = sign;
+  subtle.verify = verify;
+}
+export const unavailable = await (async () => {
+  const [pk, seed] = await ${w.generateKeyPair}();
+  const msg = new Uint8Array(32);
+  try {
+    const sk = await crypto.subtle.importKey(
+      "raw-seed", seed, { name: NAME }, false, ["sign"]);
+    const sig = await crypto.subtle.sign({ name: NAME }, sk, msg);
+    const vk = await crypto.subtle.importKey(
+      "raw-public", pk, { name: NAME }, false, ["verify"]);
+    if (!(await crypto.subtle.verify({ name: NAME }, vk, sig, msg))) {
+      return "the Web Cryptography API rejects its own signature";
+    }
+    return undefined;
+  } catch (e) {
+    return String(e);
+  }
+})();
+`);
+  }
+  return lines.join("");
+}
+
+const webpqc: Lib = {
+  id: "@webpqc",
+  name: "webpqc (JS)",
+  supports: () => true,
+  packages: (suite) => [suite.webpqc.pkg],
+  entry: (suite) => webpqcEntry(suite, false),
+};
+
+/** `@webpqc/mldsa` delegating to the Web Cryptography API; no keygen. */
+const webpqcWebCrypto: Lib = {
+  id: "@webpqc/webcrypto",
+  name: "webpqc (WebCrypto)",
+  supports: (suite) => suite.webpqc.native !== undefined,
+  measures: (op) => op !== "keygen",
+  packages: (suite) => [suite.webpqc.pkg],
+  entry: (suite) => webpqcEntry(suite, true),
 };
 
 const noble: Lib = {
@@ -204,7 +277,7 @@ export async function importPublicKey(pk) {
   },
 };
 
-export const LIBS: readonly Lib[] = [webpqc, noble, liboqs];
+export const LIBS: readonly Lib[] = [webpqc, webpqcWebCrypto, noble, liboqs];
 
 /** The libraries which implement the algorithm of the suite. */
 export function libsOf(suite: Suite): readonly Lib[] {

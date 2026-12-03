@@ -14,6 +14,7 @@ import {
   generateMlDsa44KeyPair,
   generateMlDsa65KeyPair,
   generateMlDsa87KeyPair,
+  type MlDsaCreateOptions,
   type MlDsaSignerInterface,
   type MlDsaVerifierInterface,
 } from "../mod.ts";
@@ -59,8 +60,14 @@ export interface MlDsaSuite {
   generateKeyPair(): Promise<[Uint8Array, Uint8Array]>;
   deriveKeyPair(seed: Uint8Array): Promise<[Uint8Array, Uint8Array]>;
   expandPrivateKey(seed: Uint8Array): Promise<Uint8Array>;
-  createSigner(sk: Uint8Array): Promise<MlDsaSignerInterface>;
-  createVerifier(pk: Uint8Array): Promise<MlDsaVerifierInterface>;
+  createSigner(
+    sk: Uint8Array,
+    opts?: MlDsaCreateOptions,
+  ): Promise<MlDsaSignerInterface>;
+  createVerifier(
+    pk: Uint8Array,
+    opts?: MlDsaCreateOptions,
+  ): Promise<MlDsaVerifierInterface>;
 }
 
 export const SUITES: Record<ParameterSet, MlDsaSuite> = {

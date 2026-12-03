@@ -31,6 +31,8 @@ const MAX_CONTEXT_SIZE = 255;
  */
 export class MlDsaBase {
   // The parameter set (FIPS 204, Table 1).
+  /** The name of the algorithm in the Web Cryptography API. */
+  protected _name: string;
   protected _k: number;
   protected _l: number;
   protected _eta: number;
@@ -58,6 +60,7 @@ export class MlDsaBase {
   protected _nonceBuf: Uint8Array = new Uint8Array(2);
 
   constructor(params: MlDsaParams) {
+    this._name = params.name;
     this._k = params.k;
     this._l = params.l;
     this._eta = params.eta;

@@ -15,6 +15,11 @@
   - `sign(msg, opts?)` and `verify(sig, msg, opts?)` return a promise, and take
     no key.
   - Add `destroy()` to a signer, which erases the private key it holds.
+- Delegate signing and verification to the native ML-DSA of the Web Cryptography
+  API when the runtime has it, and fall back to the TypeScript implementation
+  otherwise. `createMlDsa*Signer(sk, opts?)` and
+  `createMlDsa*Verifier(pk, opts?)` take the option `useWebCrypto` (`"auto"` by
+  default, `true` or `false`).
 
 ## Version 0.0.1
 

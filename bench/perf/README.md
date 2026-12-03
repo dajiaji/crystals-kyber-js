@@ -9,6 +9,27 @@ using the same parameter sets as [`bench/bundle`](../bundle/README.md):
 - [`@oqs/liboqs-js`](https://github.com/open-quantum-safe/liboqs-js),
   [liboqs](https://github.com/open-quantum-safe/liboqs) compiled to WebAssembly.
 
+`@webpqc/mldsa` is measured twice, as two libraries:
+
+- `webpqc (JS)`: with `useWebCrypto: false`, so that it signs and verifies by
+  itself, as `@webpqc/*` packages do for the other algorithms.
+- `webpqc (WebCrypto)`: with `useWebCrypto: true`, so that it delegates signing
+  and verification to the Web Cryptography API of Node.js. It still generates
+  key pairs by itself, so `keygen` is not measured for it. Where the Web
+  Cryptography API cannot sign or verify, it falls back to `webpqc (JS)`
+  silently, so the tool checks that it does not:
+  - Before the run, it imports a key pair to the Web Cryptography API in the
+    formats which `@webpqc/mldsa` uses, signs and verifies. If that fails,
+    `webpqc (WebCrypto)` is left out of the suite, with a message.
+  - During the measurement, it counts the signatures which `sign()` of the Web
+    Cryptography API returns, and the signatures which its `verify()` accepts:
+    one which it fails or rejects is left to `webpqc (JS)`. If an operation has
+    fewer of them than it has iterations, its numbers are left out of the
+    report, with a message.
+
+Node.js before 24.23, 25, and 26 before 26.12 print an `ExperimentalWarning` for
+ML-DSA, which `npm run bench` and `npm start` suppress.
+
 `@webpqc/*` packages are built from the current repository sources, and the
 other two come from `node_modules`. esbuild bundles an adapter for each library
 and suite (`bundle`, ESM, `target=esnext`, no minification), and Node.js loads
@@ -115,8 +136,15 @@ margin of error of the mean (95% confidence, with the value of Student's
 t-distribution for the number of samples, as a slow operation has only a few).
 It is `±n/a` for a single sample.
 
-`vs noble` and `vs liboqs (wasm)` are `@webpqc ops/s` divided by the ops/s of
-the library. A value above 1 means `@webpqc` is faster.
+`vs webpqc (WebCrypto)`, `vs noble` and `vs liboqs (wasm)` are
+`webpqc (JS) ops/s` divided by the ops/s of the library. A value above 1 means
+`webpqc (JS)` is faster; for `webpqc (WebCrypto)`, a value below 1 means that
+delegating is faster.
+
+The signer and the verifier of `webpqc (WebCrypto)` decode the key for
+`webpqc (JS)` as well, in case they fall back, so `import+sign` and
+`import+verify` include both the decoding and the import of the key to the Web
+Cryptography API.
 
 Results depend on the machine and the Node.js version, so compare runs only on
 the same environment. The Markdown and JSON reports record the revision, Node.js
@@ -129,20 +157,20 @@ another version of it, and their numbers are not comparable with the ones here.
 Definitions are in [`src/suites.ts`](./src/suites.ts), and the set is kept in
 sync with `bench/bundle`.
 
-| Suite ID          | Algorithm          | `@webpqc` package | `@noble/post-quantum` | `@oqs/liboqs-js` |
-| ----------------- | ------------------ | ----------------- | --------------------- | ---------------- |
-| `mlkem512`        | ML-KEM-512         | `@webpqc/mlkem`   | ✓                     | ✓                |
-| `mlkem768`        | ML-KEM-768         | `@webpqc/mlkem`   | ✓                     | ✓                |
-| `mlkem1024`       | ML-KEM-1024        | `@webpqc/mlkem`   | ✓                     | ✓                |
-| `mldsa44`         | ML-DSA-44          | `@webpqc/mldsa`   | ✓                     | ✓                |
-| `mldsa65`         | ML-DSA-65          | `@webpqc/mldsa`   | ✓                     | ✓                |
-| `mldsa87`         | ML-DSA-87          | `@webpqc/mldsa`   | ✓                     | ✓                |
-| `hqc1`            | HQC-1              | `@webpqc/hqc`     | -                     | -                |
-| `hqc3`            | HQC-3              | `@webpqc/hqc`     | -                     | -                |
-| `hqc5`            | HQC-5              | `@webpqc/hqc`     | -                     | -                |
-| `slhdsashake128s` | SLH-DSA-SHAKE-128s | `@webpqc/slhdsa`  | ✓                     | ✓                |
-| `slhdsashake128f` | SLH-DSA-SHAKE-128f | `@webpqc/slhdsa`  | ✓                     | ✓                |
-| `slhdsashake192s` | SLH-DSA-SHAKE-192s | `@webpqc/slhdsa`  | ✓                     | ✓                |
-| `slhdsashake192f` | SLH-DSA-SHAKE-192f | `@webpqc/slhdsa`  | ✓                     | ✓                |
-| `slhdsashake256s` | SLH-DSA-SHAKE-256s | `@webpqc/slhdsa`  | ✓                     | ✓                |
-| `slhdsashake256f` | SLH-DSA-SHAKE-256f | `@webpqc/slhdsa`  | ✓                     | ✓                |
+| Suite ID          | Algorithm          | `@webpqc` package | WebCrypto | `@noble/post-quantum` | `@oqs/liboqs-js` |
+| ----------------- | ------------------ | ----------------- | --------- | --------------------- | ---------------- |
+| `mlkem512`        | ML-KEM-512         | `@webpqc/mlkem`   | -         | ✓                     | ✓                |
+| `mlkem768`        | ML-KEM-768         | `@webpqc/mlkem`   | -         | ✓                     | ✓                |
+| `mlkem1024`       | ML-KEM-1024        | `@webpqc/mlkem`   | -         | ✓                     | ✓                |
+| `mldsa44`         | ML-DSA-44          | `@webpqc/mldsa`   | ✓         | ✓                     | ✓                |
+| `mldsa65`         | ML-DSA-65          | `@webpqc/mldsa`   | ✓         | ✓                     | ✓                |
+| `mldsa87`         | ML-DSA-87          | `@webpqc/mldsa`   | ✓         | ✓                     | ✓                |
+| `hqc1`            | HQC-1              | `@webpqc/hqc`     | -         | -                     | -                |
+| `hqc3`            | HQC-3              | `@webpqc/hqc`     | -         | -                     | -                |
+| `hqc5`            | HQC-5              | `@webpqc/hqc`     | -         | -                     | -                |
+| `slhdsashake128s` | SLH-DSA-SHAKE-128s | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
+| `slhdsashake128f` | SLH-DSA-SHAKE-128f | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
+| `slhdsashake192s` | SLH-DSA-SHAKE-192s | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
+| `slhdsashake192f` | SLH-DSA-SHAKE-192f | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
+| `slhdsashake256s` | SLH-DSA-SHAKE-256s | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
+| `slhdsashake256f` | SLH-DSA-SHAKE-256f | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |

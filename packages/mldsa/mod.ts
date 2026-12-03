@@ -1,10 +1,12 @@
 export { MlDsaError } from "./src/errors.ts";
 export type {
+  MlDsaCreateOptions,
   MlDsaSignerInterface,
   MlDsaSignOptions,
   MlDsaVerifierInterface,
   MlDsaVerifyOptions,
 } from "./src/interfaces.ts";
+export type { WebCryptoOption } from "./src/native.ts";
 export {
   createMlDsa44Signer,
   createMlDsa44Verifier,
