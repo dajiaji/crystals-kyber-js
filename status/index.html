@@ -276,12 +276,14 @@
       <p class="legend">
         <span><span class="cell yes">native</span> the Web Cryptography API
           did the encapsulation and the decapsulation (ML-KEM), or the signing
-          and the verification (ML-DSA), with the default options</span>
+          and the verification (ML-DSA and SLH-DSA), with the default
+          options</span>
         <span><span class="cell partial">partly native</span> it did only one
           of the two</span>
         <span><span class="cell no">TypeScript</span> ran its own
           implementation</span>
         <span><span class="cell fail">failed</span> did not work</span>
+        <span><span class="cell unknown">not run ‡</span> not known</span>
       </p>
       <div class="scroll">
         <table id="webpqc"></table>
@@ -290,13 +292,13 @@
         Observed by watching the calls of <code>crypto.subtle</code> which
         webpqc makes: a call counts only if it gives a result which webpqc
         takes, as webpqc falls back to TypeScript otherwise. The key generation
-        is not in the table: webpqc always does it in TypeScript. SLH-DSA
-        (<code>@webpqc/slhdsa</code>) and HQC
-        (<code>@webpqc/hqc</code>) always run in TypeScript: the delegation of
-        SLH-DSA is not implemented yet, and HQC is not in the Web Cryptography
-        API. A runtime with a native implementation can still show
-        TypeScript, as webpqc does not use a native implementation which
-        prints a warning.
+        is not in the table: webpqc always does it in TypeScript. HQC
+        (<code>@webpqc/hqc</code>) always runs in TypeScript, as it is not in
+        the Web Cryptography API. A runtime with a native implementation can
+        still show TypeScript, as webpqc does not use a native implementation
+        which prints a warning. ‡ webpqc was not run: signing with the
+        parameter sets of SLH-DSA for small signatures (<code>s</code>) takes
+        long in TypeScript, so they are run only on a runtime to which webpqc delegates the signing.
       </p>
 
       <h2>Native support in the Web Cryptography API</h2>

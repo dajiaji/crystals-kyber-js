@@ -1,8 +1,8 @@
 {
   "runtimes": {
     "node-24": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:39:30.222Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:50:07.914Z",
       "runtime": {
         "name": "Node.js",
         "version": "24.22.3"
@@ -262,12 +262,51 @@
             "sign": false,
             "verify": false
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "deno": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:30.529Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:51:10.299Z",
       "runtime": {
         "name": "Deno",
         "version": "2.9.8"
@@ -566,12 +605,60 @@
             "sign": true,
             "verify": true
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
         }
       }
     },
     "bun": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:30.667Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:51:42.245Z",
       "runtime": {
         "name": "Bun",
         "version": "1.4.5"
@@ -824,12 +911,51 @@
             "sign": true,
             "verify": true
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "llrt": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:31.804Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:51:44.341Z",
       "runtime": {
         "name": "LLRT",
         "version": "0.10.0-beta"
@@ -1089,12 +1215,51 @@
             "sign": true,
             "verify": true
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "workerd": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:32.345Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:53:19.127Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1"
@@ -1299,12 +1464,51 @@
             "sign": false,
             "verify": false
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "workerd-flag": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:32.537Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:53:20.377Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1",
@@ -1561,12 +1765,51 @@
             "sign": true,
             "verify": true
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "chromium": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:33.140Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:53:22.120Z",
       "runtime": {
         "name": "Chromium",
         "version": "159.0.8154.6"
@@ -1820,12 +2063,51 @@
             "sign": true,
             "verify": true
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "firefox": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:34.588Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:53:25.007Z",
       "runtime": {
         "name": "Firefox",
         "version": "159.0"
@@ -2030,12 +2312,51 @@
             "sign": false,
             "verify": false
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "webkit": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:37.080Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:53:30.064Z",
       "runtime": {
         "name": "WebKit",
         "version": "27.2"
@@ -2240,12 +2561,51 @@
             "sign": false,
             "verify": false
           }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
         }
       }
     },
     "node-26": {
-      "probeVersion": 4,
-      "probedAt": "2026-12-03T15:40:38.389Z",
+      "probeVersion": 9,
+      "probedAt": "2026-12-03T15:53:38.133Z",
       "runtime": {
         "name": "Node.js",
         "version": "26.13.1"
@@ -2504,6 +2864,45 @@
           "delegated": {
             "sign": true,
             "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
           }
         }
       }
