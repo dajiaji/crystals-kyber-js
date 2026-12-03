@@ -11,29 +11,22 @@
 <li><a href="" aria-current="page">MlKem768</a></li></ul>
 <h1 class="deprecated">Class MlKem768</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>Represents the MlKem768 class, which extends the MlKemBase class.</p>
-<p>This class extends the MlKemBase class and provides specific implementation for MlKem768.</p>
+<div class="tsd-comment tsd-typography"><p>ML-KEM-768 with asynchronous operations which take the keys.</p>
 </div>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-deprecated">
-<h4 class="tsd-anchor-link" id="deprecated">Deprecated<a href="#deprecated" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Use <a href="../functions/createMlKem768.html" class="tsd-kind-function">createMlKem768</a> instead. This async class-based API will be removed in a future release.</p>
-</div>
-<div class="tsd-tag-remarks">
-<h4 class="tsd-anchor-link" id="remarks">Remarks<a href="#remarks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>MlKem768 is a specific implementation of the ML-KEM key encapsulation mechanism.</p>
-</div>
-<div class="tsd-tag-example">
-<h4 class="tsd-anchor-link" id="example">Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><pre><code class="ts"><span class="hl-0">// Using jsr:</span><br/><span class="hl-1">import</span><span class="hl-2"> { </span><span class="hl-3">createMlKem768</span><span class="hl-2"> } </span><span class="hl-1">from</span><span class="hl-2"> </span><span class="hl-4">&quot;@webpqc/mlkem&quot;</span><span class="hl-2">;</span><br/><span class="hl-0">// Using npm:</span><br/><span class="hl-0">// import { createMlKem768 } from &quot;mlkem&quot;;</span><br/><br/><span class="hl-5">const</span><span class="hl-2"> </span><span class="hl-6">recipient</span><span class="hl-2"> = </span><span class="hl-1">await</span><span class="hl-2"> </span><span class="hl-7">createMlKem768</span><span class="hl-2">();</span><br/><span class="hl-5">const</span><span class="hl-2"> [</span><span class="hl-6">pkR</span><span class="hl-2">, </span><span class="hl-6">skR</span><span class="hl-2">] = </span><span class="hl-3">recipient</span><span class="hl-2">.</span><span class="hl-7">generateKeyPair</span><span class="hl-2">();</span><br/><br/><span class="hl-5">const</span><span class="hl-2"> </span><span class="hl-6">sender</span><span class="hl-2"> = </span><span class="hl-1">await</span><span class="hl-2"> </span><span class="hl-7">createMlKem768</span><span class="hl-2">();</span><br/><span class="hl-5">const</span><span class="hl-2"> [</span><span class="hl-6">ct</span><span class="hl-2">, </span><span class="hl-6">ssS</span><span class="hl-2">] = </span><span class="hl-3">sender</span><span class="hl-2">.</span><span class="hl-7">encap</span><span class="hl-2">(</span><span class="hl-3">pkR</span><span class="hl-2">);</span><br/><br/><span class="hl-5">const</span><span class="hl-2"> </span><span class="hl-6">ssR</span><span class="hl-2"> = </span><span class="hl-3">recipient</span><span class="hl-2">.</span><span class="hl-7">decap</span><span class="hl-2">(</span><span class="hl-3">ct</span><span class="hl-2">, </span><span class="hl-3">skR</span><span class="hl-2">);</span><br/><span class="hl-0">// ssS === ssR</span>
-</code><button type="button">Copy</button></pre>
-
+<h4 class="tsd-anchor-link" id="deprecated">Deprecated<a href="#deprecated" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Use <a href="../functions/createMlKem768Encapsulator.html" class="tsd-kind-function">createMlKem768Encapsulator</a> and
+<a href="../functions/createMlKem768Decapsulator.html" class="tsd-kind-function">createMlKem768Decapsulator</a> instead. This class will be removed in
+4.0.0.</p>
 </div></div></section>
-<section class="tsd-panel tsd-hierarchy" data-refl="99">
+<section class="tsd-panel tsd-hierarchy" data-refl="83">
 <h4>Hierarchy</h4>
 <ul class="tsd-hierarchy">
-<li class="tsd-hierarchy-item"><span class="tsd-signature-type">MlKemBase</span>
+<li class="tsd-hierarchy-item"><span class="tsd-signature-type">MlKemAsync</span>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">MlKem768</span></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L39">packages/mlkem/src/mlKem768.ts:39</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L198">packages/mlkem/src/legacy.ts:198</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -44,39 +37,11 @@
 <div class="tsd-index-list"><a href="#constructor" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a>
 </div></section>
 <section class="tsd-index-section">
-<h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-index-list"><a href="#_api" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>api</span></a>
-<a href="#_compressedusize" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>compressed<wbr/>U<wbr/>Size</span></a>
-<a href="#_compressedvsize" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>compressed<wbr/>V<wbr/>Size</span></a>
-<a href="#_du" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>du</span></a>
-<a href="#_dv" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>dv</span></a>
-<a href="#_eta1" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>eta1</span></a>
-<a href="#_eta2" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>eta2</span></a>
-<a href="#_k" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>k</span></a>
-<a href="#_noisevecs" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>noise<wbr/>Vecs</span></a>
-<a href="#_pksize" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>pk<wbr/>Size</span></a>
-<a href="#_sksize" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>sk<wbr/>Size</span></a>
-</div></section>
-<section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-index-list"><a href="#_compressu" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>compress<wbr/>U</span></a>
-<a href="#_compressv" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>compress<wbr/>V</span></a>
-<a href="#_decapcore" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>decap<wbr/>Core</span></a>
-<a href="#_decompressu" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>decompress<wbr/>U</span></a>
-<a href="#_decompressv" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>decompress<wbr/>V</span></a>
-<a href="#_derivekeypaircore" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>derive<wbr/>Key<wbr/>Pair<wbr/>Core</span></a>
-<a href="#_encapcore" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>encap<wbr/>Core</span></a>
-<a href="#_generatekeypaircore" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>generate<wbr/>Key<wbr/>Pair<wbr/>Core</span></a>
-<a href="#_initpool" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>init<wbr/>Pool</span></a>
-<a href="#_prf1" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>prf1</span></a>
-<a href="#_samplenoise1" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>sample<wbr/>Noise1</span></a>
-<a href="#_samplenoise2" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>sample<wbr/>Noise2</span></a>
-<a href="#_setup" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>setup</span></a>
-<a href="#_zeropool" class="tsd-index-link deprecated tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>zero<wbr/>Pool</span></a>
-<a href="#decap" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>decap</span></a>
-<a href="#derivekeypair" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>derive<wbr/>Key<wbr/>Pair</span></a>
-<a href="#encap" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>encap</span></a>
-<a href="#generatekeypair" class="tsd-index-link deprecated"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>generate<wbr/>Key<wbr/>Pair</span></a>
+<div class="tsd-index-list"><a href="#decap" class="tsd-index-link deprecated tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>decap</span></a>
+<a href="#derivekeypair" class="tsd-index-link deprecated tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>derive<wbr/>Key<wbr/>Pair</span></a>
+<a href="#encap" class="tsd-index-link deprecated tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>encap</span></a>
+<a href="#generatekeypair" class="tsd-index-link deprecated tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>generate<wbr/>Key<wbr/>Pair</span></a>
 </div></section></div></details></section></section>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="constructors-1">Constructors<a href="#constructors-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
@@ -88,324 +53,20 @@
 <div class="tsd-signature tsd-anchor-link" id="constructormlkem768"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">MlKem768</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">MlKem768</a><a href="#constructormlkem768" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">MlKem768</a></h4><aside class="tsd-sources">
-<p>Overrides MlKemBase.constructor</p>
+<p>Overrides MlKemAsync.constructor</p>
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L46">packages/mlkem/src/mlKem768.ts:46</a></li></ul></aside></div></li></ul></section></section></details>
-<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
-<h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
-<section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_api"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>api</span><a href="#_api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_api</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Crypto</span><span class="tsd-signature-symbol"> = undefined</span></div><aside class="tsd-sources">
-<p>Inherited from MlKemBase._api</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L65">packages/mlkem/src/mlKemBase.ts:65</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_compressedusize"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>compressed<wbr/>U<wbr/>Size</span><a href="#_compressedusize" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_compressedUSize</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 0</span></div><aside class="tsd-sources">
-<p>Inherited from MlKemBase._compressedUSize</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L73">packages/mlkem/src/mlKemBase.ts:73</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_compressedvsize"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>compressed<wbr/>V<wbr/>Size</span><a href="#_compressedvsize" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_compressedVSize</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 0</span></div><aside class="tsd-sources">
-<p>Inherited from MlKemBase._compressedVSize</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L74">packages/mlkem/src/mlKemBase.ts:74</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="_du"><span class="deprecated">_<wbr/>du</span><a href="#_du" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_du</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 10</span></div><aside class="tsd-sources">
-<p>Overrides MlKemBase._du</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L41">packages/mlkem/src/mlKem768.ts:41</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="_dv"><span class="deprecated">_<wbr/>dv</span><a href="#_dv" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_dv</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 4</span></div><aside class="tsd-sources">
-<p>Overrides MlKemBase._dv</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L42">packages/mlkem/src/mlKem768.ts:42</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="_eta1"><span class="deprecated">_<wbr/>eta1</span><a href="#_eta1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_eta1</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 2</span></div><aside class="tsd-sources">
-<p>Overrides MlKemBase._eta1</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L43">packages/mlkem/src/mlKem768.ts:43</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="_eta2"><span class="deprecated">_<wbr/>eta2</span><a href="#_eta2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_eta2</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 2</span></div><aside class="tsd-sources">
-<p>Overrides MlKemBase._eta2</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L44">packages/mlkem/src/mlKem768.ts:44</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member">
-<h3 class="tsd-anchor-link" id="_k"><span class="deprecated">_<wbr/>k</span><a href="#_k" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_k</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 3</span></div><aside class="tsd-sources">
-<p>Overrides MlKemBase._k</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L40">packages/mlkem/src/mlKem768.ts:40</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_noisevecs"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>noise<wbr/>Vecs</span><a href="#_noisevecs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_noiseVecs</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
-<p>Inherited from MlKemBase._noiseVecs</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L96">packages/mlkem/src/mlKemBase.ts:96</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_pksize"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>pk<wbr/>Size</span><a href="#_pksize" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_pkSize</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 0</span></div><aside class="tsd-sources">
-<p>Inherited from MlKemBase._pkSize</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L72">packages/mlkem/src/mlKemBase.ts:72</a></li></ul></aside></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_sksize"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>sk<wbr/>Size</span><a href="#_sksize" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">_skSize</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol"> = 0</span></div><aside class="tsd-sources">
-<p>Inherited from MlKemBase._skSize</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L71">packages/mlkem/src/mlKemBase.ts:71</a></li></ul></aside></section></section></details>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L199">packages/mlkem/src/legacy.ts:199</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_compressu"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>compress<wbr/>U</span><a href="#_compressu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_compressu-1"><span class="tsd-kind-call-signature">_compressU</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">r</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">u</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><a href="#_compressu-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Compresses the given array of coefficients into a Uint8Array.</p>
-</div>
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">r</span>: <span class="tsd-signature-type">Uint8Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The output Uint8Array.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">u</span>: <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span></span>
-<div class="tsd-comment tsd-typography"><p>The array of coefficients.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Uint8Array</span></h4><p>The compressed Uint8Array.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._compressU</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L699">packages/mlkem/src/mlKemBase.ts:699</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_compressv"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>compress<wbr/>V</span><a href="#_compressv" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_compressv-1"><span class="tsd-kind-call-signature">_compressV</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">r</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">v</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><a href="#_compressv-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Compresses the given array of numbers into a Uint8Array.</p>
-</div>
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">r</span>: <span class="tsd-signature-type">Uint8Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The Uint8Array to store the compressed values.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">v</span>: <span class="tsd-signature-type">Int16Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The array of numbers to compress.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Uint8Array</span></h4><p>The compressed Uint8Array.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._compressV</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L733">packages/mlkem/src/mlKemBase.ts:733</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_decapcore"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>decap<wbr/>Core</span><a href="#_decapcore" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_decapcore-1"><span class="tsd-kind-call-signature">_decapCore</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">ct</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">sk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><a href="#_decapcore-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">ct</span>: <span class="tsd-signature-type">Uint8Array</span></span></li>
-<li><span><span class="tsd-kind-parameter">sk</span>: <span class="tsd-signature-type">Uint8Array</span></span></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Uint8Array</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._decapCore</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L314">packages/mlkem/src/mlKemBase.ts:314</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_decompressu"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>decompress<wbr/>U</span><a href="#_decompressu" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_decompressu-1"><span class="tsd-kind-call-signature">_decompressU</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">a</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><a href="#_decompressu-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Decompresses a Uint8Array into a two-dimensional array of numbers.</p>
-</div>
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">a</span>: <span class="tsd-signature-type">Uint8Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The Uint8Array to decompress.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span></h4><p>The decompressed two-dimensional array.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._decompressU</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L760">packages/mlkem/src/mlKemBase.ts:760</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_decompressv"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>decompress<wbr/>V</span><a href="#_decompressv" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_decompressv-1"><span class="tsd-kind-call-signature">_decompressV</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">a</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><a href="#_decompressv-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Decompresses a Uint8Array into an array of numbers.</p>
-</div>
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">a</span>: <span class="tsd-signature-type">Uint8Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The Uint8Array to decompress.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Int16Array</span></h4><p>An array of numbers.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._decompressV</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L794">packages/mlkem/src/mlKemBase.ts:794</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_derivekeypaircore"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>derive<wbr/>Key<wbr/>Pair<wbr/>Core</span><a href="#_derivekeypaircore" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_derivekeypaircore-1"><span class="tsd-kind-call-signature">_deriveKeyPairCore</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">seed</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span><a href="#_derivekeypaircore-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">seed</span>: <span class="tsd-signature-type">Uint8Array</span></span></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._deriveKeyPairCore</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L282">packages/mlkem/src/mlKemBase.ts:282</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_encapcore"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>encap<wbr/>Core</span><a href="#_encapcore" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_encapcore-1"><span class="tsd-kind-call-signature">_encapCore</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">pk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">seed</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span><a href="#_encapcore-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">pk</span>: <span class="tsd-signature-type">Uint8Array</span></span></li>
-<li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">seed</span>: <span class="tsd-signature-type">Uint8Array</span></span></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._encapCore</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L293">packages/mlkem/src/mlKemBase.ts:293</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_generatekeypaircore"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>generate<wbr/>Key<wbr/>Pair<wbr/>Core</span><a href="#_generatekeypaircore" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_generatekeypaircore-1"><span class="tsd-kind-call-signature">_generateKeyPairCore</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">[</span><br/>    <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">]</span><a href="#_generatekeypaircore-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._generateKeyPairCore</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L270">packages/mlkem/src/mlKemBase.ts:270</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_initpool"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>init<wbr/>Pool</span><a href="#_initpool" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_initpool-1"><span class="tsd-kind-call-signature">_initPool</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#_initpool-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._initPool</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L108">packages/mlkem/src/mlKemBase.ts:108</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_prf1"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>prf1</span><a href="#_prf1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_prf1-1"><span class="tsd-kind-call-signature">_prf1</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sigma</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">nonce</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><a href="#_prf1-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">sigma</span>: <span class="tsd-signature-type">Uint8Array</span></span></li>
-<li><span><span class="tsd-kind-parameter">nonce</span>: <span class="tsd-signature-type">number</span></span></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Uint8Array</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._prf1</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L253">packages/mlkem/src/mlKemBase.ts:253</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_samplenoise1"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>sample<wbr/>Noise1</span><a href="#_samplenoise1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_samplenoise1-1"><span class="tsd-kind-call-signature">_sampleNoise1</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sigma</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">offset</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">size</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><a href="#_samplenoise1-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Generates a 2D array of noise samples.</p>
-</div>
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">sigma</span>: <span class="tsd-signature-type">Uint8Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The noise parameter.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">offset</span>: <span class="tsd-signature-type">number</span></span>
-<div class="tsd-comment tsd-typography"><p>The offset value.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">size</span>: <span class="tsd-signature-type">number</span></span>
-<div class="tsd-comment tsd-typography"><p>The size of the array.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span></h4><p>The generated 2D array of noise samples.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._sampleNoise1</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L640">packages/mlkem/src/mlKemBase.ts:640</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_samplenoise2"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>sample<wbr/>Noise2</span><a href="#_samplenoise2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_samplenoise2-1"><span class="tsd-kind-call-signature">_sampleNoise2</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sigma</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">offset</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">size</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><a href="#_samplenoise2-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Generates a 2-dimensional array of noise samples.</p>
-</div>
-<div class="tsd-parameters">
-<h4 class="tsd-parameters-title">Parameters</h4>
-<ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">sigma</span>: <span class="tsd-signature-type">Uint8Array</span></span>
-<div class="tsd-comment tsd-typography"><p>The noise parameter.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">offset</span>: <span class="tsd-signature-type">number</span></span>
-<div class="tsd-comment tsd-typography"><p>The offset value.</p>
-</div></li>
-<li><span><span class="tsd-kind-parameter">size</span>: <span class="tsd-signature-type">number</span></span>
-<div class="tsd-comment tsd-typography"><p>The size of the array.</p>
-</div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Int16Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span></h4><p>The generated 2-dimensional array of noise samples.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._sampleNoise2</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L661">packages/mlkem/src/mlKemBase.ts:661</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_setup"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>setup</span><a href="#_setup" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_setup-1"><span class="tsd-kind-call-signature">_setup</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#_setup-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Sets up the MlKemBase instance by binding the Web Crypto API.
-If the API is already bound, this method does nothing.</p>
-</div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><p>A promise that resolves when the setup is complete.</p>
-<aside class="tsd-sources">
-<p>Inherited from MlKemBase._setup</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L370">packages/mlkem/src/mlKemBase.ts:370</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member tsd-is-protected tsd-is-inherited">
-<h3 class="tsd-anchor-link" id="_zeropool"><code class="tsd-tag">Protected</code><span class="deprecated">_<wbr/>zero<wbr/>Pool</span><a href="#_zeropool" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures tsd-is-protected tsd-is-inherited">
-<li class="tsd-is-inherited">
-<div class="tsd-signature tsd-anchor-link" id="_zeropool-1"><span class="tsd-kind-call-signature">_zeroPool</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#_zeropool-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
-<div class="tsd-description">
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
-<p>Inherited from MlKemBase._zeroPool</p>
-<ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKemBase.ts#L151">packages/mlkem/src/mlKemBase.ts:151</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member">
+<section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="decap"><span class="deprecated">decap</span><a href="#decap" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures">
-<li class="">
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
 <div class="tsd-signature tsd-anchor-link" id="decap-1"><span class="tsd-kind-call-signature">decap</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">ct</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">sk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span><a href="#decap-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Generates a shared secret from the encapsulated ciphertext and the private key.</p>
-<p>If an error occurred, throws <a href="MlKemError.html" class="tsd-kind-class">MlKemError</a>.</p>
+<div class="tsd-comment tsd-typography"><p>Generates a shared secret from the encapsulated ciphertext and the
+private key.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -422,16 +83,17 @@ If the API is already bound, this method does nothing.</p>
 <div class="tsd-tag-throws">
 <h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p><a href="MlKemError.html" class="tsd-kind-class">MlKemError</a></p>
 </div></div><aside class="tsd-sources">
+<p>Inherited from MlKemAsync.decap</p>
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L124">packages/mlkem/src/mlKem768.ts:124</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member">
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L173">packages/mlkem/src/legacy.ts:173</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="derivekeypair"><span class="deprecated">derive<wbr/>Key<wbr/>Pair</span><a href="#derivekeypair" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures">
-<li class="">
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
 <div class="tsd-signature tsd-anchor-link" id="derivekeypair-1"><span class="tsd-kind-call-signature">deriveKeyPair</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">seed</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">&gt;</span><a href="#derivekeypair-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Derives a keypair [publicKey, privateKey] deterministically from a 64-octet seed.</p>
-<p>If an error occurred, throws <a href="MlKemError.html" class="tsd-kind-class">MlKemError</a>.</p>
+<div class="tsd-comment tsd-typography"><p>Derives a keypair [publicKey, privateKey] deterministically from a
+64-octet seed.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -445,16 +107,16 @@ If the API is already bound, this method does nothing.</p>
 <div class="tsd-tag-throws">
 <h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p><a href="MlKemError.html" class="tsd-kind-class">MlKemError</a></p>
 </div></div><aside class="tsd-sources">
+<p>Inherited from MlKemAsync.deriveKeyPair</p>
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L81">packages/mlkem/src/mlKem768.ts:81</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member">
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L143">packages/mlkem/src/legacy.ts:143</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="encap"><span class="deprecated">encap</span><a href="#encap" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures">
-<li class="">
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
 <div class="tsd-signature tsd-anchor-link" id="encap-1"><span class="tsd-kind-call-signature">encap</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">pk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">seed</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">&gt;</span><a href="#encap-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Generates a ciphertext for the public key and a shared secret.</p>
-<p>If an error occurred, throws <a href="MlKemError.html" class="tsd-kind-class">MlKemError</a>.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -471,16 +133,16 @@ If the API is already bound, this method does nothing.</p>
 <div class="tsd-tag-throws">
 <h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p><a href="MlKemError.html" class="tsd-kind-class">MlKemError</a></p>
 </div></div><aside class="tsd-sources">
+<p>Inherited from MlKemAsync.encap</p>
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L102">packages/mlkem/src/mlKem768.ts:102</a></li></ul></aside></div></li></ul></section>
-<section class="tsd-panel tsd-member">
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L156">packages/mlkem/src/legacy.ts:156</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
 <h3 class="tsd-anchor-link" id="generatekeypair"><span class="deprecated">generate<wbr/>Key<wbr/>Pair</span><a href="#generatekeypair" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<ul class="tsd-signatures">
-<li class="">
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
 <div class="tsd-signature tsd-anchor-link" id="generatekeypair-1"><span class="tsd-kind-call-signature">generateKeyPair</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><br/>    <span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">&gt;</span><a href="#generatekeypair-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Generates a keypair [publicKey, privateKey].</p>
-<p>If an error occurred, throws <a href="MlKemError.html" class="tsd-kind-class">MlKemError</a>.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-symbol">[</span><span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">]</span><span class="tsd-signature-symbol">&gt;</span></h4><p>A keypair [publicKey, privateKey].</p>
 
@@ -488,8 +150,9 @@ If the API is already bound, this method does nothing.</p>
 <div class="tsd-tag-throws">
 <h4 class="tsd-anchor-link" id="throws-3">Throws<a href="#throws-3" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p><a href="MlKemError.html" class="tsd-kind-class">MlKemError</a></p>
 </div></div><aside class="tsd-sources">
+<p>Inherited from MlKemAsync.generateKeyPair</p>
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem768.ts#L63">packages/mlkem/src/mlKem768.ts:63</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L130">packages/mlkem/src/legacy.ts:130</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -507,10 +170,8 @@ If the API is already bound, this method does nothing.</p>
 <div class="tsd-accordion-details">
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Constructors</summary>
 <div><a href="#constructor"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a></div></details>
-<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
-<div><a href="#_api" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>api</span></a><a href="#_compressedusize" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>compressed<wbr/>U<wbr/>Size</span></a><a href="#_compressedvsize" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>compressed<wbr/>V<wbr/>Size</span></a><a href="#_du"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>du</span></a><a href="#_dv"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>dv</span></a><a href="#_eta1"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>eta1</span></a><a href="#_eta2"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>eta2</span></a><a href="#_k"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>k</span></a><a href="#_noisevecs" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>noise<wbr/>Vecs</span></a><a href="#_pksize" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>pk<wbr/>Size</span></a><a href="#_sksize" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>_<wbr/>sk<wbr/>Size</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
-<div><a href="#_compressu" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>compress<wbr/>U</span></a><a href="#_compressv" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>compress<wbr/>V</span></a><a href="#_decapcore" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>decap<wbr/>Core</span></a><a href="#_decompressu" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>decompress<wbr/>U</span></a><a href="#_decompressv" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>decompress<wbr/>V</span></a><a href="#_derivekeypaircore" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>derive<wbr/>Key<wbr/>Pair<wbr/>Core</span></a><a href="#_encapcore" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>encap<wbr/>Core</span></a><a href="#_generatekeypaircore" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>generate<wbr/>Key<wbr/>Pair<wbr/>Core</span></a><a href="#_initpool" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>init<wbr/>Pool</span></a><a href="#_prf1" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>prf1</span></a><a href="#_samplenoise1" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>sample<wbr/>Noise1</span></a><a href="#_samplenoise2" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>sample<wbr/>Noise2</span></a><a href="#_setup" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>setup</span></a><a href="#_zeropool" class="tsd-is-protected tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>_<wbr/>zero<wbr/>Pool</span></a><a href="#decap"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>decap</span></a><a href="#derivekeypair"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>derive<wbr/>Key<wbr/>Pair</span></a><a href="#encap"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>encap</span></a><a href="#generatekeypair"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>generate<wbr/>Key<wbr/>Pair</span></a></div></details></div></details></div>
+<div><a href="#decap" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>decap</span></a><a href="#derivekeypair" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>derive<wbr/>Key<wbr/>Pair</span></a><a href="#encap" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>encap</span></a><a href="#generatekeypair" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>generate<wbr/>Key<wbr/>Pair</span></a></div></details></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../index.html">API reference for mlkem/main</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

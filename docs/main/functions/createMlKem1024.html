@@ -9,24 +9,25 @@
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">createMlKem1024</a></li></ul>
-<h1>Function createMlKem1024</h1></div>
+<h1 class="deprecated">Function createMlKem1024</h1></div>
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="createmlkem1024"><span class="tsd-kind-call-signature">createMlKem1024</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/MlKemInterface.html" class="tsd-signature-type tsd-kind-interface">MlKemInterface</a><span class="tsd-signature-symbol">&gt;</span><a href="#createmlkem1024" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Creates a pre-initialized MlKem1024 instance with synchronous operations.</p>
+<div class="tsd-comment tsd-typography"><p>Creates an ML-KEM-1024 instance with synchronous operations which take
+the keys.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/MlKemInterface.html" class="tsd-signature-type tsd-kind-interface">MlKemInterface</a><span class="tsd-signature-symbol">&gt;</span></h4><p>A promise that resolves to an <a href="../interfaces/MlKemInterface.html" class="tsd-kind-interface">MlKemInterface</a> instance.</p>
 
 <div class="tsd-comment tsd-typography">
-<div class="tsd-tag-example">
-<h4 class="tsd-anchor-link" id="example">Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><pre><code class="ts"><span class="hl-5">const</span><span class="hl-2"> </span><span class="hl-6">ctx</span><span class="hl-2"> = </span><span class="hl-1">await</span><span class="hl-2"> </span><span class="hl-7">createMlKem1024</span><span class="hl-2">();</span><br/><span class="hl-5">const</span><span class="hl-2"> [</span><span class="hl-6">pk</span><span class="hl-2">, </span><span class="hl-6">sk</span><span class="hl-2">] = </span><span class="hl-3">ctx</span><span class="hl-2">.</span><span class="hl-7">generateKeyPair</span><span class="hl-2">();       </span><span class="hl-0">// sync</span><br/><span class="hl-5">const</span><span class="hl-2"> [</span><span class="hl-6">ct</span><span class="hl-2">, </span><span class="hl-6">ssS</span><span class="hl-2">] = </span><span class="hl-3">ctx</span><span class="hl-2">.</span><span class="hl-7">encap</span><span class="hl-2">(</span><span class="hl-3">pk</span><span class="hl-2">);              </span><span class="hl-0">// sync</span><br/><span class="hl-5">const</span><span class="hl-2"> </span><span class="hl-6">ssR</span><span class="hl-2"> = </span><span class="hl-3">ctx</span><span class="hl-2">.</span><span class="hl-7">decap</span><span class="hl-2">(</span><span class="hl-3">ct</span><span class="hl-2">, </span><span class="hl-3">sk</span><span class="hl-2">);                </span><span class="hl-0">// sync</span>
-</code><button type="button">Copy</button></pre>
-
+<div class="tsd-tag-deprecated">
+<h4 class="tsd-anchor-link" id="deprecated">Deprecated<a href="#deprecated" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Use <a href="createMlKem1024Encapsulator.html" class="tsd-kind-function">createMlKem1024Encapsulator</a> and
+<a href="createMlKem1024Decapsulator.html" class="tsd-kind-function">createMlKem1024Decapsulator</a> instead. This function will be removed
+in 4.0.0.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/ec8d66fff80d4f7eb7f7b0239bb590615e2e8f1a/packages/mlkem/src/mlKem1024Impl.ts#L91">packages/mlkem/src/mlKem1024Impl.ts:91</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/b3f3a15b45970b141c378d9d5d88ed8547b8c2c4/packages/mlkem/src/legacy.ts#L270">packages/mlkem/src/legacy.ts:270</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
