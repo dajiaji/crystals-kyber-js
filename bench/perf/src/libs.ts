@@ -4,9 +4,8 @@
  *
  * Every adapter of a kind exposes the same interface, {@link KemAdapter} or
  * {@link DsaAdapter}, so that the benchmark loop is identical for all the
- * libraries. What an algorithm needs only once (the instance of HQC, the
- * WebAssembly module) is created at module load; only the operations
- * themselves are timed.
+ * libraries. What an algorithm needs only once (the WebAssembly module) is
+ * created at module load; only the operations themselves are timed.
  */
 
 import type { Op, Suite, WebpqcSpec } from "./suites.ts";
@@ -95,31 +94,6 @@ export interface Lib {
   entry(suite: Suite): string;
   /** Packages the adapter depends on for the suite. */
   packages(suite: Suite): string[];
-}
-
-/** HQC: an instance holds no key, and its operations are synchronous. */
-function webpqcContextEntry(pkg: string, create: string): string {
-  return `import { ${create} } from "${pkg}";
-const ctx = await ${create}();
-export async function keygen() {
-  return ctx.generateKeyPair();
-}
-export async function generateKeyPair() {
-  const [pk, sk] = ctx.generateKeyPair();
-  return { pk, sk };
-}
-export async function importPublicKey(pk) {
-  return {
-    encap: async () => {
-      const [ct, ss] = ctx.encap(pk);
-      return { ct, ss };
-    },
-  };
-}
-export async function importPrivateKey({ sk }) {
-  return { decap: async (ct) => ctx.decap(ct, sk) };
-}
-`;
 }
 
 /**
@@ -259,11 +233,11 @@ export const unavailable = () => failure;
 /** `native` sets `useWebCrypto`, for the packages which have it. */
 function webpqcEntry(suite: Suite, native: boolean): string {
   const w = suite.webpqc;
-  if (w.create !== undefined) return webpqcContextEntry(w.pkg, w.create);
   // What holds a key is created by an async function, and its operations
   // are async: an encapsulator and a verifier hold a public key, and a
   // decapsulator and a signer a private key. The private key of ML-KEM and
-  // ML-DSA is the seed, which is expanded for the other libraries.
+  // ML-DSA is the seed, which is expanded for the other libraries; the one
+  // of HQC is the seed as well, in the only form it has.
   const kem = suite.kind === "kem";
   const expand = w.expandPrivateKey;
   const forPublicKey = kem ? w.createEncapsulator : w.createVerifier;

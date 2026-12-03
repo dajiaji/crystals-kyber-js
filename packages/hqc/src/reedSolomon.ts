@@ -5,6 +5,9 @@
  * The decoder follows the constant-time one of the reference implementation
  * v5.1.0: the sequence of operations does not depend on the number or the
  * positions of the errors.
+ *
+ * The encoder and the decoder are apart, so that an application which only
+ * encapsulates does not bundle the decoder.
  */
 import { GF_ALPHA, GF_MUL_ORDER } from "./consts.ts";
 import { gfInverse, gfMul } from "./gf256.ts";
@@ -24,34 +27,19 @@ function nonzeroMask(x: number): number {
 }
 
 /**
- * The Reed-Solomon code [n1, k1, 2 * t1 + 1] with its working memory.
+ * The encoder of the Reed-Solomon code [n1, k1, 2 * t1 + 1]. It holds no
+ * working memory: a codeword is written to the buffer of the caller.
  */
-export class ReedSolomon {
+export class RsEncoder {
   private _n1: number;
   private _k1: number;
-  private _t1: number;
 
   // rs_generator_polynomial: (X + alpha)(X + alpha^2)...(X + alpha^(2 * t1))
   private _generator: Uint8Array;
-  // alpha^((i + 1) * j) for i in [0, 2 * t1) and j in [1, n1)
-  private _alphaIjPow: Uint8Array;
-  // beta^j for j in [1, t1], where beta = alpha^-(n1 - k1 + i) is the
-  // inverse of the locator of the message position i in [0, k1)
-  private _evalAlphaPow: Uint8Array;
-
-  // Working memory of the decoder
-  private _syndromes: Uint8Array;
-  private _sigma: Uint8Array;
-  private _sigmaMu: Uint8Array;
-  private _xSigmaRho: Uint8Array;
-  private _errorPositions: Uint8Array;
-  private _z: Uint8Array;
-  private _sigmaOdd: Uint8Array;
 
   constructor(n1: number, k1: number, t1: number) {
     this._n1 = n1;
     this._k1 = k1;
-    this._t1 = t1;
 
     const g = new Uint8Array(2 * t1 + 1);
     g[0] = 1;
@@ -64,6 +52,57 @@ export class ReedSolomon {
       g[i] = 1;
     }
     this._generator = g;
+  }
+
+  /**
+   * RS.Encode: encodes a message of k1 octets to a codeword of n1 octets in
+   * the systematic form, with a linear feedback shift register.
+   */
+  encode(cdw: Uint8Array, msg: Uint8Array): void {
+    const n1 = this._n1;
+    const k1 = this._k1;
+    const g = this._generator;
+    const r = n1 - k1;
+    cdw.fill(0);
+    for (let i = 0; i < k1; i++) {
+      const gate = msg[k1 - 1 - i] ^ cdw[r - 1];
+      for (let j = r - 1; j > 0; j--) {
+        cdw[j] = cdw[j - 1] ^ gfMul(gate, g[j]);
+      }
+      cdw[0] = gfMul(gate, g[0]);
+    }
+    cdw.set(msg, r);
+  }
+}
+
+/**
+ * The decoder of the Reed-Solomon code [n1, k1, 2 * t1 + 1] with its working
+ * memory.
+ */
+export class RsDecoder {
+  private _n1: number;
+  private _k1: number;
+  private _t1: number;
+
+  // alpha^((i + 1) * j) for i in [0, 2 * t1) and j in [1, n1)
+  private _alphaIjPow: Uint8Array;
+  // beta^j for j in [1, t1], where beta = alpha^-(n1 - k1 + i) is the
+  // inverse of the locator of the message position i in [0, k1)
+  private _evalAlphaPow: Uint8Array;
+
+  // Working memory
+  private _syndromes: Uint8Array;
+  private _sigma: Uint8Array;
+  private _sigmaMu: Uint8Array;
+  private _xSigmaRho: Uint8Array;
+  private _errorPositions: Uint8Array;
+  private _z: Uint8Array;
+  private _sigmaOdd: Uint8Array;
+
+  constructor(n1: number, k1: number, t1: number) {
+    this._n1 = n1;
+    this._k1 = k1;
+    this._t1 = t1;
 
     this._alphaIjPow = new Uint8Array(2 * t1 * (n1 - 1));
     for (let i = 0; i < 2 * t1; i++) {
@@ -92,26 +131,6 @@ export class ReedSolomon {
     this._errorPositions = new Uint8Array(k1);
     this._z = new Uint8Array(t1 + 1);
     this._sigmaOdd = new Uint8Array(t1 + 1);
-  }
-
-  /**
-   * RS.Encode: encodes a message of k1 octets to a codeword of n1 octets in
-   * the systematic form, with a linear feedback shift register.
-   */
-  encode(cdw: Uint8Array, msg: Uint8Array): void {
-    const n1 = this._n1;
-    const k1 = this._k1;
-    const g = this._generator;
-    const r = n1 - k1;
-    cdw.fill(0);
-    for (let i = 0; i < k1; i++) {
-      const gate = msg[k1 - 1 - i] ^ cdw[r - 1];
-      for (let j = r - 1; j > 0; j--) {
-        cdw[j] = cdw[j - 1] ^ gfMul(gate, g[j]);
-      }
-      cdw[0] = gfMul(gate, g[0]);
-    }
-    cdw.set(msg, r);
   }
 
   /**

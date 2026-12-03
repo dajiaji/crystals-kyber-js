@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
-import { ReedSolomon } from "../src/reedSolomon.ts";
+import { RsDecoder, RsEncoder } from "../src/reedSolomon.ts";
 import { HQC_PARAMS } from "./params.ts";
 import { parseRsTv, testVectorPath } from "./utils.ts";
 
@@ -51,10 +51,11 @@ const TABLE_HEADS: { [name: string]: { alphaIjPow: number[]; evalAlphaPow: numbe
 
 HQC_PARAMS.forEach((params) =>
   describe(`${params.name}: Reed-Solomon code`, () => {
-    const create = () => new ReedSolomon(params.n1, params.k1, params.t1);
+    const createEncoder = () => new RsEncoder(params.n1, params.k1, params.t1);
+    const createDecoder = () => new RsDecoder(params.n1, params.k1, params.t1);
 
     it("should have the generator polynomial of the specifications", () => {
-      const rs = create() as unknown as Internals;
+      const rs = createEncoder() as unknown as Internals;
       assertEquals(
         Array.from(rs._generator),
         GENERATOR_POLYNOMIALS[params.name],
@@ -64,7 +65,7 @@ HQC_PARAMS.forEach((params) =>
     it("should have the tables of the reference implementation", () => {
       const head = TABLE_HEADS[params.name];
       if (head === undefined) return;
-      const rs = create() as unknown as Internals;
+      const rs = createDecoder() as unknown as Internals;
       assertEquals(
         Array.from(rs._alphaIjPow.subarray(0, head.alphaIjPow.length)),
         head.alphaIjPow,
@@ -100,15 +101,16 @@ HQC_PARAMS.forEach((params) =>
         `${params.name} Reed-Solomon test vector count: ${samples.length}`,
       );
 
-      const rs = create();
-      const internals = rs as unknown as Internals;
+      const encoder = createEncoder();
+      const decoder = createDecoder();
+      const internals = decoder as unknown as Internals;
       const cdw = new Uint8Array(params.n1);
       const msg = new Uint8Array(params.k1);
       for (const sample of samples) {
-        rs.encode(cdw, sample.message);
+        encoder.encode(cdw, sample.message);
         assertEquals(cdw, sample.codeword);
 
-        rs.decode(msg, sample.corrupted);
+        decoder.decode(msg, sample.corrupted);
         assertEquals(internals._syndromes, sample.syndromes);
         assertEquals(internals._sigma, sample.sigma);
         assertEquals(internals._errorPositions, sample.errorPositions);
@@ -117,14 +119,15 @@ HQC_PARAMS.forEach((params) =>
     });
 
     it("should correct up to t1 errors at any positions", () => {
-      const rs = create();
+      const encoder = createEncoder();
+      const decoder = createDecoder();
       const msg = new Uint8Array(params.k1);
       const cdw = new Uint8Array(params.n1);
       const decoded = new Uint8Array(params.k1);
       const rnd = new Uint8Array(2);
       for (let round = 0; round < 50; round++) {
         globalThis.crypto.getRandomValues(msg);
-        rs.encode(cdw, msg);
+        encoder.encode(cdw, msg);
         assertEquals(cdw.subarray(params.n1 - params.k1), msg);
 
         // distinct positions, each with a nonzero error value
@@ -137,13 +140,13 @@ HQC_PARAMS.forEach((params) =>
           positions.add(pos);
           cdw[pos] ^= 1 + (rnd[1] % 255);
         }
-        rs.decode(decoded, cdw);
+        decoder.decode(decoded, cdw);
         assertEquals(decoded, msg);
       }
     });
 
     it("should wipe its working memory", () => {
-      const rs = create();
+      const rs = createDecoder();
       const internals = rs as unknown as { [key: string]: Uint8Array };
       const cdw = new Uint8Array(params.n1).fill(0x5a);
       rs.decode(new Uint8Array(params.k1), cdw);

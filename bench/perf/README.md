@@ -101,27 +101,26 @@ the tool.
 | `keygen`        | all             | Key pair generation                                  |
 | `encap`         | ML-KEM, HQC     | Encapsulation to a public key imported beforehand    |
 | `decap`         | ML-KEM, HQC     | Decapsulation with a private key imported beforehand |
-| `import+encap`  | ML-KEM          | Importing a public key, and encapsulating to it      |
-| `import+decap`  | ML-KEM          | Importing a private key, and decapsulating with it   |
+| `import+encap`  | ML-KEM, HQC     | Importing a public key, and encapsulating to it      |
+| `import+decap`  | ML-KEM, HQC     | Importing a private key, and decapsulating with it   |
 | `sign`          | ML-DSA, SLH-DSA | Signing with a private key imported beforehand       |
 | `verify`        | ML-DSA, SLH-DSA | Verification with a public key imported beforehand   |
 | `import+sign`   | ML-DSA          | Importing a private key, and signing with it         |
 | `import+verify` | ML-DSA          | Importing a public key, and verifying with it        |
 
-The instance of `@webpqc/hqc`, the WebAssembly module of `@oqs/liboqs-js`, the
-ciphertext for the decapsulation and the signature for the verification are
-prepared outside the timed loop. The ciphertext is one for all the libraries,
-which `webpqc (JS)` encapsulated. The message which is signed is 64 bytes by
-default (`--message`), and the context string is empty. Each library signs in
-its default way, which is the randomized (hedged) variant for `@webpqc` and
-`@noble/post-quantum`.
+The WebAssembly module of `@oqs/liboqs-js`, the ciphertext for the decapsulation
+and the signature for the verification are prepared outside the timed loop. The
+ciphertext is one for all the libraries, which `webpqc (JS)` encapsulated. The
+message which is signed is 64 bytes by default (`--message`), and the context
+string is empty. Each library signs in its default way, which is the randomized
+(hedged) variant for `@webpqc` and `@noble/post-quantum`.
 
 ### Importing a key
 
-`@webpqc/mlkem` has an encapsulator, which holds a public key, and a
-decapsulator, which holds a private key. `@webpqc/mldsa` and `@webpqc/slhdsa`
-have a signer, which holds a private key, and a verifier, which holds a public
-key. The other two libraries, and `@webpqc/hqc`, take a key with each call, and
+`@webpqc/mlkem` and `@webpqc/hqc` have an encapsulator, which holds a public
+key, and a decapsulator, which holds a private key. `@webpqc/mldsa` and
+`@webpqc/slhdsa` have a signer, which holds a private key, and a verifier, which
+holds a public key. The other two libraries take a key with each call, and
 decode it each time. `encap`, `decap`, `sign` and `verify` therefore measure an
 application which uses a key for many operations, where what holds the key of
 `@webpqc` is created once, outside the timed loop.
@@ -129,9 +128,10 @@ application which uses a key for many operations, where what holds the key of
 `import+encap`, `import+decap`, `import+sign` and `import+verify` measure an
 application which uses a key for one operation: what holds the key is created in
 the timed loop. For the other two libraries they time the same calls as `encap`,
-`decap`, `sign` and `verify`. They are measured for ML-KEM and ML-DSA, where
-decoding a key takes a good part of an operation; importing an SLH-DSA key only
-copies it.
+`decap`, `sign` and `verify`. They are measured for ML-KEM, HQC and ML-DSA,
+where decoding a key takes a good part of an operation (a decapsulator of HQC
+derives the key pair from the private key, which is a seed); importing an
+SLH-DSA key only copies it.
 
 A private key of `@webpqc/mlkem` and `@webpqc/mldsa` is the seed (64 and 32
 octets), and the other two libraries have the private key in the form of FIPS

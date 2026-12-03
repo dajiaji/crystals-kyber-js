@@ -1,110 +1,157 @@
-import { HqcError } from "./errors.ts";
-import { HqcBase } from "./hqcBase.ts";
-import type { HqcInterface } from "./interfaces.ts";
+import { HqcDecapsulator } from "./hqcDecapsulator.ts";
+import { HqcEncapsulator } from "./hqcEncapsulator.ts";
+import { deriveKeyPair, generateKeyPair } from "./hqcKeyGen.ts";
+import type {
+  HqcCreateOptions,
+  HqcDecapsulatorInterface,
+  HqcEncapsulatorInterface,
+} from "./interfaces.ts";
+import { HQC_3 } from "./params.ts";
 
 /**
- * Synchronous implementation of HQC-3 (NIST security category 3).
+ * Generates a key pair of HQC-3 (NIST security category 3).
  *
- * The public key, the private key and the ciphertext are 4514, 32 and
- * 8978 octets in length respectively.
+ * The private key is the 32-octet seed which the key pair is derived from
+ * (`seed_kem`: the compressed format of the HQC specifications), and the
+ * public key is 4514 octets in length.
  *
- * Use {@link createHqc3} to create an initialized instance.
+ * @returns A promise that resolves to a key pair [publicKey, privateKey].
  *
  * @example
  *
  * ```ts
- * import { createHqc3 } from "@webpqc/hqc";
+ * import {
+ *   createHqc3Decapsulator,
+ *   createHqc3Encapsulator,
+ *   generateHqc3KeyPair,
+ * } from "@webpqc/hqc";
  *
- * const recipient = await createHqc3();
- * const [pkR, skR] = recipient.generateKeyPair();
+ * const [pk, sk] = await generateHqc3KeyPair();
  *
- * const sender = await createHqc3();
- * const [ct, ssS] = sender.encap(pkR);
+ * const encapsulator = await createHqc3Encapsulator(pk);
+ * const [ct, ssS] = await encapsulator.encap();
  *
- * const ssR = recipient.decap(ct, skR);
- * // ssS === ssR
+ * const decapsulator = await createHqc3Decapsulator(sk);
+ * const ssR = await decapsulator.decap(ct);
+ * decapsulator.destroy();
+ * // ssS and ssR contain the same bytes
  * ```
  */
-export class Hqc3Impl extends HqcBase implements HqcInterface {
-  override _n = 35851;
-  override _n1 = 56;
-  override _n2 = 640;
-  override _k1 = 24;
-  override _t1 = 16;
-  override _omega = 101;
-  override _omegaR = 114;
-  override _omegaE = 114;
-
-  constructor() {
-    super();
-    this._initPool();
-  }
-
-  /** Generates a keypair [publicKey, privateKey]. */
-  generateKeyPair(): [Uint8Array, Uint8Array] {
-    try {
-      return this._generateKeyPairCore();
-    } catch (e: unknown) {
-      throw new HqcError(e);
-    }
-  }
-
-  /** Derives a keypair [publicKey, privateKey] deterministically from a 32-octet seed. */
-  deriveKeyPair(seed: Uint8Array): [Uint8Array, Uint8Array] {
-    try {
-      return this._deriveKeyPairCore(seed);
-    } catch (e: unknown) {
-      throw new HqcError(e);
-    }
-  }
-
-  /**
-   * Encapsulates: returns [ciphertext, sharedSecret].
-   *
-   * The optional 40-octet seed is `m || salt` (24 + 16 octets), which makes
-   * the encapsulation deterministic.
-   */
-  encap(pk: Uint8Array, seed?: Uint8Array): [Uint8Array, Uint8Array] {
-    try {
-      return this._encapCore(pk, seed);
-    } catch (e: unknown) {
-      throw new HqcError(e);
-    }
-  }
-
-  /** Decapsulates: returns sharedSecret. */
-  decap(ct: Uint8Array, sk: Uint8Array): Uint8Array {
-    try {
-      return this._decapCore(ct, sk);
-    } catch (e: unknown) {
-      throw new HqcError(e);
-    }
-  }
-
-  /** @internal */
-  static async _create(): Promise<Hqc3Impl> {
-    const impl = new Hqc3Impl();
-    await impl._setup();
-    return impl;
-  }
+export function generateHqc3KeyPair(): Promise<[Uint8Array, Uint8Array]> {
+  return generateKeyPair(HQC_3);
 }
 
 /**
- * Creates a pre-initialized HQC-3 instance with synchronous operations.
+ * Derives a key pair of HQC-3 deterministically from a 32-octet seed.
  *
- * @returns A promise that resolves to an {@link HqcInterface} instance.
+ * The private key is a copy of the seed, as the seed is the private key.
+ *
+ * @param seed A 32-octet seed (`seed_kem` in the HQC specifications).
+ * @returns A promise that resolves to a key pair [publicKey, privateKey].
+ */
+export function deriveHqc3KeyPair(
+  seed: Uint8Array,
+): Promise<[Uint8Array, Uint8Array]> {
+  return deriveKeyPair(HQC_3, seed);
+}
+
+/**
+ * Creates an HQC-3 (NIST security category 3) encapsulator which holds a
+ * public key.
+ *
+ * The ciphertext is 8978 octets in length, and the shared secret 32 octets.
+ *
+ * @param pk A public key (4514 octets).
+ * @param opts Options: see {@link HqcCreateOptions}.
+ * @returns A promise that resolves to an {@link HqcEncapsulatorInterface} instance.
  *
  * @example
  *
  * ```ts
- * import { createHqc3 } from "@webpqc/hqc";
+ * import { createHqc3Encapsulator } from "@webpqc/hqc";
  *
- * const ctx = await createHqc3();
- * const [pk, sk] = ctx.generateKeyPair();       // sync
- * const [ct, ssS] = ctx.encap(pk);              // sync
- * const ssR = ctx.decap(ct, sk);                // sync
+ * async function encap(pk: Uint8Array) {
+ *   const encapsulator = await createHqc3Encapsulator(pk);
+ *   const [ct, ss] = await encapsulator.encap();
+ *   return { ct, ss };
+ * }
  * ```
  */
-export function createHqc3(): Promise<HqcInterface> {
-  return Hqc3Impl._create();
+export function createHqc3Encapsulator(
+  pk: Uint8Array,
+  opts?: HqcCreateOptions,
+): Promise<HqcEncapsulatorInterface> {
+  return HqcEncapsulator._create(HQC_3, pk, opts);
+}
+
+/**
+ * Creates an HQC-3 (NIST security category 3) decapsulator which holds a
+ * private key.
+ *
+ * Call `destroy()` of the decapsulator to erase the private key which it
+ * holds, when it is no longer needed.
+ *
+ * @param sk A private key: a 32-octet seed.
+ * @param opts Options: see {@link HqcCreateOptions}.
+ * @returns A promise that resolves to an {@link HqcDecapsulatorInterface} instance.
+ *
+ * @example
+ *
+ * ```ts
+ * import {
+ *   createHqc3Decapsulator,
+ *   createHqc3Encapsulator,
+ *   generateHqc3KeyPair,
+ * } from "@webpqc/hqc";
+ *
+ * const [pk, sk] = await generateHqc3KeyPair();
+ * const [ct, _ss] = await (await createHqc3Encapsulator(pk)).encap();
+ * const decapsulator = await createHqc3Decapsulator(sk);
+ * const ss = await decapsulator.decap(ct);
+ * decapsulator.destroy();
+ * ```
+ */
+export function createHqc3Decapsulator(
+  sk: Uint8Array,
+  opts?: HqcCreateOptions,
+): Promise<HqcDecapsulatorInterface> {
+  return HqcDecapsulator._create(HQC_3, sk, opts);
+}
+
+/**
+ * Generates a key pair of HQC-3 (NIST security category 3), and creates a
+ * decapsulator which holds its private key: for a key pair which is used and
+ * thrown away.
+ *
+ * It keeps the private key as key generation leaves it, where
+ * {@link createHqc3Decapsulator} derives it from the seed again after
+ * {@link generateHqc3KeyPair}, and the private key never leaves the
+ * decapsulator. Use those to store or to transfer a private key.
+ *
+ * @param opts Options: see {@link HqcCreateOptions}.
+ * @returns A promise that resolves to [publicKey, decapsulator]. The public
+ *   key is 4514 octets in length.
+ *
+ * @example
+ *
+ * ```ts
+ * import {
+ *   createHqc3Encapsulator,
+ *   generateHqc3Decapsulator,
+ * } from "@webpqc/hqc";
+ *
+ * const [pk, decapsulator] = await generateHqc3Decapsulator();
+ *
+ * // The peer, which is given pk, sends ct back.
+ * const [ct, ssS] = await (await createHqc3Encapsulator(pk)).encap();
+ *
+ * const ssR = await decapsulator.decap(ct);
+ * decapsulator.destroy();
+ * // ssS and ssR contain the same bytes
+ * ```
+ */
+export function generateHqc3Decapsulator(
+  opts?: HqcCreateOptions,
+): Promise<[Uint8Array, HqcDecapsulatorInterface]> {
+  return HqcDecapsulator._generate(HQC_3, opts);
 }

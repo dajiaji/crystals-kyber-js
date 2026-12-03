@@ -46,43 +46,24 @@ const webpqc: Lib = {
     const [create, expand] = names;
     // What holds a key is created by an async function, and its operations
     // are async: an encapsulator and a verifier hold a public key, and a
-    // decapsulator and a signer a private key. An HQC instance holds no key.
-    const keygen = expand === undefined
-      ? `export async function keygen(seed) {
+    // decapsulator and a signer a private key.
+    const body: Record<Role, string> = {
+      keygen: expand === undefined
+        ? `export async function keygen(seed) {
   const [pk, sk] = await ${create}(seed);
   return { pk, sk };
 }`
-      : `export async function keygen(seed) {
+        : `export async function keygen(seed) {
   const [pk] = await ${create}(seed);
   const sk = await ${expand}(seed);
   return { pk, sk };
-}`;
-    const keyless = suite.keyless === true;
-    const body: Record<Role, string> = {
-      keygen: keyless
-        ? `export async function keygen(seed) {
-  const ctx = await ${create}();
-  const [pk, sk] = ctx.deriveKeyPair(seed);
-  return { pk, sk };
-}`
-        : keygen,
-      encap: keyless
-        ? `export async function encap(pk) {
-  const ctx = await ${create}();
-  const [ct, ss] = ctx.encap(pk);
-  return { ct, ss };
-}`
-        : `export async function encap(pk) {
+}`,
+      encap: `export async function encap(pk) {
   const encapsulator = await ${create}(pk);
   const [ct, ss] = await encapsulator.encap();
   return { ct, ss };
 }`,
-      decap: keyless
-        ? `export async function decap(ct, sk) {
-  const ctx = await ${create}();
-  return ctx.decap(ct, sk);
-}`
-        : `export async function decap(ct, sk) {
+      decap: `export async function decap(ct, sk) {
   const decapsulator = await ${create}(sk);
   return await decapsulator.decap(ct);
 }`,

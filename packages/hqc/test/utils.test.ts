@@ -70,44 +70,52 @@ describe("HqcError", () => {
   });
 });
 
-describe("factory functions", () => {
-  it("should fail if the Web Crypto API is not available", async () => {
+describe("the Web Crypto API", () => {
+  it("should be needed only for random numbers", async () => {
+    const keys = [];
+    for (const params of HQC_PARAMS) {
+      const [pk, sk] = await params.generateKeyPair();
+      const sender = await params.createEncapsulator(pk);
+      keys.push({ pk, sk, sender });
+    }
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto")!;
     Object.defineProperty(globalThis, "crypto", {
       value: undefined,
       configurable: true,
     });
     try {
-      for (const params of HQC_PARAMS) {
-        await assertRejects(
-          () => params.create(),
-          Error,
-          "Web Crypto API is not available",
-        );
+      for (const [i, params] of HQC_PARAMS.entries()) {
+        const { pk, sk, sender } = keys[i];
+        for (
+          const f of [
+            () => params.generateKeyPair(),
+            () => params.createEncapsulator(pk),
+            () => params.generateDecapsulator(),
+          ]
+        ) {
+          await assertRejects(
+            f,
+            HqcError,
+            "Web Crypto API is not available",
+          );
+        }
+        // what draws no random number works without it
+        assertEquals(await params.deriveKeyPair(sk), [pk, sk]);
+        const seed = new Uint8Array(params.k1 + 16).fill(i + 1);
+        const [ct, ss] = await sender.encap({ seed });
+        const recipient = await params.createDecapsulator(sk);
+        assertEquals(await recipient.decap(ct), ss);
       }
     } finally {
       Object.defineProperty(globalThis, "crypto", descriptor);
     }
     // and they work again
     for (const params of HQC_PARAMS) {
-      const ctx = await params.create();
-      assertEquals(ctx.generateKeyPair()[0].length, params.pkSize);
-    }
-  });
-
-  it("should bind the Web Crypto API once", async () => {
-    for (const params of HQC_PARAMS) {
-      const ctx = new params.Impl() as unknown as {
-        _api: Crypto | undefined;
-        _setup(): Promise<void>;
-      };
-      assertEquals(ctx._api, undefined);
-      await ctx._setup();
-      assertEquals(ctx._api, globalThis.crypto);
-      const api = {} as Crypto;
-      ctx._api = api;
-      await ctx._setup();
-      assertEquals(ctx._api === api, true);
+      const [pk] = await params.generateKeyPair();
+      assertEquals(pk.length, params.pkSize);
+      const [ct] = await (await params.createEncapsulator(pk)).encap();
+      assertEquals(ct.length, params.ctSize);
+      (await params.generateDecapsulator())[1].destroy();
     }
   });
 });

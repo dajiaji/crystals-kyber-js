@@ -31,23 +31,27 @@ export const OPS = [
 ] as const;
 export type Op = (typeof OPS)[number];
 
-const KEM_OPS: readonly Op[] = ["keygen", "encap", "decap"];
 const DSA_OPS: readonly Op[] = ["keygen", "sign", "verify"];
 /**
  * With the operations which also import the key each time. They matter for
- * ML-KEM and ML-DSA, where decoding a key takes a good part of an operation;
- * an HQC instance holds no key, and importing an SLH-DSA key only copies it.
+ * ML-KEM, HQC and ML-DSA, where decoding a key takes a good part of an
+ * operation: a decapsulator of HQC derives the key pair from the private
+ * key, which is a seed. Importing an SLH-DSA key only copies it.
  */
-const ML_KEM_OPS: readonly Op[] = [...KEM_OPS, "import+encap", "import+decap"];
+const KEM_OPS: readonly Op[] = [
+  "keygen",
+  "encap",
+  "decap",
+  "import+encap",
+  "import+decap",
+];
 const ML_DSA_OPS: readonly Op[] = [...DSA_OPS, "import+sign", "import+verify"];
 
 /** What the adapter of `@webpqc/*` imports from the package. */
 export interface WebpqcSpec {
   readonly pkg: string;
-  /** HQC: the factory function of the instance, which holds no key. */
-  readonly create?: string;
-  /** The others: the functions of the parameter set. */
-  readonly generateKeyPair?: string;
+  /** The functions of the parameter set. */
+  readonly generateKeyPair: string;
   readonly createEncapsulator?: string;
   readonly createDecapsulator?: string;
   readonly createSigner?: string;
@@ -86,7 +90,7 @@ const mlKem = (size: number): Suite => ({
   id: `mlkem${size}`,
   label: `ML-KEM-${size}`,
   kind: "kem",
-  ops: ML_KEM_OPS,
+  ops: KEM_OPS,
   webpqc: {
     pkg: "@webpqc/mlkem",
     generateKeyPair: `generateMlKem${size}KeyPair`,
@@ -121,7 +125,12 @@ const hqc = (level: number): Suite => ({
   label: `HQC-${level}`,
   kind: "kem",
   ops: KEM_OPS,
-  webpqc: { pkg: "@webpqc/hqc", create: `createHqc${level}` },
+  webpqc: {
+    pkg: "@webpqc/hqc",
+    generateKeyPair: `generateHqc${level}KeyPair`,
+    createEncapsulator: `createHqc${level}Encapsulator`,
+    createDecapsulator: `createHqc${level}Decapsulator`,
+  },
 });
 
 const slhDsa = (name: string): Suite => ({

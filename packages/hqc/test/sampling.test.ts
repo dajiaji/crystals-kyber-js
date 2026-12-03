@@ -1,6 +1,8 @@
 import { assertEquals } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
+import { HqcBase } from "../src/hqcBase.ts";
+import { multiplicityOf } from "../src/params.ts";
 import { shake256 } from "../src/sha3/sha3.ts";
 import { reduce24 } from "../src/utils.ts";
 import { HQC_PARAMS } from "./params.ts";
@@ -81,7 +83,7 @@ HQC_PARAMS.forEach((params) =>
     const n = params.n;
     const words = (n + 31) >>> 5;
     const nBytes = (n + 7) >>> 3;
-    const internals = () => new params.Impl() as unknown as Internals;
+    const internals = () => new HqcBase(params.core) as unknown as Internals;
     // The octets of SHAKE256(seed), which the samplers read from.
     const xof = (seed: Uint8Array): Stream => {
       const h = shake256.create({}).update(seed);
@@ -106,6 +108,17 @@ HQC_PARAMS.forEach((params) =>
       );
 
     it("should have the parameters of the specifications", () => {
+      const core = params.core;
+      assertEquals(core.name, params.name);
+      assertEquals(core.n, params.n);
+      assertEquals(core.n1, params.n1);
+      assertEquals(multiplicityOf(core), params.multiplicity);
+      assertEquals(core.k1, params.k1);
+      assertEquals(core.t1, params.t1);
+      assertEquals(core.omega, params.omega);
+      assertEquals(core.omegaR, params.omegaR);
+      assertEquals(core.omegaE, params.omegaE);
+
       const ctx = internals();
       assertEquals(ctx._maskN, params.maskN);
       assertEquals(ctx._rejectionThreshold, params.rejectionThreshold);

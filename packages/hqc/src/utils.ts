@@ -107,3 +107,44 @@ export function reduce24(x: number, n: number, mu: number): number {
   // r is in [0, 2n): subtract n once if r >= n.
   return r - (n & -(((r - n) >>> 31) ^ 1));
 }
+
+// The getters of %TypedArray%.prototype, which a value or a subclass of
+// Uint8Array cannot override, and which also work across realms.
+const typedArrayName = /* @__PURE__ */ (() =>
+  Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(Uint8Array.prototype),
+    Symbol.toStringTag,
+  )!.get as (this: unknown) => string | undefined)();
+const typedArrayByteLength =
+  /* @__PURE__ */ (() =>
+    Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(Uint8Array.prototype),
+      "byteLength",
+    )!.get as (this: unknown) => number)();
+
+/** The number of the elements which a Uint8Array really has. */
+export function byteLengthOf(value: Uint8Array): number {
+  return typedArrayByteLength.call(value);
+}
+
+/** Asserts that an argument is a Uint8Array. */
+export function assertBytes(value: unknown, name: string): void {
+  if (typedArrayName.call(value) !== "Uint8Array") {
+    throw new Error(`${name} must be a Uint8Array`);
+  }
+}
+
+/**
+ * Copies a Uint8Array to a plain Uint8Array of its own buffer, which does not
+ * change while it is in use.
+ */
+export function copyBytes(value: Uint8Array): Uint8Array {
+  return new Uint8Array(value);
+}
+
+export function getCrypto(): Crypto {
+  if (globalThis.crypto === undefined) {
+    throw new Error("Web Crypto API is not available");
+  }
+  return globalThis.crypto;
+}

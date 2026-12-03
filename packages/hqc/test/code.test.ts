@@ -1,19 +1,17 @@
 import { assertEquals } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
+import { HqcBase } from "../src/hqcBase.ts";
+import { codeDecode, zeroDecoder } from "../src/hqcDecapsulator.ts";
+import { codeEncode } from "../src/hqcEncapsulator.ts";
 import { HQC_PARAMS } from "./params.ts";
-
-type Internals = {
-  _bufCdw: Uint8Array;
-  _codeEncode(v: Uint32Array, m: Uint8Array): void;
-  _codeDecode(m: Uint8Array, v: Uint32Array): void;
-};
 
 // The concatenated code C: the shortened Reed-Solomon code as the external
 // code and the duplicated Reed-Muller code as the internal code (HQC
 // specifications v5.1, Section 3.5.1).
 HQC_PARAMS.forEach((params) =>
   describe(`${params.name}: concatenated code`, () => {
+    const core = params.core;
     const words = (params.n + 31) >>> 5;
     // the size of a duplicated Reed-Muller codeword in bits and in words
     const n2 = 128 * params.multiplicity;
@@ -26,30 +24,31 @@ HQC_PARAMS.forEach((params) =>
     };
 
     it("should decode a codeword", () => {
-      const ctx = new params.Impl() as unknown as Internals;
+      const b = new HqcBase(core);
       const v = new Uint32Array(words);
       const m = new Uint8Array(params.k1);
       const decoded = new Uint8Array(params.k1);
       for (let i = 0; i < 10; i++) {
         globalThis.crypto.getRandomValues(m);
-        ctx._codeEncode(v, m);
+        codeEncode(core, b, v, m);
         // the codeword of the external code is systematic
-        assertEquals(ctx._bufCdw.subarray(params.n1 - params.k1), m);
-        ctx._codeDecode(decoded, v);
+        assertEquals(b._bufCdw.subarray(params.n1 - params.k1), m);
+        codeDecode(core, b, decoded, v);
         assertEquals(decoded, m);
       }
+      zeroDecoder(core);
     });
 
     // The internal code corrects less than 32 errors per copy in a block, and
     // the external code corrects t1 blocks which are decoded wrongly.
     it("should correct errors in every block and t1 blocks which are lost", () => {
-      const ctx = new params.Impl() as unknown as Internals;
+      const b = new HqcBase(core);
       const v = new Uint32Array(words);
       const m = new Uint8Array(params.k1);
       const decoded = new Uint8Array(params.k1);
       for (let round = 0; round < 10; round++) {
         globalThis.crypto.getRandomValues(m);
-        ctx._codeEncode(v, m);
+        codeEncode(core, b, v, m);
 
         const lost = new Set<number>();
         while (lost.size < params.t1) {
@@ -71,9 +70,10 @@ HQC_PARAMS.forEach((params) =>
             v[head + (pos >>> 5)] ^= 1 << (pos & 31);
           }
         }
-        ctx._codeDecode(decoded, v);
+        codeDecode(core, b, decoded, v);
         assertEquals(decoded, m);
       }
+      zeroDecoder(core);
     });
   })
 );
