@@ -35,8 +35,8 @@ The algorithms are implemented in TypeScript. This project uses the native
 implementations defined by
 [Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)
 when available, and falls back to the TypeScript ones otherwise. This is done
-for ML-KEM (`@webpqc/mlkem`) and ML-DSA (`@webpqc/mldsa`) so far, and is planned
-for the other algorithms.
+for ML-KEM (`@webpqc/mlkem`), ML-DSA (`@webpqc/mldsa`) and SLH-DSA
+(`@webpqc/slhdsa`) so far, and is planned for the other algorithms.
 
 The [status page](https://dajiaji.github.io/webpqc/status/) shows which runtimes
 have the native implementations, probed by calling them, and what this project

@@ -3,12 +3,14 @@
  */
 import { SlhDsaError } from "./errors.ts";
 import type {
+  SlhDsaCreateOptions,
   SlhDsaVerifierInterface,
   SlhDsaVerifyOptions,
 } from "./interfaces.ts";
+import { importNativeKey, type NativeKey, nativeSubtle } from "./native.ts";
 import type { SlhDsaParams } from "./params.ts";
 import { SlhDsaBase } from "./slhDsaBase.ts";
-import { assertBytes, byteLengthOf } from "./utils.ts";
+import { assertBytes, byteLengthOf, copyBytes } from "./utils.ts";
 
 /**
  * Verification of SLH-DSA.
@@ -21,6 +23,8 @@ export class SlhDsaVerifier extends SlhDsaBase
   implements SlhDsaVerifierInterface {
   // The public key which the instance holds: a copy of the one given.
   protected _pk: Uint8Array;
+  // The key in the Web Cryptography API, if delegated to.
+  protected _native: NativeKey | undefined;
 
   constructor(params: SlhDsaParams) {
     super(params);
@@ -28,9 +32,6 @@ export class SlhDsaVerifier extends SlhDsaBase
   }
 
   /** Verifies a signature: resolves to true if the signature is valid. */
-  // The operation is synchronous for now. It is async so that it can be
-  // delegated to the Web Cryptography API.
-  // deno-lint-ignore require-await
   async verify(
     sig: Uint8Array,
     msg: Uint8Array,
@@ -40,7 +41,30 @@ export class SlhDsaVerifier extends SlhDsaBase
       assertBytes(sig, "sig");
       assertBytes(msg, "msg");
       const ctx = this._checkContext(opts?.context);
-      return this._verifyInternal(sig, this._formatMessage(msg, ctx));
+      // A signature of an incorrect length is rejected, before hashing the
+      // message.
+      if (byteLengthOf(sig) !== this._sigSize) {
+        return false;
+      }
+      // Not delegated with a non-empty context: a runtime which ignores
+      // the context would accept a signature which is not bound to it, and
+      // that it took one context says nothing about another.
+      const delegate = ctx.byteLength === 0 ? this._native : undefined;
+      // A native false is checked again, so that a native one which is
+      // wrong does not reject a valid signature.
+      let native: boolean | undefined;
+      if (delegate !== undefined) {
+        // Copied before await, for the fallback.
+        sig = copyBytes(sig);
+        msg = copyBytes(msg);
+        native = await this._nativeVerify(delegate, sig, msg);
+        if (native === true) return true;
+      }
+      const result = this._verifyInternal(sig, this._formatMessage(msg, ctx));
+      if (native === false && result) {
+        this._native = undefined;
+      }
+      return result;
     } catch (e: unknown) {
       throw new SlhDsaError(e);
     } finally {
@@ -49,18 +73,47 @@ export class SlhDsaVerifier extends SlhDsaBase
     }
   }
 
+  /** Without a context. Returns undefined on failure. */
+  private async _nativeVerify(
+    native: NativeKey,
+    sig: Uint8Array,
+    msg: Uint8Array,
+  ): Promise<boolean | undefined> {
+    try {
+      return await native.subtle.verify(
+        { name: this._name },
+        native.key,
+        sig as Uint8Array<ArrayBuffer>,
+        msg as Uint8Array<ArrayBuffer>,
+      ) === true;
+    } catch {
+      this._native = undefined;
+      return undefined;
+    }
+  }
+
   /**
    * Creates a verifier which holds a copy of a public key.
    * @internal
    */
-  // deno-lint-ignore require-await
   static async _create(
     params: SlhDsaParams,
     pk: Uint8Array,
+    opts?: SlhDsaCreateOptions,
   ): Promise<SlhDsaVerifier> {
     try {
       const verifier = new SlhDsaVerifier(params);
+      // The option is read first, so that nothing runs between the
+      // validation of the key and its copy.
+      const subtle = nativeSubtle(opts?.useWebCrypto);
       verifier._importKey(pk);
+      verifier._native = await importNativeKey(
+        subtle,
+        "raw-public",
+        verifier._pk,
+        params.name,
+        "verify",
+      );
       return verifier;
     } catch (e: unknown) {
       throw new SlhDsaError(e);
@@ -89,37 +142,6 @@ export class SlhDsaVerifier extends SlhDsaBase
    * @internal
    */
   protected _verifyInternal(sig: Uint8Array, msgParts: Uint8Array[]): boolean {
-    // A signature of an incorrect length is rejected, before hashing the
-    // message.
-    if (byteLengthOf(sig) !== this._sigSize) {
-      return false;
-    }
-    const n = this._n;
-    const pk = this._pk;
-    const pkSeed = pk.subarray(0, n);
-    const pkRoot = pk.subarray(n);
-    this._pkSeed = pkSeed;
-    this._computeDigest(sig.subarray(0, n), pkSeed, pkRoot, msgParts);
-
-    const adrs = this._adrs;
-    this._firstLayer(adrs);
-    this._forsPkFromSig(sig, n, adrs);
-
-    // ht_verify (FIPS 205, Algorithm 13)
-    let off = n + this._forsSigSize;
-    this._firstLayer(adrs);
-    for (let layer = 0; layer < this._d; layer++) {
-      if (layer > 0) {
-        this._nextLayer(adrs, layer);
-      }
-      this._xmssPkFromSig(this._leaf, sig, off, adrs);
-      off += this._xmssSigSize;
-    }
-    const root = this._node;
-    let diff = 0;
-    for (let i = 0; i < n; i++) {
-      diff |= root[i] ^ pkRoot[i];
-    }
-    return diff === 0;
+    return this._verifyWith(this._pk, sig, msgParts);
   }
 }

@@ -24,6 +24,7 @@ import {
   generateSlhDsaShake192sKeyPair,
   generateSlhDsaShake256fKeyPair,
   generateSlhDsaShake256sKeyPair,
+  type SlhDsaCreateOptions,
   type SlhDsaSignerInterface,
   type SlhDsaVerifierInterface,
 } from "./slhdsa/mod.js";
@@ -86,8 +87,14 @@ const SUITES = {
   [
     () => Promise<[Uint8Array, Uint8Array]>,
     (seed: Uint8Array) => Promise<[Uint8Array, Uint8Array]>,
-    (sk: Uint8Array) => Promise<SlhDsaSignerInterface>,
-    (pk: Uint8Array) => Promise<SlhDsaVerifierInterface>,
+    (
+      sk: Uint8Array,
+      opts?: SlhDsaCreateOptions,
+    ) => Promise<SlhDsaSignerInterface>,
+    (
+      pk: Uint8Array,
+      opts?: SlhDsaCreateOptions,
+    ) => Promise<SlhDsaVerifierInterface>,
   ] | undefined
 >;
 
@@ -121,6 +128,20 @@ export async function testServer(request: Request): Promise<Response> {
     }
     if (await verifier.verify(sig, msg)) {
       throw new Error("The signature was accepted without its context.");
+    }
+
+    // The option useWebCrypto: the signature is also verified without the
+    // Web Cryptography API, and with it where the runtime has SLH-DSA.
+    for (const useWebCrypto of [false, true]) {
+      const other = await createVerifier(pk, { useWebCrypto });
+      if (
+        !(await other.verify(sig, msg, { context })) ||
+        await other.verify(sig, msg)
+      ) {
+        throw new Error(
+          `The verification failed with useWebCrypto: ${useWebCrypto}.`,
+        );
+      }
     }
 
     // deriveKeyPair: the first three quarters of a private key are the seed

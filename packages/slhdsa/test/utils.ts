@@ -1,4 +1,5 @@
 import type {
+  SlhDsaCreateOptions,
   SlhDsaSignerInterface,
   SlhDsaSignOptions,
   SlhDsaVerifierInterface,
@@ -47,8 +48,8 @@ export interface SlhDsaFunctions<
 > {
   generateKeyPair(): Promise<KeyPair>;
   deriveKeyPair(seed: Uint8Array): Promise<KeyPair>;
-  createSigner(sk: Uint8Array): Promise<S>;
-  createVerifier(pk: Uint8Array): Promise<V>;
+  createSigner(sk: Uint8Array, opts?: SlhDsaCreateOptions): Promise<S>;
+  createVerifier(pk: Uint8Array, opts?: SlhDsaCreateOptions): Promise<V>;
 }
 
 /**
@@ -80,8 +81,8 @@ export function createSuite<
   return {
     generateKeyPair: () => fns.generateKeyPair(),
     deriveKeyPair: (seed) => fns.deriveKeyPair(seed),
-    createSigner: (sk) => fns.createSigner(sk),
-    createVerifier: (pk) => fns.createVerifier(pk),
+    createSigner: (sk, opts) => fns.createSigner(sk, opts),
+    createVerifier: (pk, opts) => fns.createVerifier(pk, opts),
     sign: async (sk, msg, opts) => {
       const signer = await fns.createSigner(sk);
       try {

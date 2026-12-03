@@ -14,6 +14,11 @@
   - `sign(msg, opts?)` and `verify(sig, msg, opts?)` take no key, and return a
     promise.
   - Add `destroy()` to the signer, which erases the private key which it holds.
+- Delegate signing and verification to the native SLH-DSA of the Web
+  Cryptography API when the runtime has it, and fall back to the TypeScript
+  implementation otherwise. `createSlhDsaShake*Signer(sk, opts?)` and
+  `createSlhDsaShake*Verifier(pk, opts?)` take the option `useWebCrypto`
+  (`"auto"` by default, `true` or `false`).
 
 ## Version 0.0.1
 

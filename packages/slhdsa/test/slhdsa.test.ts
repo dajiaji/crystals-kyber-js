@@ -963,11 +963,15 @@ describe("zeroization of the working buffers", () => {
     }
   });
 
-  DETAILED_PARAMS.forEach((p) =>
-    it(`${p.name} should leave nothing behind`, async () => {
+  // by this implementation, and by default: the Web Cryptography API where
+  // the runtime has SLH-DSA, with the checks which are done here
+  DETAILED_PARAMS.flatMap((p) =>
+    [{ useWebCrypto: false }, {}].map((o) => ({ p, o }))
+  ).forEach(({ p, o }) =>
+    it(`${p.name} should leave nothing behind (${JSON.stringify(o)})`, async () => {
       const [pk, sk] = await p.generateKeyPair();
-      const signer = await p.createSigner(sk);
-      const verifier = await p.createVerifier(pk);
+      const signer = await p.createSigner(sk, o);
+      const verifier = await p.createVerifier(pk, o);
       const pair = { signer, verifier };
       assertCleared(pair);
       const sig = await signer.sign(msg);
@@ -994,7 +998,7 @@ describe("zeroization of the working buffers", () => {
       // rejected by the private key validation
       const badSk = sk.slice();
       badSk[0] ^= 0x01;
-      const badSigner = await p.createSigner(badSk);
+      const badSigner = await p.createSigner(badSk, o);
       await assertRejects(() => badSigner.sign(msg), SlhDsaError);
       assertCleared({ signer: badSigner, verifier });
       // after the private key is erased
