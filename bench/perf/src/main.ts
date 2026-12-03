@@ -106,7 +106,10 @@ function integer(name: string, value: string, min: number): number {
   return n;
 }
 
-/** Bundles and loads the adapters which the runtime can run. */
+/**
+ * Bundles and loads the adapters, except the ones whose operations the
+ * runtime cannot do, any of them.
+ */
 async function loadAdapters(
   suite: Suite,
   libs: readonly Lib[],
@@ -123,9 +126,15 @@ async function loadAdapters(
     );
     await writeFile(file, await bundle(lib.entry(suite)));
     const adapter = (await import(pathToFileURL(file).href)) as Adapter;
-    if (adapter.unavailable !== undefined) {
+    const reasons = suite.ops.filter((op) => lib.measures?.(op) ?? true)
+      .map((op) => adapter.unavailable?.(op));
+    if (
+      reasons.length > 0 && reasons.every((reason) => reason !== undefined)
+    ) {
       process.stderr.write(
-        `  - ${suite.id}: ${lib.name} skipped: ${adapter.unavailable}\n`,
+        `  - ${suite.id}: ${lib.name} skipped: ${
+          [...new Set(reasons)].join("; ")
+        }\n`,
       );
       adapter.dispose?.();
       continue;
@@ -147,6 +156,9 @@ const equal = (a: Uint8Array, b: Uint8Array): boolean =>
  * DSA: every library verifies a signature of the next library, so that each
  * of them signs once with a key pair of another one; signing with an SLH-DSA
  * parameter set for small signatures takes seconds.
+ *
+ * An operation which the runtime cannot do for a library is left out, as it
+ * is from the measurement.
  */
 async function verify(
   suite: Suite,
@@ -154,6 +166,8 @@ async function verify(
   adapters: readonly Adapter[],
   msg: Uint8Array,
 ): Promise<void> {
+  const can = (i: number, op: Op): boolean =>
+    adapters[i].unavailable?.(op) === undefined;
   // one octet longer; not by spreading, which fails for a long message
   const other = new Uint8Array(msg.length + 1);
   other.set(msg);
@@ -163,9 +177,13 @@ async function verify(
     if (suite.kind === "kem") {
       const kems = adapters as readonly KemAdapter[];
       for (let s = 0; s < libs.length; s++) {
-        const { ct, ss } = await kems[s].encap(keys.pk);
+        if (!can(s, "encap")) continue;
+        const { ct, ss } = await (await kems[s].importPublicKey(keys.pk))
+          .encap();
         for (let r = 0; r < libs.length; r++) {
-          if (!equal(await kems[r].decap(ct, keys.sk), ss)) {
+          if (!can(r, "decap")) continue;
+          const decapsulator = await kems[r].importPrivateKey(keys);
+          if (!equal(await decapsulator.decap(ct), ss)) {
             throw new Error(
               `${origin}, ${libs[s].id} -> ${
                 libs[r].id
@@ -178,8 +196,10 @@ async function verify(
     }
     const dsas = adapters as readonly DsaAdapter[];
     const s = (k + 1) % libs.length;
+    if (!can(s, "sign")) continue;
     const sig = await (await dsas[s].importPrivateKey(keys)).sign(msg);
     for (let v = 0; v < libs.length; v++) {
+      if (!can(v, "verify")) continue;
       const label = `${origin}, ${libs[s].id} -> ${libs[v].id}`;
       const verifier = await dsas[v].importPublicKey(keys.pk);
       if (await verifier.verify(sig, msg) !== true) {
@@ -259,19 +279,30 @@ async function main(): Promise<void> {
           `  ✔ ${suite.id}${opts.verify ? " (verified)" : ""}\n`,
         );
         // The key pair of the library of this repository, which also has the
-        // seed of an ML-DSA private key.
-        const fixture: Fixture = {
-          keys: await suiteAdapters[0].generateKeyPair(),
-          msg,
-        };
+        // seed of an ML-KEM or ML-DSA private key, and a ciphertext which
+        // it encapsulated to it: every library decapsulates the same one.
+        const base = suiteAdapters[0];
+        const fixture: Fixture = { keys: await base.generateKeyPair(), msg };
+        if (suite.kind === "kem") {
+          const encapsulator = await (base as KemAdapter).importPublicKey(
+            fixture.keys.pk,
+          );
+          fixture.ct = (await encapsulator.encap()).ct;
+        }
         const packages: ByLib<string[]> = Object.fromEntries(
           suiteLibs.map((lib) => [lib.id, lib.packages(suite)]),
         );
 
         for (const op of suiteOps) {
-          const measured = suiteLibs.flatMap((lib, i) =>
-            lib.measures?.(op) ?? true ? [i] : []
-          );
+          const measured = suiteLibs.flatMap((lib, i) => {
+            if (!(lib.measures?.(op) ?? true)) return [];
+            const reason = suiteAdapters[i].unavailable?.(op);
+            if (reason === undefined) return [i];
+            process.stderr.write(
+              `    ${op}: ${lib.name} skipped: ${reason}\n`,
+            );
+            return [];
+          });
           const libs = measured.map((i) => suiteLibs[i]);
           const adapters = measured.map((i) => suiteAdapters[i]);
           const tasks = await Promise.all(

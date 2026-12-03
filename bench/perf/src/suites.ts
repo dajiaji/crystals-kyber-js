@@ -4,7 +4,7 @@
  * Each library side names what its adapter imports.
  *
  * - `webpqc`: the packages of this repository, bundled from their sources.
- *   ML-DSA is measured with `useWebCrypto: false` and `true`.
+ *   ML-KEM and ML-DSA are measured with `useWebCrypto: false` and `true`.
  * - `noble`: `@noble/post-quantum`, the pure JavaScript implementation which
  *   is most widely used.
  * - `wasm`: `@oqs/liboqs-js`, liboqs compiled to WebAssembly.
@@ -22,6 +22,8 @@ export const OPS = [
   "keygen",
   "encap",
   "decap",
+  "import+encap",
+  "import+decap",
   "sign",
   "verify",
   "import+sign",
@@ -33,23 +35,26 @@ const KEM_OPS: readonly Op[] = ["keygen", "encap", "decap"];
 const DSA_OPS: readonly Op[] = ["keygen", "sign", "verify"];
 /**
  * With the operations which also import the key each time. They matter for
- * ML-DSA, where decoding a key takes a good part of an operation; importing
- * an SLH-DSA key only copies it.
+ * ML-KEM and ML-DSA, where decoding a key takes a good part of an operation;
+ * an HQC instance holds no key, and importing an SLH-DSA key only copies it.
  */
+const ML_KEM_OPS: readonly Op[] = [...KEM_OPS, "import+encap", "import+decap"];
 const ML_DSA_OPS: readonly Op[] = [...DSA_OPS, "import+sign", "import+verify"];
 
 /** What the adapter of `@webpqc/*` imports from the package. */
 export interface WebpqcSpec {
   readonly pkg: string;
-  /** KEM: the factory function of the instance. */
+  /** HQC: the factory function of the instance, which holds no key. */
   readonly create?: string;
-  /** DSA: the functions of the parameter set. */
+  /** The others: the functions of the parameter set. */
   readonly generateKeyPair?: string;
+  readonly createEncapsulator?: string;
+  readonly createDecapsulator?: string;
   readonly createSigner?: string;
   readonly createVerifier?: string;
   /**
-   * ML-DSA: expands the private key, which is a seed, to the form of
-   * FIPS 204, which the other libraries have.
+   * ML-KEM and ML-DSA: expands the private key, which is a seed, to the form
+   * of FIPS 203 and 204, which the other libraries have.
    */
   readonly expandPrivateKey?: string;
   /** The Web Cryptography API name, if the package can delegate to it. */
@@ -81,8 +86,15 @@ const mlKem = (size: number): Suite => ({
   id: `mlkem${size}`,
   label: `ML-KEM-${size}`,
   kind: "kem",
-  ops: KEM_OPS,
-  webpqc: { pkg: "@webpqc/mlkem", create: `createMlKem${size}` },
+  ops: ML_KEM_OPS,
+  webpqc: {
+    pkg: "@webpqc/mlkem",
+    generateKeyPair: `generateMlKem${size}KeyPair`,
+    createEncapsulator: `createMlKem${size}Encapsulator`,
+    createDecapsulator: `createMlKem${size}Decapsulator`,
+    expandPrivateKey: `expandMlKem${size}PrivateKey`,
+    native: `ML-KEM-${size}`,
+  },
   noble: [NOBLE_ML_KEM, `ml_kem${size}`],
   wasm: [LIBOQS_KEM, `createMLKEM${size}`],
 });
