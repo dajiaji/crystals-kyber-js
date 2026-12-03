@@ -6,7 +6,8 @@
     "./packages/slhdsa"
   ],
   "exclude": [
-    "bench/"
+    "bench/",
+    "status/"
   ],
   "imports": {
     "@deno/dnt": "jsr:@deno/dnt@^0.42.3",

@@ -1,0 +1,23 @@
+{
+  "name": "webpqc-status",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Status page: the post-quantum algorithms in the Web Cryptography API of the runtimes, and what @webpqc/* does on them",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "collect": "node --disable-warning=ExperimentalWarning src/main.ts",
+    "build": "node --disable-warning=ExperimentalWarning src/main.ts --build-only",
+    "preview": "python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/site",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.2",
+    "typescript": "7.0.2",
+    "workerd": "1.20261201.1"
+  }
+}

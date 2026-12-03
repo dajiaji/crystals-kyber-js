@@ -9,6 +9,10 @@ on:
     branches: [main]
     paths-ignore:
       - "**/*.md"
+  # Every Monday, so that the status page follows the releases of the runtimes.
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -69,7 +73,7 @@ jobs:
 
   pages:
     needs: playwright-test
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -114,6 +118,70 @@ jobs:
           deno task minify:webpqc-slhdsa > packages/slhdsa/test/runtimes/browsers/pages/src/slhdsa.js
           mkdir pages/tests/slhdsa
           cp -rf packages/slhdsa/test/runtimes/browsers/pages/* pages/tests/slhdsa
+      # The status page: probes the Web Cryptography API of the runtimes.
+      - uses: oven-sh/setup-bun@ecf28ddc73e819eb6fa29df6b34ef8921c743461 # v2.1.3
+        with:
+          bun-version: latest
+      - name: Install the latest LLRT
+        # Not a pinned version as in ci_llrt.yml, so that the status page
+        # follows the releases, like the other runtimes here. The download is
+        # checked against the digest which GitHub records for the asset. LLRT
+        # is left out of the page if this fails.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/awslabs/llrt/releases/latest > "${RUNNER_TEMP}/llrt.json"
+          jq -r '.tag_name' "${RUNNER_TEMP}/llrt.json"
+          url=$(jq -er '.assets[] | select(.name == "llrt-linux-x64.zip") | .browser_download_url' "${RUNNER_TEMP}/llrt.json")
+          digest=$(jq -er '.assets[] | select(.name == "llrt-linux-x64.zip") | .digest' "${RUNNER_TEMP}/llrt.json")
+          curl -fsSL -o "${RUNNER_TEMP}/llrt.zip" "${url}"
+          echo "${digest#sha256:}  ${RUNNER_TEMP}/llrt.zip" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/llrt"
+          unzip -q "${RUNNER_TEMP}/llrt.zip" -d "${RUNNER_TEMP}/llrt"
+          "${RUNNER_TEMP}/llrt/llrt" --version
+          echo "${RUNNER_TEMP}/llrt" >> "$GITHUB_PATH"
+      # The tool is TypeScript which Node.js (>= 24) runs directly. It bundles
+      # the packages from the sources, and probes the Node.js which runs it.
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 24.x
+      - name: Probe the runtimes
+        working-directory: ./status
+        # The tool exits with 2 if it built the page but could not probe a
+        # runtime: the runtime is left out of the page, and the deployment
+        # goes on. Any other failure, such as one of the build, stops it.
+        run: |
+          npm ci
+          npx playwright install --with-deps
+          npm run typecheck
+          status=0
+          node --disable-warning=ExperimentalWarning src/main.ts || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::A runtime could not be probed."
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 26.x
+      - name: Probe Node.js 26
+        working-directory: ./status
+        run: |
+          status=0
+          node --disable-warning=ExperimentalWarning src/main.ts --only node || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::Node.js 26 could not be probed."
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+      - name: Build the status page
+        run: |
+          # The parts of the page, without which it shows nothing.
+          for f in index.html page.js probe.js reported.json results.json; do
+            test -s "status/dist/site/$f"
+          done
+          cp -r status/dist/site pages/status
       - uses: peaceiris/actions-gh-pages@4f9cc6602d3f66b9c108549d475ec49e8ef4d45e # v4.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
