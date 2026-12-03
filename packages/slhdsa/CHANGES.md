@@ -1,10 +1,11 @@
 # Changes
 
-## Unreleased
+## Version 0.1.0
+
+Released 2026-12-04
 
 - **Breaking:** A signer and a verifier hold a key, and all the operations are
-  asynchronous, so that they can be delegated to the Web Cryptography API in the
-  future.
+  asynchronous, so that they can be delegated to the Web Cryptography API.
   - Key generation is done by the functions `generateSlhDsaShake*KeyPair()` and
     `deriveSlhDsaShake*KeyPair(seed)`, which replace `generateKeyPair()` and
     `deriveKeyPair(seed)` of the signer.
