@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 0.1.0
+
+Released 2026-12-04
 
 - **Breaking change**: Make all the operations asynchronous, and let an
   encapsulator hold a public key and a decapsulator a private key, as
