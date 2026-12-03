@@ -58,7 +58,7 @@ const pct = (v: number | null): string =>
 const pkgs = (list: string[] | undefined): string =>
   list === undefined ? NONE : list.map((p) => `\`${p}\``).join(" + ");
 
-/** `@webpqc ops/s / <lib> ops/s`. */
+/** `webpqc (JS) ops/s / <lib> ops/s`. */
 export function ratio(r: Result, lib: LibId): string {
   const base = r.stats[BASE.id];
   const other = r.stats[lib];
@@ -93,7 +93,8 @@ export function toMarkdown(
   const lines = [
     "# Performance benchmark",
     "",
-    `- @webpqc: \`@webpqc/mlkem\`, \`@webpqc/mldsa\`, \`@webpqc/hqc\` and \`@webpqc/slhdsa\`, repository sources @ \`${meta.revision}\``,
+    `- webpqc (JS): \`@webpqc/mlkem\`, \`@webpqc/mldsa\`, \`@webpqc/hqc\` and \`@webpqc/slhdsa\`, repository sources @ \`${meta.revision}\`; ML-DSA with \`useWebCrypto: false\``,
+    "- webpqc (WebCrypto): `@webpqc/mldsa` with `useWebCrypto: true`, which delegates signing and verification to the Web Cryptography API of Node.js; ML-DSA only, and not `keygen`",
     `- noble: \`@noble/post-quantum@${meta.nobleVersion}\``,
     `- liboqs (wasm): \`@oqs/liboqs-js@${meta.liboqsVersion}\`, liboqs compiled to WebAssembly`,
     `- Runtime: Node.js ${meta.node} (${meta.platform}), ${meta.cpu}`,
@@ -102,8 +103,8 @@ export function toMarkdown(
       +(meta.time / meta.rounds).toFixed(1)
     } ms, after ${meta.warmup} ms warm-up; a warm-up and a round have at least one iteration each; message ${meta.message} bytes`,
     "- ops/s = 1000 / mean, with the relative margin of error of the mean (95% confidence, Student's t); `±n/a` for a single sample",
-    "- vs = @webpqc ops/s / the ops/s of the library (> 1: @webpqc is faster)",
-    `- \`${NONE}\`: the library does not implement the algorithm`,
+    "- vs = webpqc (JS) ops/s / the ops/s of the library (> 1: webpqc (JS) is faster)",
+    `- \`${NONE}\`: the library does not implement the algorithm or the operation, or the runtime does not implement what it delegates to`,
     "",
     "## Suites",
     "",

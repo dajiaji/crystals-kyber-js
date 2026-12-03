@@ -1,3 +1,22 @@
+import type { WebCryptoOption } from "./native.ts";
+
+/**
+ * Options for the factory functions of a signer and a verifier, such as
+ * {@link createMlDsa65Signer} and {@link createMlDsa65Verifier}.
+ */
+export interface MlDsaCreateOptions {
+  /**
+   * Whether to delegate signing and verification to the runtime's Web
+   * Cryptography API, falling back to this implementation where it cannot:
+   *
+   * - `"auto"` (default): if available, except on Node.js before 24.23 and
+   *   26.12, which print an `ExperimentalWarning`.
+   * - `true`: if available.
+   * - `false`: never.
+   */
+  useWebCrypto?: WebCryptoOption;
+}
+
 /**
  * Options for {@link MlDsaSignerInterface.sign}.
  */
@@ -7,7 +26,8 @@ export interface MlDsaSignOptions {
   /**
    * An optional 32-octet seed (`rnd` in FIPS 204) for the signature
    * generation. If omitted, a fresh random value is used (the hedged variant).
-   * Passing 32 zero octets gives the deterministic variant.
+   * Passing 32 zero octets gives the deterministic variant. Not delegated to
+   * the Web Cryptography API.
    */
   seed?: Uint8Array;
 }

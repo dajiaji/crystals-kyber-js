@@ -5,7 +5,11 @@
  */
 import { D, N, Q } from "./consts.ts";
 import { MlDsaError } from "./errors.ts";
-import type { MlDsaSignerInterface, MlDsaSignOptions } from "./interfaces.ts";
+import type {
+  MlDsaCreateOptions,
+  MlDsaSignerInterface,
+  MlDsaSignOptions,
+} from "./interfaces.ts";
 import {
   MlDsaBase,
   MU_SIZE,
@@ -16,6 +20,7 @@ import {
   T1_POLY_SIZE,
   TR_SIZE,
 } from "./mlDsaBase.ts";
+import { importNativeKey, nativeParams, nativeSubtle } from "./native.ts";
 import type { MlDsaParams } from "./params.ts";
 import {
   bitPack,
@@ -69,6 +74,10 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
   #s1: Poly[] = [];
   #s2: Poly[] = [];
   #t0: Poly[] = [];
+  // The key in the Web Cryptography API, if delegated to.
+  #native: { subtle: SubtleCrypto; key: CryptoKey } | undefined;
+  // Set once a non-empty context has failed natively (e.g. Deno 2.9).
+  #nativeNoContext = false;
 
   constructor(params: MlDsaParams, api: Crypto) {
     super(params);
@@ -76,9 +85,6 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
   }
 
   /** Signs a message: returns signature. */
-  // The operation is synchronous for now. It is async so that it can be
-  // delegated to the Web Cryptography API.
-  // deno-lint-ignore require-await
   async sign(msg: Uint8Array, opts?: MlDsaSignOptions): Promise<Uint8Array> {
     let generated: Uint8Array | undefined;
     const mu = new Uint8Array(MU_SIZE);
@@ -89,6 +95,17 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
       assertBytes(msg, "msg");
       const ctx = this._checkContext(opts?.context);
       let rnd = opts?.seed;
+      // The Web Cryptography API cannot be given rnd.
+      const native = rnd === undefined ? this.#nativeFor(ctx) : undefined;
+      if (native !== undefined) {
+        // Copied before await, for the fallback.
+        msg = copyBytes(msg);
+        const sig = await this.#nativeSign(native, msg, ctx);
+        if (sig !== undefined) return sig;
+        if (!this.#hasKey) {
+          throw new Error("the signer has been destroyed");
+        }
+      }
       if (rnd === undefined) {
         rnd = generated = new Uint8Array(SEED_SIZE);
         this._api.getRandomValues(rnd);
@@ -110,9 +127,41 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
     }
   }
 
+  #nativeFor(
+    ctx: Uint8Array,
+  ): { subtle: SubtleCrypto; key: CryptoKey } | undefined {
+    if (ctx.byteLength > 0 && this.#nativeNoContext) return undefined;
+    return this.#native;
+  }
+
+  /** Returns undefined on failure. */
+  async #nativeSign(
+    native: { subtle: SubtleCrypto; key: CryptoKey },
+    msg: Uint8Array,
+    ctx: Uint8Array,
+  ): Promise<Uint8Array | undefined> {
+    try {
+      return new Uint8Array(
+        await native.subtle.sign(
+          nativeParams(this._name, ctx),
+          native.key,
+          msg as Uint8Array<ArrayBuffer>,
+        ),
+      );
+    } catch {
+      if (ctx.byteLength > 0) {
+        this.#nativeNoContext = true;
+      } else {
+        this.#native = undefined;
+      }
+      return undefined;
+    }
+  }
+
   /** Erases the private key which the instance holds. */
   destroy(): void {
     this.#hasKey = false;
+    this.#native = undefined;
     this.#key.fill(0);
     this.#tr.fill(0);
     zeroPolyVec(this.#s1);
@@ -147,10 +196,10 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
    * private key in the expanded form of FIPS 204.
    * @internal
    */
-  // deno-lint-ignore require-await
   static async _create(
     params: MlDsaParams,
     sk: Uint8Array,
+    opts?: MlDsaCreateOptions,
   ): Promise<MlDsaSigner> {
     let signer: MlDsaSigner | undefined;
     let key: Uint8Array | undefined;
@@ -165,10 +214,21 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
       if (size !== SEED_SIZE && size !== signer._skSize) {
         throw new Error("invalid private key");
       }
+      const subtle = nativeSubtle(opts?.useWebCrypto);
       key = copyBytes(sk);
       if (key.byteLength === SEED_SIZE) {
         expanded = signer._keyGenInternal(key)[1];
         signer.#importKey(expanded);
+        const native = await importNativeKey(
+          subtle,
+          "raw-seed",
+          key,
+          params.name,
+          "sign",
+        );
+        if (subtle !== undefined && native !== undefined) {
+          signer.#native = { subtle, key: native };
+        }
       } else if (key.byteLength === signer._skSize) {
         signer.#importKey(key);
       } else {

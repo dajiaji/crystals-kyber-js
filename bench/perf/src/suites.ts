@@ -4,6 +4,7 @@
  * Each library side names what its adapter imports.
  *
  * - `webpqc`: the packages of this repository, bundled from their sources.
+ *   ML-DSA is measured with `useWebCrypto: false` and `true`.
  * - `noble`: `@noble/post-quantum`, the pure JavaScript implementation which
  *   is most widely used.
  * - `wasm`: `@oqs/liboqs-js`, liboqs compiled to WebAssembly.
@@ -51,6 +52,8 @@ export interface WebpqcSpec {
    * FIPS 204, which the other libraries have.
    */
   readonly expandPrivateKey?: string;
+  /** The Web Cryptography API name, if the package can delegate to it. */
+  readonly native?: string;
 }
 
 /** `[module, exportName]` */
@@ -95,6 +98,7 @@ const mlDsa = (size: number): Suite => ({
     createSigner: `createMlDsa${size}Signer`,
     createVerifier: `createMlDsa${size}Verifier`,
     expandPrivateKey: `expandMlDsa${size}PrivateKey`,
+    native: `ML-DSA-${size}`,
   },
   noble: [NOBLE_ML_DSA, `ml_dsa${size}`],
   wasm: [LIBOQS_SIG, `createMLDSA${size}`],

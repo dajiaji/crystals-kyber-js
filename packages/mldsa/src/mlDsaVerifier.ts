@@ -6,6 +6,7 @@
 import { D, N, Q } from "./consts.ts";
 import { MlDsaError } from "./errors.ts";
 import type {
+  MlDsaCreateOptions,
   MlDsaVerifierInterface,
   MlDsaVerifyOptions,
 } from "./interfaces.ts";
@@ -17,6 +18,7 @@ import {
   T1_POLY_SIZE,
   TR_SIZE,
 } from "./mlDsaBase.ts";
+import { importNativeKey, nativeParams, nativeSubtle } from "./native.ts";
 import type { MlDsaParams } from "./params.ts";
 import {
   bitUnpack,
@@ -48,11 +50,12 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
   protected _a: Poly[][] = [];
   protected _tr: Uint8Array = new Uint8Array(TR_SIZE);
   protected _t1: Poly[] = [];
+  // The key in the Web Cryptography API, if delegated to.
+  protected _native: { subtle: SubtleCrypto; key: CryptoKey } | undefined;
+  // Set once a non-empty context has failed natively (e.g. Deno 2.9).
+  protected _nativeNoContext = false;
 
   /** Verifies a signature: resolves to true if the signature is valid. */
-  // The operation is synchronous for now. It is async so that it can be
-  // delegated to the Web Cryptography API.
-  // deno-lint-ignore require-await
   async verify(
     sig: Uint8Array,
     msg: Uint8Array,
@@ -71,8 +74,28 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
       // The signature is decoded from a copy, which has the length validated
       // above and does not change meanwhile: see copyBytes().
       const copy = copyBytes(sig);
+      // A native false is checked again: Deno 2.9 rejects every signature
+      // with a non-empty context.
+      let native: boolean | undefined;
+      if (
+        this._native !== undefined &&
+        !(ctx.byteLength > 0 && this._nativeNoContext)
+      ) {
+        // Copied before await, for the fallback.
+        msg = copyBytes(msg);
+        native = await this._nativeVerify(this._native, copy, msg, ctx);
+        if (native === true) return true;
+      }
       this._computeMu(mu, this._tr, msg, ctx);
-      return this._verifyMu(mu, copy);
+      const result = this._verifyMu(mu, copy);
+      if (native === false && result) {
+        if (ctx.byteLength > 0) {
+          this._nativeNoContext = true;
+        } else {
+          this._native = undefined;
+        }
+      }
+      return result;
     } catch (e: unknown) {
       throw new MlDsaError(e);
     } finally {
@@ -82,14 +105,38 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
     }
   }
 
+  /** Returns undefined on failure. */
+  private async _nativeVerify(
+    native: { subtle: SubtleCrypto; key: CryptoKey },
+    sig: Uint8Array,
+    msg: Uint8Array,
+    ctx: Uint8Array,
+  ): Promise<boolean | undefined> {
+    try {
+      return await native.subtle.verify(
+        nativeParams(this._name, ctx),
+        native.key,
+        sig as Uint8Array<ArrayBuffer>,
+        msg as Uint8Array<ArrayBuffer>,
+      );
+    } catch {
+      if (ctx.byteLength > 0) {
+        this._nativeNoContext = true;
+      } else {
+        this._native = undefined;
+      }
+      return undefined;
+    }
+  }
+
   /**
    * Creates a verifier which holds a public key.
    * @internal
    */
-  // deno-lint-ignore require-await
   static async _create(
     params: MlDsaParams,
     pk: Uint8Array,
+    opts?: MlDsaCreateOptions,
   ): Promise<MlDsaVerifier> {
     const verifier = new MlDsaVerifier(params);
     try {
@@ -103,7 +150,18 @@ export class MlDsaVerifier extends MlDsaBase implements MlDsaVerifierInterface {
       if (key.byteLength !== verifier._pkSize) {
         throw new Error("invalid public key");
       }
+      const subtle = nativeSubtle(opts?.useWebCrypto);
       verifier._importKey(key);
+      const native = await importNativeKey(
+        subtle,
+        "raw-public",
+        key,
+        params.name,
+        "verify",
+      );
+      if (subtle !== undefined && native !== undefined) {
+        verifier._native = { subtle, key: native };
+      }
       return verifier;
     } catch (e: unknown) {
       throw new MlDsaError(e);

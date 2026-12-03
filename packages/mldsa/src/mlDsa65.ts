@@ -1,4 +1,5 @@
 import type {
+  MlDsaCreateOptions,
   MlDsaSignerInterface,
   MlDsaVerifierInterface,
 } from "./interfaces.ts";
@@ -76,6 +77,7 @@ export function expandMlDsa65PrivateKey(seed: Uint8Array): Promise<Uint8Array> {
  *
  * @param sk A private key: a 32-octet seed, or a private key in the
  *   expanded form of FIPS 204 (4032 octets).
+ * @param opts Options: see {@link MlDsaCreateOptions}.
  * @returns A promise that resolves to an {@link MlDsaSignerInterface} instance.
  *
  * @example
@@ -91,8 +93,9 @@ export function expandMlDsa65PrivateKey(seed: Uint8Array): Promise<Uint8Array> {
  */
 export function createMlDsa65Signer(
   sk: Uint8Array,
+  opts?: MlDsaCreateOptions,
 ): Promise<MlDsaSignerInterface> {
-  return MlDsaSigner._create(ML_DSA_65, sk);
+  return MlDsaSigner._create(ML_DSA_65, sk, opts);
 }
 
 /**
@@ -103,6 +106,7 @@ export function createMlDsa65Signer(
  * generation and signing.
  *
  * @param pk A public key (1952 octets).
+ * @param opts Options: see {@link MlDsaCreateOptions}.
  * @returns A promise that resolves to an {@link MlDsaVerifierInterface} instance.
  *
  * @example
@@ -118,6 +122,7 @@ export function createMlDsa65Signer(
  */
 export function createMlDsa65Verifier(
   pk: Uint8Array,
+  opts?: MlDsaCreateOptions,
 ): Promise<MlDsaVerifierInterface> {
-  return MlDsaVerifier._create(ML_DSA_65, pk);
+  return MlDsaVerifier._create(ML_DSA_65, pk, opts);
 }

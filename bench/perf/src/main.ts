@@ -106,21 +106,34 @@ function integer(name: string, value: string, min: number): number {
   return n;
 }
 
+/** Bundles and loads the adapters which the runtime can run. */
 async function loadAdapters(
   suite: Suite,
   libs: readonly Lib[],
   outDir: string,
-): Promise<Adapter[]> {
-  const adapters: Adapter[] = [];
+): Promise<{ libs: Lib[]; adapters: Adapter[] }> {
+  const loaded: { libs: Lib[]; adapters: Adapter[] } = {
+    libs: [],
+    adapters: [],
+  };
   for (const lib of libs) {
     const file = join(
       outDir,
       `${suite.id}.${lib.id.replace(/[@/]/g, "")}.mjs`,
     );
     await writeFile(file, await bundle(lib.entry(suite)));
-    adapters.push((await import(pathToFileURL(file).href)) as Adapter);
+    const adapter = (await import(pathToFileURL(file).href)) as Adapter;
+    if (adapter.unavailable !== undefined) {
+      process.stderr.write(
+        `  - ${suite.id}: ${lib.name} skipped: ${adapter.unavailable}\n`,
+      );
+      adapter.dispose?.();
+      continue;
+    }
+    loaded.libs.push(lib);
+    loaded.adapters.push(adapter);
   }
-  return adapters;
+  return loaded;
 }
 
 const equal = (a: Uint8Array, b: Uint8Array): boolean =>
@@ -231,59 +244,87 @@ async function main(): Promise<void> {
     for (const suite of suites) {
       const suiteOps = opList.filter((op) => suite.ops.includes(op));
       if (suiteOps.length === 0) continue;
-      const libs = libsOf(suite);
-      const adapters = await loadAdapters(suite, libs, outDir);
-      // not crypto.getRandomValues(), which takes 65536 octets at most
-      const msg = randomFillSync(new Uint8Array(message));
-      if (opts.verify) {
-        await verify(suite, libs, adapters, msg);
-      }
-      process.stderr.write(
-        `  ✔ ${suite.id}${opts.verify ? " (verified)" : ""}\n`,
+      const { libs: suiteLibs, adapters: suiteAdapters } = await loadAdapters(
+        suite,
+        libsOf(suite),
+        outDir,
       );
-      // The key pair of the library of this repository, which also has the
-      // seed of an ML-DSA private key.
-      const fixture: Fixture = {
-        keys: await adapters[0].generateKeyPair(),
-        msg,
-      };
-      const packages: ByLib<string[]> = Object.fromEntries(
-        libs.map((lib) => [lib.id, lib.packages(suite)]),
-      );
-
-      for (const op of suiteOps) {
-        const tasks = await Promise.all(
-          adapters.map((adapter) => prepare(adapter, op, fixture)),
+      try {
+        // not crypto.getRandomValues(), which takes 65536 octets at most
+        const msg = randomFillSync(new Uint8Array(message));
+        if (opts.verify) {
+          await verify(suite, suiteLibs, suiteAdapters, msg);
+        }
+        process.stderr.write(
+          `  ✔ ${suite.id}${opts.verify ? " (verified)" : ""}\n`,
         );
-        for (const task of tasks) await warmup(task, warmupMs);
-        const samples: number[][] = libs.map(() => []);
-        for (let round = 0; round < rounds; round++) {
-          const order = libs.map((_, i) => i);
-          if (round % 2 === 1) order.reverse();
-          for (const i of order) {
-            // Append one by one: spreading a round's samples into push()
-            // overflows the call stack for fast operations and long rounds.
-            for (const ms of await sample(tasks[i], time / rounds)) {
-              samples[i].push(ms);
+        // The key pair of the library of this repository, which also has the
+        // seed of an ML-DSA private key.
+        const fixture: Fixture = {
+          keys: await suiteAdapters[0].generateKeyPair(),
+          msg,
+        };
+        const packages: ByLib<string[]> = Object.fromEntries(
+          suiteLibs.map((lib) => [lib.id, lib.packages(suite)]),
+        );
+
+        for (const op of suiteOps) {
+          const measured = suiteLibs.flatMap((lib, i) =>
+            lib.measures?.(op) ?? true ? [i] : []
+          );
+          const libs = measured.map((i) => suiteLibs[i]);
+          const adapters = measured.map((i) => suiteAdapters[i]);
+          const tasks = await Promise.all(
+            adapters.map((adapter) => prepare(adapter, op, fixture)),
+          );
+          for (const task of tasks) await warmup(task, warmupMs);
+          const samples: number[][] = libs.map(() => []);
+          // Whether each iteration was delegated, where expected.
+          const delegated = libs.map(() => true);
+          for (let round = 0; round < rounds; round++) {
+            const order = libs.map((_, i) => i);
+            if (round % 2 === 1) order.reverse();
+            for (const i of order) {
+              const before = adapters[i].nativeCalls?.();
+              const got = await sample(tasks[i], time / rounds);
+              if (
+                before !== undefined &&
+                adapters[i].nativeCalls!() - before < got.length
+              ) {
+                delegated[i] = false;
+              }
+              // Append one by one: spreading a round's samples into push()
+              // overflows the call stack for fast operations and long rounds.
+              for (const ms of got) samples[i].push(ms);
             }
           }
+          const reported = libs.flatMap((lib, i) => {
+            if (delegated[i]) return [i];
+            process.stderr.write(
+              `    ${op}: ${lib.name} left out: it did not delegate every iteration\n`,
+            );
+            return [];
+          });
+          const result: Result = {
+            id: suite.id,
+            label: suite.label,
+            op,
+            packages,
+            stats: Object.fromEntries(
+              reported.map((i) => [libs[i].id, stats(samples[i])]),
+            ),
+          };
+          results.push(result);
+          const cells = reported.map((i) => {
+            const lib = libs[i];
+            const hz = result.stats[lib.id]!.hz;
+            const vs = i === 0 ? "" : ` (${ratio(result, lib.id)}x)`;
+            return `${lib.name} ${hz.toFixed(hz >= 100 ? 0 : 2)} ops/s${vs}`;
+          });
+          process.stderr.write(`    ${op.padEnd(13)} ${cells.join("  ")}\n`);
         }
-        const result: Result = {
-          id: suite.id,
-          label: suite.label,
-          op,
-          packages,
-          stats: Object.fromEntries(
-            libs.map((lib, i) => [lib.id, stats(samples[i])]),
-          ),
-        };
-        results.push(result);
-        const cells = libs.map((lib, i) => {
-          const hz = result.stats[lib.id]!.hz;
-          const vs = i === 0 ? "" : ` (${ratio(result, lib.id)}x)`;
-          return `${lib.name} ${hz.toFixed(hz >= 100 ? 0 : 2)} ops/s${vs}`;
-        });
-        process.stderr.write(`    ${op.padEnd(13)} ${cells.join("  ")}\n`);
+      } finally {
+        for (const adapter of suiteAdapters) adapter.dispose?.();
       }
     }
   } finally {
