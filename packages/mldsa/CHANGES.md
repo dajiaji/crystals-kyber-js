@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 0.1.0
+
+Released 2026-12-03
 
 - **Breaking change**: Make all the operations asynchronous, and let a signer
   hold a private key and a verifier a public key, so that the operations can be
