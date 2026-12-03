@@ -76,6 +76,7 @@ Then, you can use it as follows:
 import {
   createMlKem768Decapsulator,
   createMlKem768Encapsulator,
+  // deriveMlKem768KeyPair,
   generateMlKem768KeyPair,
 } from "mlkem";
 
@@ -102,7 +103,7 @@ async function doMlKem() {
   // needed.
   recipient.destroy();
 
-  // ssS === ssR
+  // ssS and ssR contain the same bytes
   return;
 }
 
@@ -269,7 +270,7 @@ async function doMlKem() {
   const ssR = await recipient.decap(ct);
   recipient.destroy();
 
-  // ssS === ssR
+  // ssS and ssR contain the same bytes
   return;
 }
 
@@ -297,7 +298,7 @@ async function doMlKem() {
   const ssR = await recipient.decap(ct);
   recipient.destroy();
 
-  // ssS === ssR
+  // ssS and ssR contain the same bytes
   return;
 }
 
@@ -330,7 +331,7 @@ doMlKem().catch((err: unknown) => {
         const ssR = await recipient.decap(ct);
         recipient.destroy();
 
-        // ssS === ssR
+        // ssS and ssR contain the same bytes
         return;
       } catch (err) {
         alert("failed: " + err.message);
@@ -350,6 +351,11 @@ holds the private key, so that the private key is neither derived again nor
 handed to the application.
 
 ```ts
+import {
+  createMlKem768Encapsulator,
+  generateMlKem768Decapsulator,
+} from "mlkem";
+
 const [pk, recipient] = await generateMlKem768Decapsulator();
 
 // The peer, which is given pk, sends ct back.
@@ -357,7 +363,7 @@ const [ct, ssS] = await (await createMlKem768Encapsulator(pk)).encap();
 
 const ssR = await recipient.decap(ct);
 recipient.destroy();
-// ssS === ssR
+// ssS and ssR contain the same bytes
 ```
 
 ### Private key formats

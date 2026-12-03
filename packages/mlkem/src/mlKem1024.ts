@@ -41,7 +41,7 @@ import {
  * const decapsulator = await createMlKem1024Decapsulator(sk);
  * const ssR = await decapsulator.decap(ct);
  * decapsulator.destroy();
- * // ssS === ssR
+ * // ssS and ssR contain the same bytes
  * ```
  */
 export function generateMlKem1024KeyPair(): Promise<[Uint8Array, Uint8Array]> {
@@ -171,7 +171,7 @@ export function createMlKem1024Decapsulator(
  *
  * const ssR = await decapsulator.decap(ct);
  * decapsulator.destroy();
- * // ssS === ssR
+ * // ssS and ssR contain the same bytes
  * ```
  */
 export function generateMlKem1024Decapsulator(
