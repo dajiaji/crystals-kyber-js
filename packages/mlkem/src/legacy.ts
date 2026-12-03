@@ -248,7 +248,7 @@ export async function createMlKem512(): Promise<MlKemInterface> {
  * const [pk, sk] = ctx.generateKeyPair();       // sync
  * const [ct, ssS] = ctx.encap(pk);              // sync
  * const ssR = ctx.decap(ct, sk);                // sync
- * // ssS === ssR
+ * // ssS and ssR contain the same bytes
  * ```
  */
 // deno-lint-ignore require-await
