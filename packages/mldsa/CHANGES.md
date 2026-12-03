@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Fix the option `useWebCrypto: "auto"` (default) not delegating to the native
+  ML-DSA on LLRT and Cloudflare Workers, which were taken for a version of
+  Node.js which prints an `ExperimentalWarning`.
+
 ## Version 0.1.0
 
 Released 2026-12-03
