@@ -15,6 +15,11 @@
  *
  * A suite which only one library implements is verified within that library:
  * its bundles must work with each other.
+ *
+ * A private key of `@webpqc/mlkem` and `@webpqc/mldsa` is the seed, which
+ * the key pairs above are expanded from for the other libraries. Its decap
+ * (sign) bundle is therefore run with the seed as well: it delegates to the
+ * Web Cryptography API only then, where the runtime has the algorithm.
  */
 
 import { pathToFileURL } from "node:url";
@@ -63,6 +68,10 @@ const equal = (a: Uint8Array, b: Uint8Array): boolean =>
 
 type KeyPair = { pk: Uint8Array; sk: Uint8Array };
 
+/** See `Suite.seedIsPrivateKey`. */
+const seedIsPrivateKey = (suite: Suite, lib: Lib): boolean =>
+  suite.seedIsPrivateKey === true && lib.id === "@webpqc";
+
 export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
   const libs = libsOf(suite);
   const seed = crypto.getRandomValues(new Uint8Array(suite.seedSize));
@@ -98,12 +107,18 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
             recipient.id,
             "decap",
           );
+          const label = `${suite.id}: ${sender.id} -> ${recipient.id}${
+            owner === undefined ? "" : ` (key pair of ${owner.id})`
+          }`;
           if (!equal(await decap(ct, keys.sk), ss)) {
-            throw new Error(
-              `${suite.id}: ${sender.id} -> ${recipient.id}${
-                owner === undefined ? "" : ` (key pair of ${owner.id})`
-              }: shared secret mismatch`,
-            );
+            throw new Error(`${label}: shared secret mismatch`);
+          }
+          // The derived key pair, with the seed as the private key.
+          if (
+            owner === undefined && seedIsPrivateKey(suite, recipient) &&
+            !equal(await decap(ct, seed), ss)
+          ) {
+            throw new Error(`${label} (seed): shared secret mismatch`);
           }
         }
       }
@@ -117,6 +132,14 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
   const other = new TextEncoder().encode("hello bundle size bench?");
   const cases: [Lib, KeyPair, string][] = [
     ...libs.map((lib): [Lib, KeyPair, string] => [lib, derived, ""]),
+    // The derived key pair, with the seed as the private key.
+    ...libs.filter((lib) => seedIsPrivateKey(suite, lib)).map((
+      lib,
+    ): [Lib, KeyPair, string] => [
+      lib,
+      { pk: derived.pk, sk: seed },
+      " (seed)",
+    ]),
     ...generated.map(([lib, keys]): [Lib, KeyPair, string] => [
       lib,
       keys,

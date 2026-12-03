@@ -4,9 +4,11 @@
  * Each library side is described as `[package, exportName]`.
  *
  * - `webpqc`: the packages of this repository, bundled from their sources.
- *   `@webpqc/mldsa` and `@webpqc/slhdsa` have functions per role: the ones
- *   which derive a key pair, and the factory functions of a signer, which
- *   holds a private key, and of a verifier, which holds a public key.
+ *   `@webpqc/mlkem`, `@webpqc/mldsa` and `@webpqc/slhdsa` have functions per
+ *   role: the ones which derive a key pair, and the factory functions of
+ *   what holds the key of the operation (an encapsulator and a verifier a
+ *   public key, a decapsulator and a signer a private key). `@webpqc/hqc`
+ *   has one factory function, of an instance which holds no key.
  * - `noble`: `@noble/post-quantum`, the pure JavaScript implementation which
  *   is most widely used.
  * - `liboqs`: `@oqs/liboqs-js`, liboqs compiled to WebAssembly, as in
@@ -40,8 +42,19 @@ export interface Suite {
   readonly kind: Kind;
   /** The size in bytes of the seed which a key pair is derived from. */
   readonly seedSize: number;
+  /**
+   * Whether the seed is a private key of `@webpqc` as well, which its
+   * `decap` and `sign` applications take. It is the only form of a private
+   * key which they delegate to the Web Cryptography API with.
+   */
+  readonly seedIsPrivateKey?: boolean;
   /** The functions which the application of the role uses. */
   readonly webpqc: (role: Role) => Imports;
+  /**
+   * Whether the function is the factory of an instance which holds no key
+   * and does all the operations (`@webpqc/hqc`).
+   */
+  readonly keyless?: boolean;
   /** Absent if `@noble/post-quantum` does not implement the algorithm. */
   readonly noble?: Import;
   /** Absent if `@oqs/liboqs-js` does not implement the algorithm. */
@@ -60,11 +73,22 @@ const ML_DSA_SEED_SIZE = 32;
 /** HQC-KEM.Keygen derives a key pair from seed_kem. */
 const HQC_SEED_SIZE = 32;
 
-/** One factory function for all the roles. */
-const mlKem = (size: number) => (): Imports => [
-  WEBPQC_ML_KEM,
-  `createMlKem${size}`,
-];
+/**
+ * The encapsulator for `encap`, and the decapsulator for `decap`. The private
+ * key is the seed, so `keygen` also expands it to the decapsulation key of
+ * FIPS 203, which `@noble/post-quantum` has.
+ */
+const mlKem = (size: number) => (role: Role): Imports =>
+  role === "keygen"
+    ? [
+      WEBPQC_ML_KEM,
+      `deriveMlKem${size}KeyPair`,
+      `expandMlKem${size}PrivateKey`,
+    ]
+    : [
+      WEBPQC_ML_KEM,
+      `createMlKem${size}${role === "decap" ? "Decapsulator" : "Encapsulator"}`,
+    ];
 
 /**
  * The signer for `sign`, and the verifier for `verify`. The private key is
@@ -83,7 +107,7 @@ const mlDsa = (size: number) => (role: Role): Imports =>
       `createMlDsa${size}${role === "verify" ? "Verifier" : "Signer"}`,
     ];
 
-/** One factory function for all the roles. */
+/** One factory function for all the roles: see `Suite.keyless`. */
 const hqc = (level: number) => (): Imports => [
   WEBPQC_HQC,
   `createHqc${level}`,
@@ -123,6 +147,7 @@ export const SUITES: readonly Suite[] = [
     label: "ML-KEM-512",
     kind: "kem",
     seedSize: ML_KEM_SEED_SIZE,
+    seedIsPrivateKey: true,
     webpqc: mlKem(512),
     noble: [NOBLE_ML_KEM, "ml_kem512"],
     liboqs: [LIBOQS_KEM, "createMLKEM512"],
@@ -132,6 +157,7 @@ export const SUITES: readonly Suite[] = [
     label: "ML-KEM-768",
     kind: "kem",
     seedSize: ML_KEM_SEED_SIZE,
+    seedIsPrivateKey: true,
     webpqc: mlKem(768),
     noble: [NOBLE_ML_KEM, "ml_kem768"],
     liboqs: [LIBOQS_KEM, "createMLKEM768"],
@@ -141,6 +167,7 @@ export const SUITES: readonly Suite[] = [
     label: "ML-KEM-1024",
     kind: "kem",
     seedSize: ML_KEM_SEED_SIZE,
+    seedIsPrivateKey: true,
     webpqc: mlKem(1024),
     noble: [NOBLE_ML_KEM, "ml_kem1024"],
     liboqs: [LIBOQS_KEM, "createMLKEM1024"],
@@ -150,6 +177,7 @@ export const SUITES: readonly Suite[] = [
     label: "ML-DSA-44",
     kind: "dsa",
     seedSize: ML_DSA_SEED_SIZE,
+    seedIsPrivateKey: true,
     webpqc: mlDsa(44),
     noble: [NOBLE_ML_DSA, "ml_dsa44"],
     liboqs: [LIBOQS_SIG, "createMLDSA44"],
@@ -159,6 +187,7 @@ export const SUITES: readonly Suite[] = [
     label: "ML-DSA-65",
     kind: "dsa",
     seedSize: ML_DSA_SEED_SIZE,
+    seedIsPrivateKey: true,
     webpqc: mlDsa(65),
     noble: [NOBLE_ML_DSA, "ml_dsa65"],
     liboqs: [LIBOQS_SIG, "createMLDSA65"],
@@ -168,6 +197,7 @@ export const SUITES: readonly Suite[] = [
     label: "ML-DSA-87",
     kind: "dsa",
     seedSize: ML_DSA_SEED_SIZE,
+    seedIsPrivateKey: true,
     webpqc: mlDsa(87),
     noble: [NOBLE_ML_DSA, "ml_dsa87"],
     liboqs: [LIBOQS_SIG, "createMLDSA87"],
@@ -178,6 +208,7 @@ export const SUITES: readonly Suite[] = [
     kind: "kem",
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(1),
+    keyless: true,
   },
   {
     id: "hqc3",
@@ -185,6 +216,7 @@ export const SUITES: readonly Suite[] = [
     kind: "kem",
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(3),
+    keyless: true,
   },
   {
     id: "hqc5",
@@ -192,6 +224,7 @@ export const SUITES: readonly Suite[] = [
     kind: "kem",
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(5),
+    keyless: true,
   },
   slhDsaSuite("128s", 16),
   slhDsaSuite("128f", 16),

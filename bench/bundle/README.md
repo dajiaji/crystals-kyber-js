@@ -15,7 +15,9 @@ generation bundles must derive the same key pair from a seed, and every encap
 (sign) bundle must interoperate with every decap (verify) bundle, across the
 libraries. `@oqs/liboqs-js` has no function which derives a key pair from a
 seed, so its key generation bundle generates a random one instead, and every
-library must be able to use that key pair as well.
+library must be able to use that key pair as well. The `decap` and `sign`
+bundles of `@webpqc/mlkem` and `@webpqc/mldsa` are also run with the seed, which
+is their private key: see [Suites](#suites).
 
 `@noble/post-quantum` does not implement HQC, liboqs implements an earlier
 version of it, whose keys and ciphertexts differ, and no other JavaScript
@@ -135,24 +137,38 @@ The `@webpqc` applications use the functions of the parameter set, the
 `createMLKEM768()` from `@oqs/liboqs-js/kem`, `createMLDSA65()` and
 `createSlhDsaShake128s()` from `@oqs/liboqs-js/sig`).
 
-| Package          | Role                         | Function (e.g.)                                                |
-| ---------------- | ---------------------------- | -------------------------------------------------------------- |
-| `@webpqc/mlkem`  | `keygen` / `encap` / `decap` | `createMlKem768()`                                             |
-| `@webpqc/mldsa`  | `keygen`                     | `deriveMlDsa65KeyPair(seed)` / `expandMlDsa65PrivateKey(seed)` |
-| `@webpqc/mldsa`  | `sign`                       | `createMlDsa65Signer(sk)`                                      |
-| `@webpqc/mldsa`  | `verify`                     | `createMlDsa65Verifier(pk)`                                    |
-| `@webpqc/hqc`    | `keygen` / `encap` / `decap` | `createHqc3()`                                                 |
-| `@webpqc/slhdsa` | `keygen`                     | `deriveSlhDsaShake128sKeyPair(seed)`                           |
-| `@webpqc/slhdsa` | `sign`                       | `createSlhDsaShake128sSigner(sk)`                              |
-| `@webpqc/slhdsa` | `verify`                     | `createSlhDsaShake128sVerifier(pk)`                            |
+| Package          | Role                         | Function (e.g.)                                                  |
+| ---------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `@webpqc/mlkem`  | `keygen`                     | `deriveMlKem768KeyPair(seed)` / `expandMlKem768PrivateKey(seed)` |
+| `@webpqc/mlkem`  | `encap`                      | `createMlKem768Encapsulator(pk)`                                 |
+| `@webpqc/mlkem`  | `decap`                      | `createMlKem768Decapsulator(sk)`                                 |
+| `@webpqc/mldsa`  | `keygen`                     | `deriveMlDsa65KeyPair(seed)` / `expandMlDsa65PrivateKey(seed)`   |
+| `@webpqc/mldsa`  | `sign`                       | `createMlDsa65Signer(sk)`                                        |
+| `@webpqc/mldsa`  | `verify`                     | `createMlDsa65Verifier(pk)`                                      |
+| `@webpqc/hqc`    | `keygen` / `encap` / `decap` | `createHqc3()`                                                   |
+| `@webpqc/slhdsa` | `keygen`                     | `deriveSlhDsaShake128sKeyPair(seed)`                             |
+| `@webpqc/slhdsa` | `sign`                       | `createSlhDsaShake128sSigner(sk)`                                |
+| `@webpqc/slhdsa` | `verify`                     | `createSlhDsaShake128sVerifier(pk)`                              |
 
-A private key of `@webpqc/mldsa` is the 32-octet seed. The `keygen` application
-also expands it to the form of FIPS 204, which `@noble/post-quantum` has, so
-that the key pairs of both libraries can be compared.
+A private key of `@webpqc/mlkem` and `@webpqc/mldsa` is the seed (64 and 32
+octets). The `keygen` application also expands it to the form of FIPS 203 and
+204, which `@noble/post-quantum` has, so that the key pairs of both libraries
+can be compared.
 
-`@webpqc/mldsa` and `@webpqc/slhdsa` separate the verifier from the signer, so
-that an application which only verifies signatures does not bundle the code for
-key generation and signing.
+`@webpqc/mlkem` separates key generation, encapsulation and decapsulation, so
+that an application which only encapsulates does not bundle the code for
+decapsulation. `@webpqc/mldsa` and `@webpqc/slhdsa` separate the verifier from
+the signer, so that an application which only verifies signatures does not
+bundle the code for key generation and signing.
+
+The applications of `@webpqc/mlkem` and `@webpqc/mldsa` use the default options,
+with which an encapsulator, a decapsulator, a signer and a verifier delegate to
+the Web Cryptography API where the runtime has the algorithm and Node.js does
+not print a warning for it (it does for ML-KEM-512). The code which does that is
+in the bundles, so the sizes do not depend on the runtime. A decapsulator and a
+signer delegate only with a private key which is the seed: the Web Cryptography
+API does not import the form of FIPS 203 and 204. The `decap` and `sign`
+applications take both forms, and the bundles are verified with both.
 
 ## Bundlers
 

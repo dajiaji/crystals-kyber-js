@@ -7,8 +7,10 @@ import type { Op } from "./suites.ts";
 
 export const OP_DESCRIPTIONS: Record<Op, string> = {
   keygen: "Generate a key pair",
-  encap: "Encapsulate to a public key",
-  decap: "Decapsulate with a private key",
+  encap: "Encapsulate to a public key imported beforehand",
+  decap: "Decapsulate with a private key imported beforehand",
+  "import+encap": "Import a public key and encapsulate to it",
+  "import+decap": "Import a private key and decapsulate with it",
   sign: "Sign a message with a private key imported beforehand",
   verify: "Verify a signature with a public key imported beforehand",
   "import+sign": "Import a private key and sign a message with it",
@@ -20,14 +22,26 @@ export interface Fixture {
   keys: Keys;
   /** The message to sign. */
   msg: Uint8Array;
+  /**
+   * KEM: the ciphertext to decapsulate, which the library of this repository
+   * encapsulated to the public key by itself.
+   */
+  ct?: Uint8Array;
 }
 
 export type Task = () => Promise<unknown>;
 
+function ciphertextOf(f: Fixture): Uint8Array {
+  if (f.ct === undefined) throw new Error("The fixture has no ciphertext");
+  return f.ct;
+}
+
 /**
- * Prepares the timed function for `op`. The ciphertext for `decap`, the
- * signature for the verification, and the signer and the verifier for `sign`
- * and `verify` are set up here, outside the measurement.
+ * Prepares the timed function for `op`. The signature for the verification,
+ * and what holds the key for `encap`, `decap`, `sign` and `verify` are set
+ * up here, outside the measurement. The ciphertext for the decapsulation
+ * comes with the fixture, so that it does not depend on the encapsulation
+ * of the library which is measured.
  */
 export async function prepare(
   adapter: Adapter,
@@ -40,11 +54,20 @@ export async function prepare(
   switch (op) {
     case "keygen":
       return () => adapter.keygen();
-    case "encap":
-      return () => kem.encap(keys.pk);
+    case "encap": {
+      const encapsulator = await kem.importPublicKey(keys.pk);
+      return () => encapsulator.encap();
+    }
     case "decap": {
-      const { ct } = await kem.encap(keys.pk);
-      return () => kem.decap(ct, keys.sk);
+      const ct = ciphertextOf(f);
+      const decapsulator = await kem.importPrivateKey(keys);
+      return () => decapsulator.decap(ct);
+    }
+    case "import+encap":
+      return async () => (await kem.importPublicKey(keys.pk)).encap();
+    case "import+decap": {
+      const ct = ciphertextOf(f);
+      return async () => (await kem.importPrivateKey(keys)).decap(ct);
     }
     case "sign": {
       const signer = await dsa.importPrivateKey(keys);

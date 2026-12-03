@@ -4,12 +4,12 @@
  *
  * Every adapter of a kind exposes the same interface, {@link KemAdapter} or
  * {@link DsaAdapter}, so that the benchmark loop is identical for all the
- * libraries. What an algorithm needs only once (the instance of a KEM, the
+ * libraries. What an algorithm needs only once (the instance of HQC, the
  * WebAssembly module) is created at module load; only the operations
  * themselves are timed.
  */
 
-import type { Op, Suite } from "./suites.ts";
+import type { Op, Suite, WebpqcSpec } from "./suites.ts";
 
 export type LibId =
   | "@webpqc"
@@ -25,18 +25,32 @@ export interface Keys {
   pk: Uint8Array;
   sk: Uint8Array;
   /**
-   * ML-DSA, if the library which generated the key pair has it: the 32-octet
-   * seed, which is the private key of `@webpqc/mldsa`.
+   * ML-KEM and ML-DSA, if the library which generated the key pair has it:
+   * the seed (64 and 32 octets), which is the private key of `@webpqc/mlkem`
+   * and `@webpqc/mldsa`.
    */
   seed?: Uint8Array;
+}
+
+export interface Encapsulator {
+  encap(): Promise<{ ct: Uint8Array; ss: Uint8Array }>;
+}
+
+export interface Decapsulator {
+  decap(ct: Uint8Array): Promise<Uint8Array>;
 }
 
 export interface KemAdapter {
   /** Generates a key pair, in whatever form the library returns it. */
   keygen(): Promise<unknown>;
   generateKeyPair(): Promise<Keys>;
-  encap(pk: Uint8Array): Promise<{ ct: Uint8Array; ss: Uint8Array }>;
-  decap(ct: Uint8Array, sk: Uint8Array): Promise<Uint8Array>;
+  /**
+   * Whatever the library does with a public key before it encapsulates. A
+   * library which takes the key with each call only keeps a reference to it.
+   */
+  importPublicKey(pk: Uint8Array): Promise<Encapsulator>;
+  /** The same for a private key, before it decapsulates. */
+  importPrivateKey(keys: Keys): Promise<Decapsulator>;
 }
 
 export interface Signer {
@@ -61,8 +75,8 @@ export interface DsaAdapter {
 }
 
 export type Adapter = (KemAdapter | DsaAdapter) & {
-  /** Why the runtime cannot run the adapter, if it cannot. */
-  unavailable?: string;
+  /** Why the runtime cannot do the operation of the adapter, if it cannot. */
+  unavailable?: (op: Op) => string | undefined;
   /** The number of operations done by the runtime so far, if delegated. */
   nativeCalls?: () => number;
   /** Undoes what loading the adapter changed in the runtime, if anything. */
@@ -83,13 +97,10 @@ export interface Lib {
   packages(suite: Suite): string[];
 }
 
-/** `native` sets `useWebCrypto`, for the packages which have it. */
-function webpqcEntry(suite: Suite, native: boolean): string {
-  const w = suite.webpqc;
-  if (suite.kind === "kem") {
-    // An instance holds no key, and its operations are synchronous.
-    return `import { ${w.create} } from "${w.pkg}";
-const ctx = await ${w.create}();
+/** HQC: an instance holds no key, and its operations are synchronous. */
+function webpqcContextEntry(pkg: string, create: string): string {
+  return `import { ${create} } from "${pkg}";
+const ctx = await ${create}();
 export async function keygen() {
   return ctx.generateKeyPair();
 }
@@ -97,44 +108,114 @@ export async function generateKeyPair() {
   const [pk, sk] = ctx.generateKeyPair();
   return { pk, sk };
 }
-export async function encap(pk) {
-  const [ct, ss] = ctx.encap(pk);
-  return { ct, ss };
+export async function importPublicKey(pk) {
+  return {
+    encap: async () => {
+      const [ct, ss] = ctx.encap(pk);
+      return { ct, ss };
+    },
+  };
 }
-export async function decap(ct, sk) {
-  return ctx.decap(ct, sk);
+export async function importPrivateKey({ sk }) {
+  return { decap: async (ct) => ctx.decap(ct, sk) };
 }
 `;
-  }
-  // A signer holds a private key and a verifier a public key, and their
-  // operations are async. The private key of ML-DSA is the seed, which is
-  // expanded for the other libraries.
-  const expand = w.expandPrivateKey;
-  const names = [w.generateKeyPair, w.createSigner, w.createVerifier];
-  if (expand !== undefined) names.push(expand);
-  const opts = w.native === undefined ? "" : `, { useWebCrypto: ${native} }`;
-  const lines = [
-    `import { ${names.join(", ")} } from "${w.pkg}";
-export const keygen = () => ${w.generateKeyPair}();
-export async function generateKeyPair() {
-${
-      expand === undefined
-        ? `  const [pk, sk] = await ${w.generateKeyPair}();
-  return { pk, sk };`
-        : `  const [pk, seed] = await ${w.generateKeyPair}();
-  return { pk, sk: await ${expand}(seed), seed };`
-    }
 }
-export const importPrivateKey = (keys) =>
-  ${w.createSigner}(keys.seed ?? keys.sk${opts});
-export const importPublicKey = (pk) => ${w.createVerifier}(pk${opts});
-`,
-  ];
-  if (native) {
-    // The library falls back silently, so delegation is checked: up front
-    // (unavailable), and per iteration (nativeCalls counts a resolved sign()
-    // and a verify() which returns true; false is re-verified in JS).
-    lines.push(`const NAME = "${w.native}";
+
+/**
+ * The library falls back silently, so delegation is checked: up front
+ * (unavailable: each of the two operations by itself, with what the
+ * TypeScript implementation gives for the other one), and per iteration
+ * (nativeCalls).
+ */
+function nativeKemCheck(w: WebpqcSpec): string {
+  // nativeCalls counts the results which the package takes: it falls back
+  // for one of another size. A call returns the promise of the runtime as it
+  // is, so that counting does not delay it.
+  return `const NAME = "${w.native}";
+let calls = 0;
+let ctSize = -1;
+const subtle = crypto.subtle;
+const methods = {
+  encapsulateBits: (r) =>
+    r?.sharedKey?.byteLength === 32 && r.ciphertext?.byteLength === ctSize,
+  decapsulateBits: (r) => r?.byteLength === 32,
+};
+const originals = {};
+for (const [method, accepted] of Object.entries(methods)) {
+  const original = subtle[method];
+  if (typeof original !== "function") continue;
+  originals[method] = original;
+  subtle[method] = function (alg, ...args) {
+    const res = original.call(this, alg, ...args);
+    if (alg?.name === NAME) {
+      res.then((r) => {
+        if (accepted(r)) calls++;
+      }, () => {});
+    }
+    return res;
+  };
+}
+export const nativeCalls = () => calls;
+export function dispose() {
+  Object.assign(subtle, originals);
+}
+const failures = await (async () => {
+  const JS = { useWebCrypto: false };
+  const [pk, seed] = await ${w.generateKeyPair}();
+  const [ct, ss] = await (await ${w.createEncapsulator}(pk, JS)).encap();
+  ctSize = ct.byteLength;
+  const same = (a, b) =>
+    a.length === 32 && b.length === 32 && a.every((v, i) => v === b[i]);
+  const check = async (fn) => {
+    try {
+      return await fn();
+    } catch (e) {
+      return String(e);
+    }
+  };
+  return {
+    encap: await check(async () => {
+      const ek = await subtle.importKey(
+        "raw-public", pk, { name: NAME }, false, ["encapsulateBits"]);
+      const { ciphertext, sharedKey } = await subtle.encapsulateBits(
+        { name: NAME }, ek);
+      if (ciphertext.byteLength !== ctSize) {
+        return "encapsulateBits() returns a ciphertext of another size";
+      }
+      const recipient = await ${w.createDecapsulator}(seed, JS);
+      const expected = await recipient.decap(new Uint8Array(ciphertext));
+      return same(new Uint8Array(sharedKey), expected)
+        ? undefined
+        : "encapsulateBits() returns another shared secret";
+    }),
+    decap: await check(async () => {
+      const dk = await subtle.importKey(
+        "raw-seed", seed, { name: NAME }, false, ["decapsulateBits"]);
+      const got = await subtle.decapsulateBits({ name: NAME }, dk, ct);
+      return same(new Uint8Array(got), ss)
+        ? undefined
+        : "decapsulateBits() returns another shared secret";
+    }),
+  };
+})();
+const NATIVE = {
+  encap: "encap",
+  "import+encap": "encap",
+  decap: "decap",
+  "import+decap": "decap",
+};
+export const unavailable = (op) => failures[NATIVE[op]];
+`;
+}
+
+/**
+ * The library falls back silently, so delegation is checked: up front
+ * (unavailable), and per iteration (nativeCalls counts a resolved sign()
+ * and a verify() which returns true; false is re-verified in JS).
+ */
+function nativeDsaCheck(w: WebpqcSpec): string {
+  return `const NAME = "${w.native}";
 let calls = 0;
 const subtle = crypto.subtle;
 const sign = subtle.sign;
@@ -154,7 +235,7 @@ export function dispose() {
   subtle.sign = sign;
   subtle.verify = verify;
 }
-export const unavailable = await (async () => {
+const failure = await (async () => {
   const [pk, seed] = await ${w.generateKeyPair}();
   const msg = new Uint8Array(32);
   try {
@@ -171,8 +252,55 @@ export const unavailable = await (async () => {
     return String(e);
   }
 })();
-`);
-  }
+export const unavailable = () => failure;
+`;
+}
+
+/** `native` sets `useWebCrypto`, for the packages which have it. */
+function webpqcEntry(suite: Suite, native: boolean): string {
+  const w = suite.webpqc;
+  if (w.create !== undefined) return webpqcContextEntry(w.pkg, w.create);
+  // What holds a key is created by an async function, and its operations
+  // are async: an encapsulator and a verifier hold a public key, and a
+  // decapsulator and a signer a private key. The private key of ML-KEM and
+  // ML-DSA is the seed, which is expanded for the other libraries.
+  const kem = suite.kind === "kem";
+  const expand = w.expandPrivateKey;
+  const forPublicKey = kem ? w.createEncapsulator : w.createVerifier;
+  const forPrivateKey = kem ? w.createDecapsulator : w.createSigner;
+  const names = [w.generateKeyPair, forPublicKey, forPrivateKey];
+  if (expand !== undefined) names.push(expand);
+  const opts = w.native === undefined ? "" : `, { useWebCrypto: ${native} }`;
+  const lines = [
+    `import { ${names.join(", ")} } from "${w.pkg}";
+export const keygen = () => ${w.generateKeyPair}();
+export async function generateKeyPair() {
+${
+      expand === undefined
+        ? `  const [pk, sk] = await ${w.generateKeyPair}();
+  return { pk, sk };`
+        : `  const [pk, seed] = await ${w.generateKeyPair}();
+  return { pk, sk: await ${expand}(seed), seed };`
+    }
+}
+export const importPrivateKey = (keys) =>
+  ${forPrivateKey}(keys.seed ?? keys.sk${opts});
+`,
+    kem
+      ? `export async function importPublicKey(pk) {
+  const encapsulator = await ${forPublicKey}(pk${opts});
+  return {
+    encap: async () => {
+      const [ct, ss] = await encapsulator.encap();
+      return { ct, ss };
+    },
+  };
+}
+`
+      : `export const importPublicKey = (pk) => ${forPublicKey}(pk${opts});
+`,
+  ];
+  if (native) lines.push(kem ? nativeKemCheck(w) : nativeDsaCheck(w));
   return lines.join("");
 }
 
@@ -184,7 +312,10 @@ const webpqc: Lib = {
   entry: (suite) => webpqcEntry(suite, false),
 };
 
-/** `@webpqc/mldsa` delegating to the Web Cryptography API; no keygen. */
+/**
+ * `@webpqc/mlkem` and `@webpqc/mldsa` delegating to the Web Cryptography
+ * API; no keygen.
+ */
 const webpqcWebCrypto: Lib = {
   id: "@webpqc/webcrypto",
   name: "webpqc (WebCrypto)",
@@ -205,7 +336,7 @@ const noble: Lib = {
       throw new Error(`${suite.id}: not implemented by @noble/post-quantum`);
     }
     const [mod, alg] = suite.noble;
-    // Synchronous, and a key is given with each message.
+    // Synchronous, and a key is given with each call.
     const common = `import { ${alg} } from "${mod}";
 export async function keygen() {
   return ${alg}.keygen();
@@ -216,12 +347,16 @@ export async function generateKeyPair() {
 }
 `;
     if (suite.kind === "kem") {
-      return `${common}export async function encap(pk) {
-  const { cipherText, sharedSecret } = ${alg}.encapsulate(pk);
-  return { ct: cipherText, ss: sharedSecret };
+      return `${common}export async function importPublicKey(pk) {
+  return {
+    encap: async () => {
+      const { cipherText, sharedSecret } = ${alg}.encapsulate(pk);
+      return { ct: cipherText, ss: sharedSecret };
+    },
+  };
 }
-export async function decap(ct, sk) {
-  return ${alg}.decapsulate(ct, sk);
+export async function importPrivateKey({ sk }) {
+  return { decap: async (ct) => ${alg}.decapsulate(ct, sk) };
 }
 `;
     }
@@ -246,7 +381,7 @@ const liboqs: Lib = {
     }
     const [mod, create] = suite.wasm;
     // The instance has the WebAssembly module. Synchronous, and a key is
-    // given with each message.
+    // given with each call.
     const common = `import { ${create} } from "${mod}";
 const alg = await ${create}();
 export async function keygen() {
@@ -258,12 +393,16 @@ export async function generateKeyPair() {
 }
 `;
     if (suite.kind === "kem") {
-      return `${common}export async function encap(pk) {
-  const { ciphertext, sharedSecret } = alg.encapsulate(pk);
-  return { ct: ciphertext, ss: sharedSecret };
+      return `${common}export async function importPublicKey(pk) {
+  return {
+    encap: async () => {
+      const { ciphertext, sharedSecret } = alg.encapsulate(pk);
+      return { ct: ciphertext, ss: sharedSecret };
+    },
+  };
 }
-export async function decap(ct, sk) {
-  return alg.decapsulate(ct, sk);
+export async function importPrivateKey({ sk }) {
+  return { decap: async (ct) => alg.decapsulate(ct, sk) };
 }
 `;
     }
