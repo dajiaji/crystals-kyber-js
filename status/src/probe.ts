@@ -9,14 +9,13 @@
  * and LLRT.
  */
 
-export const PROBE_VERSION = 4;
+export const PROBE_VERSION = 9;
 
 const ML_KEM = ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"];
 const ML_DSA = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"];
+const SLH_DSA_SETS = ["128s", "128f", "192s", "192f", "256s", "256f"];
 const SLH_DSA = ["SHA2", "SHAKE"].flatMap((hash) =>
-  ["128s", "128f", "192s", "192f", "256s", "256f"].map((set) =>
-    `SLH-DSA-${hash}-${set}`
-  )
+  SLH_DSA_SETS.map((set) => `SLH-DSA-${hash}-${set}`)
 );
 const HYBRID_KEM = ["MLKEM768-X25519", "MLKEM768-P256", "MLKEM1024-P384"];
 
@@ -56,7 +55,14 @@ export interface Feature {
 
 /** How a package of webpqc behaves for an algorithm on a runtime. */
 export interface WebpqcResult {
-  works: boolean;
+  /** `null` if the package was not run. */
+  works: boolean | null;
+  /**
+   * Set if the package was not run: SLH-DSA with a parameter set for small
+   * signatures, on a runtime to which it does not delegate the signing.
+   * Neither whether it works nor what it delegates to is then known.
+   */
+  notRun?: boolean;
   /**
    * Whether it delegated to the Web Cryptography API with its default
    * options: `true` if all the operations were done by it, `"partial"` if
@@ -136,16 +142,15 @@ function message(e: unknown): string {
 async function run(steps: Step[]): Promise<Record<string, Check>> {
   const checks: Record<string, Check> = {};
   for (const [name, fn, required] of steps) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("timed out")), TIMEOUT_MS);
-      });
-      checks[name] = (await Promise.race([fn(), timeout])) !== false;
+      // A step may throw before it returns a promise.
+      const outcome = await withTimeout(
+        Promise.resolve().then(fn),
+        TIMEOUT_MS,
+      );
+      checks[name] = outcome !== false;
     } catch (e: unknown) {
       checks[name] = message(e);
-    } finally {
-      clearTimeout(timer);
     }
     if (required && checks[name] !== true) break;
   }
@@ -354,8 +359,10 @@ function probeSlhDsa(
     : async (keys: CryptoKeyPair) => {
       const pk = await subtle.exportKey("raw-public", keys.publicKey);
       const sig = await subtle.sign({ name }, keys.privateKey, MSG);
+      // By the TypeScript implementation, not by the native one again.
       const verifier = await lib[`createSlhDsaShake${set}Verifier`](
         new Uint8Array(pk),
+        { useWebCrypto: false },
       );
       return await verifier.verify(new Uint8Array(sig), MSG) as boolean;
     };
@@ -493,6 +500,13 @@ async function probeMethods(
   return methods;
 }
 
+/** The name of an algorithm which a method of `subtle` is called with. */
+function algorithmNameOf(algorithm: unknown): string | undefined {
+  return typeof algorithm === "string"
+    ? algorithm
+    : (algorithm as { name?: string } | null | undefined)?.name;
+}
+
 /**
  * What webpqc takes of a result of a method of `subtle`, or undefined if it
  * does not take the result and falls back to its TypeScript implementation.
@@ -528,11 +542,12 @@ function takenOfMlKem(name: string): Record<string, Taken> {
 }
 
 /**
- * Under the conditions on which `@webpqc/mldsa` takes a result: any
- * signature, and a verification which says `true`, as it does one which says
- * `false` again.
+ * Under the conditions on which `@webpqc/mldsa` and `@webpqc/slhdsa` take a
+ * result: a verification which says `true`, as they do one which says `false`
+ * again, and a signature. `@webpqc/slhdsa` does not take every signature,
+ * which is seen by comparing the one which it gave (see watchCalls).
  */
-const TAKEN_OF_ML_DSA: Record<string, Taken> = {
+const TAKEN_OF_SIGNATURE: Record<string, Taken> = {
   sign: (value) => new Uint8Array(value).slice(),
   verify: (value) => value === true ? new Uint8Array(0) : undefined,
 };
@@ -550,10 +565,13 @@ const TAKEN_OF_ML_DSA: Record<string, Taken> = {
  *   is the result of the method. The TypeScript implementation does not give
  *   the same one.
  *
+ * Only the calls for the algorithm `name` count.
+ *
  * Returns undefined if the methods cannot be watched.
  */
 async function watchCalls(
   subtle: Subtle,
+  name: string,
   taken: Record<string, Taken>,
   fn: () => Promise<Record<string, Uint8Array>>,
 ): Promise<Record<string, boolean> | undefined> {
@@ -574,6 +592,9 @@ async function watchCalls(
       const own = Object.prototype.hasOwnProperty.call(subtle, m);
       subtle[m] = function (this: unknown, ...args: unknown[]) {
         const result = original.apply(this, args);
+        // Only the calls for the algorithm: one which was not waited for
+        // any more, as it took too long, may still call for another one.
+        if (algorithmNameOf(args[0]) !== name) return result;
         // Before the handlers of webpqc, so that it is known when `fn` ends.
         Promise.resolve(result).then((value) => {
           try {
@@ -597,7 +618,9 @@ async function watchCalls(
   if (!watched) restore();
   let outputs: Record<string, Uint8Array>;
   try {
-    outputs = await fn();
+    // So that a call of the runtime which does not settle fails this one,
+    // and not the probe.
+    outputs = await withTimeout(fn(), TIMEOUT_MS);
   } finally {
     restore();
   }
@@ -610,6 +633,126 @@ async function watchCalls(
         : list.some((bytes) => equal(bytes, outputs[m])),
     ]),
   );
+}
+
+/**
+ * PK.root of the test key pairs of the parameter sets of SLH-DSA for small
+ * signatures, whose SK.seed || SK.prf || PK.seed is 00 01 02 ... (3n octets):
+ * what `deriveSlhDsaShake*KeyPair()` of `@webpqc/slhdsa` gives for it. The
+ * key pairs are fixed, as generating one takes long in TypeScript, and a
+ * runtime does not import a private key whose parts do not belong together
+ * (Deno 2.9). They are not secret, and are used for nothing else.
+ */
+const SLH_DSA_TEST_ROOTS: Record<string, string> = {
+  "128s": "89fd81fdbb5b94129b14761bdc6bf682",
+  "192s": "eb247f955d8eca24a5860536c56b2c4d1e8d8e835eb27d2d",
+  "256s": "27ea444dbc8ca9c169fd484b9e977eb77a4f233550757e025cf180ede7e8839f",
+};
+
+/** The test key pair of a parameter set: [publicKey, privateKey]. */
+function slhDsaTestKeyPair(set: string): [Uint8Array, Uint8Array] {
+  const root = SLH_DSA_TEST_ROOTS[set];
+  const n = root.length / 2;
+  const sk = new Uint8Array(4 * n);
+  for (let i = 0; i < 3 * n; i++) sk[i] = i;
+  for (let i = 0; i < n; i++) {
+    sk[3 * n + i] = parseInt(root.slice(2 * i, 2 * i + 2), 16);
+  }
+  // PK.seed || PK.root
+  return [sk.slice(2 * n), sk];
+}
+
+/** Rejects if the promise is not settled in time. */
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timed out")), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** For each step of the check before a parameter set is run. */
+const PRECHECK_TIMEOUT_MS = 10000;
+
+/**
+ * Whether `@webpqc/slhdsa` delegates the signing with its default options,
+ * which is what makes a parameter set for small signatures fast enough to
+ * run. It is checked with the test key pair, without signing in TypeScript:
+ *
+ * - the runtime imports the private key and signs with it, and the
+ *   TypeScript implementation accepts the signature, as webpqc does not take
+ *   one which it does not, and
+ * - webpqc imports the private key to the runtime when a signer is created,
+ *   which it does not on a runtime which it does not delegate to.
+ */
+async function delegatesSlhDsaSigning(
+  subtle: Subtle | undefined,
+  lib: Lib,
+  set: string,
+  name: string,
+): Promise<boolean> {
+  if (subtle === undefined) return false;
+  const [pk, sk] = slhDsaTestKeyPair(set);
+  try {
+    const key = await withTimeout<CryptoKey>(
+      subtle.importKey("raw-private", sk, { name }, false, ["sign"]),
+      PRECHECK_TIMEOUT_MS,
+    );
+    const sig = await withTimeout<ArrayBuffer>(
+      subtle.sign({ name }, key, MSG),
+      PRECHECK_TIMEOUT_MS,
+    );
+    const verifier = await lib[`createSlhDsaShake${set}Verifier`](pk, {
+      useWebCrypto: false,
+    });
+    if (!(await verifier.verify(new Uint8Array(sig), MSG))) return false;
+  } catch {
+    return false;
+  }
+  let imported = false;
+  let own = false;
+  let original: unknown;
+  let watched = false;
+  try {
+    original = subtle.importKey;
+    own = Object.prototype.hasOwnProperty.call(subtle, "importKey");
+    if (typeof original !== "function") return false;
+    const importKey = original;
+    subtle.importKey = function (this: unknown, ...args: unknown[]) {
+      const result = importKey.apply(this, args);
+      if (args[0] === "raw-private" && algorithmNameOf(args[2]) === name) {
+        // Before the handlers of webpqc.
+        Promise.resolve(result).then(() => {
+          imported = true;
+        }, () => {});
+      }
+      return result;
+    };
+    watched = subtle.importKey !== original;
+  } catch {
+    // The methods cannot be watched.
+  }
+  try {
+    const signer = await withTimeout(
+      lib[`createSlhDsaShake${set}Signer`](sk),
+      PRECHECK_TIMEOUT_MS,
+    );
+    signer.destroy();
+  } catch {
+    // Not delegated, as far as it is known.
+  } finally {
+    if (watched) {
+      if (own) subtle.importKey = original;
+      else delete subtle.importKey;
+    }
+  }
+  return imported;
 }
 
 /** How webpqc behaves with its default options. */
@@ -627,7 +770,7 @@ async function probeWebpqc(
       const used = subtle === undefined
         ? (await fn(),
           Object.fromEntries(Object.keys(taken).map((m) => [m, false])))
-        : await watchCalls(subtle, taken, fn);
+        : await watchCalls(subtle, name, taken, fn);
       if (used === undefined) {
         result[name] = { works: true, native: null };
         return;
@@ -646,7 +789,7 @@ async function probeWebpqc(
       result[name] = { works: false, native: null, error: message(e) };
     }
   };
-  const { mlkem, mldsa } = libs;
+  const { mlkem, mldsa, slhdsa } = libs;
   if (mlkem !== undefined) {
     for (const name of ML_KEM) {
       const n = name.slice("ML-KEM-".length);
@@ -665,10 +808,39 @@ async function probeWebpqc(
   if (mldsa !== undefined) {
     for (const name of ML_DSA) {
       const n = name.slice("ML-DSA-".length);
-      await record(name, TAKEN_OF_ML_DSA, async () => {
+      await record(name, TAKEN_OF_SIGNATURE, async () => {
         const [pk, sk] = await mldsa[`generateMlDsa${n}KeyPair`]();
         const signer = await mldsa[`createMlDsa${n}Signer`](sk);
         const verifier = await mldsa[`createMlDsa${n}Verifier`](pk);
+        const sig = await signer.sign(MSG);
+        if (!(await verifier.verify(sig, MSG))) {
+          throw new Error("The signature was rejected.");
+        }
+        return { sign: sig };
+      });
+    }
+  }
+  if (slhdsa !== undefined) {
+    for (const set of SLH_DSA_SETS) {
+      const name = `SLH-DSA-SHAKE-${set}`;
+      // Signing with a parameter set for small signatures takes seconds in
+      // TypeScript, and minutes on a runtime without a JIT compiler. So it
+      // is run only where webpqc delegates the signing, and is left unknown
+      // elsewhere.
+      if (
+        set.endsWith("s") &&
+        !(await delegatesSlhDsaSigning(subtle, slhdsa, set, name))
+      ) {
+        result[name] = { works: null, native: null, notRun: true };
+        continue;
+      }
+      await record(name, TAKEN_OF_SIGNATURE, async () => {
+        // With the test key pair, where generating one takes long.
+        const [pk, sk] = set.endsWith("s")
+          ? slhDsaTestKeyPair(set)
+          : await slhdsa[`generateSlhDsaShake${set}KeyPair`]();
+        const signer = await slhdsa[`createSlhDsaShake${set}Signer`](sk);
+        const verifier = await slhdsa[`createSlhDsaShake${set}Verifier`](pk);
         const sig = await signer.sign(MSG);
         if (!(await verifier.verify(sig, MSG))) {
           throw new Error("The signature was rejected.");

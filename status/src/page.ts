@@ -6,6 +6,7 @@
 // Resolved to ./probe.js, the bundle which the browsers are probed with (see
 // build.ts).
 import { GROUPS, runProbe } from "./runner.ts";
+import type { WorkerMessage } from "./probe-worker.ts";
 import type {
   Feature,
   ProbeResult,
@@ -48,6 +49,12 @@ const SERVER_ORDER = ["node", "deno", "bun", "workerd", "llrt"];
 const WEBPQC: [group: string, names: string[]][] = [
   ["ML-KEM", ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]],
   ["ML-DSA", ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]],
+  [
+    "SLH-DSA",
+    ["128s", "128f", "192s", "192f", "256s", "256f"].map((set) =>
+      `SLH-DSA-SHAKE-${set}`
+    ),
+  ],
 ];
 // The parameter sets of SLH-DSA of one hash function share a row.
 const ROWS: { name: string; rows: Row[] }[] = GROUPS.map((group) => ({
@@ -142,6 +149,51 @@ function classesOf(index: number, kind: Kind): string {
     .trim();
 }
 
+/**
+ * What updates the column of the browser which opens the page, once it has
+ * been probed. Only that column is updated, so that the selection and the
+ * focus in the rest of the tables are kept.
+ */
+const onYou: (() => void)[] = [];
+
+function headerCell(column: Column, index: number): HTMLElement {
+  const [id, data, kind] = column;
+  const r = data?.runtime;
+  let name = r?.name ?? id;
+  let sub = r?.version ?? "";
+  if (kind === "you") {
+    name = "Your browser";
+    sub = data ? browserName(r?.userAgent) : "probing…";
+  } else if (kind === "reported") {
+    name += "\u00a0*";
+    sub = `as of ${data.reported.asOf}`;
+  }
+  const small = el("small", {}, sub);
+  if (r?.flags) {
+    small.append(
+      el("br"),
+      el("span", { title: r.flags.join(", ") }, "with the flag †"),
+    );
+  }
+  // Each runtime has its own date: a run can probe only some of them.
+  if (kind === "probed" && data) {
+    small.append(
+      el("br"),
+      el(
+        "span",
+        { class: "nowrap", title: "The date of the probe" },
+        data.probedAt.slice(0, 10),
+      ),
+    );
+  }
+  return el(
+    "th",
+    { scope: "col", class: classesOf(index, kind) },
+    name,
+    small,
+  );
+}
+
 function header(table: HTMLElement, cols: Columns, first: string): void {
   const kinds = el("tr", {}, el("th", { rowspan: "2" }, first));
   const names = el("tr");
@@ -154,38 +206,16 @@ function header(table: HTMLElement, cols: Columns, first: string): void {
     kinds.append(
       el("th", { class: "kind", colspan: String(list.length) }, label),
     );
-    list.forEach(([id, data, kind], i) => {
-      const r = data?.runtime;
-      let name = r?.name ?? id;
-      let sub = r?.version ?? "";
-      if (kind === "you") {
-        name = "Your browser";
-        sub = data ? browserName(r?.userAgent) : "probing…";
-      } else if (kind === "reported") {
-        name += "\u00a0*";
-        sub = `as of ${data.reported.asOf}`;
+    list.forEach((column, i) => {
+      let th = headerCell(column, i);
+      names.append(th);
+      if (column[2] === "you") {
+        onYou.push(() => {
+          const next = headerCell(column, i);
+          th.replaceWith(next);
+          th = next;
+        });
       }
-      const small = el("small", {}, sub);
-      if (r?.flags) {
-        small.append(
-          el("br"),
-          el("span", { title: r.flags.join(", ") }, "with the flag †"),
-        );
-      }
-      // Each runtime has its own date: a run can probe only some of them.
-      if (kind === "probed" && data) {
-        small.append(
-          el("br"),
-          el(
-            "span",
-            { class: "nowrap", title: "The date of the probe" },
-            data.probedAt.slice(0, 10),
-          ),
-        );
-      }
-      names.append(
-        el("th", { scope: "col", class: classesOf(i, kind) }, name, small),
-      );
     });
   }
   table.append(el("thead", {}, kinds, names));
@@ -279,6 +309,25 @@ function groupRow(name: string, width: number): HTMLElement {
   );
 }
 
+/** The content of a cell of the table of the native support. */
+function nativeCell(row: Row, column: Column): HTMLElement {
+  const value = status(column, row.features);
+  if (value === undefined) {
+    return el("span", { class: "cell unknown" }, column[1] ? "?" : "…");
+  }
+  const button = el(
+    "button",
+    { type: "button", "aria-pressed": "false" },
+    el(
+      "span",
+      { class: `cell ${value}` },
+      SYMBOLS[value] + (column[2] === "reported" ? " *" : ""),
+    ),
+  );
+  button.addEventListener("click", () => showDetail(row, column, button));
+  return button;
+}
+
 function renderNative(cols: Columns): void {
   const table = byId("native");
   table.replaceChildren();
@@ -290,27 +339,9 @@ function renderNative(cols: Columns): void {
     for (const row of group.rows) {
       const tr = el("tr", {}, el("th", { scope: "row" }, row.label));
       eachColumn(cols, (column, classes) => {
-        const value = status(column, row.features);
-        const td = el("td", { class: classes });
-        if (value === undefined) {
-          td.append(
-            el("span", { class: "cell unknown" }, column[1] ? "?" : "…"),
-          );
-        } else {
-          const button = el(
-            "button",
-            { type: "button", "aria-pressed": "false" },
-            el(
-              "span",
-              { class: `cell ${value}` },
-              SYMBOLS[value] + (column[2] === "reported" ? " *" : ""),
-            ),
-          );
-          button.addEventListener(
-            "click",
-            () => showDetail(row, column, button),
-          );
-          td.append(button);
+        const td = el("td", { class: classes }, nativeCell(row, column));
+        if (column[2] === "you") {
+          onYou.push(() => td.replaceChildren(nativeCell(row, column)));
         }
         tr.append(td);
       });
@@ -321,6 +352,12 @@ function renderNative(cols: Columns): void {
 }
 
 function webpqcCell(r: WebpqcResult): HTMLElement {
+  if (r.notRun || r.works === null) {
+    return el("span", {
+      class: "cell unknown",
+      title: "Not run: it takes long in TypeScript",
+    }, "not run ‡");
+  }
   if (!r.works) {
     return el("span", { class: "cell fail", title: r.error }, "failed");
   }
@@ -353,15 +390,18 @@ function renderWebpqc(cols: Columns): void {
     body.append(groupRow(group, width));
     for (const name of names) {
       const tr = el("tr", {}, el("th", { scope: "row" }, name));
-      eachColumn(ran, ([, data, kind], classes) => {
-        const r = kind === "reported" ? undefined : data?.webpqc[name];
-        const td = el(
-          "td",
-          { class: `${classes} plain`.trim() },
-          r === undefined
+      eachColumn(ran, (column, classes) => {
+        const content = () => {
+          const [, data, kind] = column;
+          const r = kind === "reported" ? undefined : data?.webpqc[name];
+          return r === undefined
             ? el("span", { class: "cell unknown" }, data ? "?" : "…")
-            : webpqcCell(r),
-        );
+            : webpqcCell(r);
+        };
+        const td = el("td", { class: `${classes} plain`.trim() }, content());
+        if (column[2] === "you") {
+          onYou.push(() => td.replaceChildren(content()));
+        }
         tr.append(td);
       });
       body.append(tr);
@@ -376,16 +416,46 @@ const [results, reported] = await Promise.all([
   ),
   load<{ runtimes: Record<string, Reported> }>("./reported.json"),
 ]);
-const render = (you: ProbeResult | undefined) => {
-  const cols = columns(results?.runtimes ?? {}, reported?.runtimes ?? {}, you);
-  renderWebpqc(cols);
-  renderNative(cols);
-};
-render(undefined);
+const cols = columns(
+  results?.runtimes ?? {},
+  reported?.runtimes ?? {},
+  undefined,
+);
+renderWebpqc(cols);
+renderNative(cols);
+
+/**
+ * Probes this browser in a worker, so that the page responds meanwhile: the
+ * TypeScript implementations take a second.
+ */
+function probeInWorker(): Promise<ProbeResult> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./probe-worker.js", import.meta.url), {
+      type: "module",
+    });
+    const settle = (message: WorkerMessage) => {
+      worker.terminate();
+      if (message.result !== undefined) resolve(message.result);
+      else reject(new Error(message.error ?? "The worker failed."));
+    };
+    worker.onmessage = (e: MessageEvent<WorkerMessage>) => settle(e.data);
+    worker.onerror = (e) => settle({ error: e.message });
+  });
+}
 
 // Probe this browser.
 try {
-  render(await runProbe());
+  let you: ProbeResult;
+  try {
+    you = await probeInWorker();
+  } catch {
+    // A browser without module workers: in this thread.
+    you = await runProbe();
+  }
+  // The first column is the one of this browser.
+  const column = cols.browsers[0];
+  if (column[2] === "you") column[1] = you;
+  for (const update of onYou) update();
 } catch (e: unknown) {
   console.error(e);
 }
