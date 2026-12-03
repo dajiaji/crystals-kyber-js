@@ -1,4 +1,20 @@
-import { createHqc1, createHqc3, createHqc5 } from "./hqc.js";
+import {
+  createHqc1Decapsulator,
+  createHqc1Encapsulator,
+  createHqc3Decapsulator,
+  createHqc3Encapsulator,
+  createHqc5Decapsulator,
+  createHqc5Encapsulator,
+  deriveHqc1KeyPair,
+  deriveHqc3KeyPair,
+  deriveHqc5KeyPair,
+  generateHqc1Decapsulator,
+  generateHqc1KeyPair,
+  generateHqc3Decapsulator,
+  generateHqc3KeyPair,
+  generateHqc5Decapsulator,
+  generateHqc5KeyPair,
+} from "./hqc.js";
 
 function compare(x, y) {
   if (x.length != y.length) {
@@ -17,25 +33,43 @@ function compare(x, y) {
 }
 
 const SUITES = {
-  "/hqc1": createHqc1,
-  "/hqc3": createHqc3,
-  "/hqc5": createHqc5,
+  "/hqc1": {
+    generateKeyPair: generateHqc1KeyPair,
+    deriveKeyPair: deriveHqc1KeyPair,
+    createEncapsulator: createHqc1Encapsulator,
+    createDecapsulator: createHqc1Decapsulator,
+    generateDecapsulator: generateHqc1Decapsulator,
+  },
+  "/hqc3": {
+    generateKeyPair: generateHqc3KeyPair,
+    deriveKeyPair: deriveHqc3KeyPair,
+    createEncapsulator: createHqc3Encapsulator,
+    createDecapsulator: createHqc3Decapsulator,
+    generateDecapsulator: generateHqc3Decapsulator,
+  },
+  "/hqc5": {
+    generateKeyPair: generateHqc5KeyPair,
+    deriveKeyPair: deriveHqc5KeyPair,
+    createEncapsulator: createHqc5Encapsulator,
+    createDecapsulator: createHqc5Decapsulator,
+    generateDecapsulator: generateHqc5Decapsulator,
+  },
 };
 
 export async function testServer(request) {
   const url = new URL(request.url);
 
-  const createHqc = SUITES[url.pathname];
-  if (createHqc === undefined) {
+  const suite = SUITES[url.pathname];
+  if (suite === undefined) {
     return new Response("ng: invalid path", { status: 404 });
   }
   try {
     // generateKeyPair/encap/decap
-    const recipient = await createHqc();
-    const [pkR, skR] = recipient.generateKeyPair();
-    const sender = await createHqc();
-    const [ct, ssS] = sender.encap(pkR);
-    const ssR = recipient.decap(ct, skR);
+    const [pkR, skR] = await suite.generateKeyPair();
+    const sender = await suite.createEncapsulator(pkR);
+    const [ct, ssS] = await sender.encap();
+    const recipient = await suite.createDecapsulator(skR);
+    const ssR = await recipient.decap(ct);
     if (!compare(ssS, ssR)) {
       throw new Error("The two shared secrets mismatch.");
     }
@@ -43,17 +77,58 @@ export async function testServer(request) {
     // deriveKeyPair
     const seed = new Uint8Array(32);
     globalThis.crypto.getRandomValues(seed);
-    const [dPkR, dSkR] = recipient.deriveKeyPair(seed);
-    const [dPkR2, dSkR2] = recipient.deriveKeyPair(seed);
-    if (!compare(dPkR, dPkR2) || !compare(dSkR, dSkR2)) {
+    const [dPkR, dSkR] = await suite.deriveKeyPair(seed);
+    const [dPkR2, dSkR2] = await suite.deriveKeyPair(seed);
+    if (
+      !compare(dPkR, dPkR2) || !compare(dSkR, dSkR2) || !compare(dSkR, seed)
+    ) {
       throw new Error("The two derived keypairs mismatch.");
     }
-    const [dCt, dSsS] = sender.encap(dPkR);
-    const dSsR = recipient.decap(dCt, dSkR);
-    if (!compare(dSsS, dSsR)) {
+    const [dCt, dSsS] = await (await suite.createEncapsulator(dPkR)).encap();
+    const dRecipient = await suite.createDecapsulator(dSkR);
+    if (!compare(await dRecipient.decap(dCt), dSsS)) {
       throw new Error(
         "The two shared secrets mismatch for the derived keypair.",
       );
+    }
+    dRecipient.destroy();
+
+    // the option useWebCrypto, which has no effect so far
+    const jsSender = await suite.createEncapsulator(pkR, {
+      useWebCrypto: false,
+    });
+    const jsRecipient = await suite.createDecapsulator(skR, {
+      useWebCrypto: false,
+    });
+    if (!compare(await jsRecipient.decap(ct), ssS)) {
+      throw new Error("The default ciphertext mismatches without native.");
+    }
+    const [jsCt, jsSs] = await jsSender.encap();
+    if (!compare(await recipient.decap(jsCt), jsSs)) {
+      throw new Error("The ciphertext without native mismatches.");
+    }
+    jsRecipient.destroy();
+
+    // a decapsulator with a key pair which it generated
+    const [gPkR, gRecipient] = await suite.generateDecapsulator();
+    const [gCt, gSs] = await (await suite.createEncapsulator(gPkR)).encap();
+    if (!compare(await gRecipient.decap(gCt), gSs)) {
+      throw new Error(
+        "The shared secret by the generated decapsulator mismatches.",
+      );
+    }
+    gRecipient.destroy();
+
+    // destroy
+    recipient.destroy();
+    let destroyed = false;
+    try {
+      await recipient.decap(ct);
+    } catch (_e) {
+      destroyed = true;
+    }
+    if (!destroyed) {
+      throw new Error("The destroyed decapsulator decapsulated a ciphertext.");
     }
   } catch (e) {
     return new Response("ng: " + e.message);

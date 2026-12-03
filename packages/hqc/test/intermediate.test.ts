@@ -1,9 +1,17 @@
 import { assertEquals, assertNotEquals } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
+import { HqcBase, newDecapKey, newEncapKey } from "../src/hqcBase.ts";
+import { pkeDecrypt, zeroDecoder } from "../src/hqcDecapsulator.ts";
+import {
+  codeEncode,
+  decodeEncapKey,
+  pkeEncrypt,
+} from "../src/hqcEncapsulator.ts";
+import { deriveKey, pkeKeygen } from "../src/hqcKeyGen.ts";
 import { sha3_256, shake256 } from "../src/sha3/sha3.ts";
 import { wordsToBytes } from "../src/utils.ts";
-import { NistDrbg, setRandom } from "./drng.ts";
+import { NistDrbg, withRandom } from "./drng.ts";
 import { HQC_PARAMS } from "./params.ts";
 import {
   concat,
@@ -11,36 +19,6 @@ import {
   parseIntermediates,
   testVectorPath,
 } from "./utils.ts";
-
-// The internals of an instance which the intermediate values are checked
-// against.
-type Internals = {
-  _vecX: Uint32Array;
-  _vecY: Uint32Array;
-  _vecH: Uint32Array;
-  _vecS: Uint32Array;
-  _vecR1: Uint32Array;
-  _vecR2: Uint32Array;
-  _vecE: Uint32Array;
-  _vecU: Uint32Array;
-  _vecV: Uint32Array;
-  _vecT: Uint32Array;
-  _bufEk: Uint8Array;
-  _bufCdw: Uint8Array;
-  _i(seed: Uint8Array): Uint8Array;
-  _h(ek: Uint8Array): Uint8Array;
-  _g(hEk: Uint8Array, m: Uint8Array, salt: Uint8Array): Uint8Array;
-  _j(hEk: Uint8Array, sigma: Uint8Array, ct: Uint8Array): Uint8Array;
-  _pkeKeygen(seedPke: Uint8Array): void;
-  _pkeEncrypt(
-    out: Uint8Array,
-    ek: Uint8Array,
-    m: Uint8Array,
-    theta: Uint8Array,
-  ): void;
-  _pkeDecrypt(m: Uint8Array, ct: Uint8Array): void;
-  _codeEncode(v: Uint32Array, m: Uint8Array): void;
-};
 
 // The official examples with intermediate values of the HQC team: one key
 // generation, encapsulation and decapsulation for each parameter set, with
@@ -60,7 +38,9 @@ HQC_PARAMS.forEach((params) =>
         hexToBytes(sections[section][label][index]);
       return { sections, hex };
     };
-    const internals = () => new params.Impl() as unknown as Internals;
+    const core = params.core;
+    // A workspace of its own, apart from the one which the operations share.
+    const base = () => new HqcBase(core);
     // The first `len` octets of a vector.
     const bytes = (v: Uint32Array, len: number) => {
       const out = new Uint8Array(len);
@@ -80,20 +60,19 @@ HQC_PARAMS.forEach((params) =>
       const { hex } = await load();
       // The example is generated with the entropy input 00 01 ... 2f.
       const drbg = new NistDrbg(new Uint8Array(48).map((_, i) => i));
-      const ctx = setRandom(
-        new params.Impl(),
-        (buffer) => drbg.fill(buffer),
-      );
-      const [pk, sk] = ctx.generateKeyPair();
-      assertEquals(sk, hex("KEYGEN", "seed_kem"));
-      assertEquals(pk, hex("KEYGEN", "ek_pke"));
-      assertEquals(pk, hex("ENCAPS", "ek_kem"));
+      await withRandom((buffer) => drbg.fill(buffer), async () => {
+        const [pk, sk] = await params.generateKeyPair();
+        assertEquals(sk, hex("KEYGEN", "seed_kem"));
+        assertEquals(pk, hex("KEYGEN", "ek_pke"));
+        assertEquals(pk, hex("ENCAPS", "ek_kem"));
 
-      const [ct, ss] = ctx.encap(pk);
-      assertEquals(ct, hex("ENCAPS", "c_kem"));
-      assertEquals(ss, hex("ENCAPS", "K"));
+        const [ct, ss] = await (await params.createEncapsulator(pk)).encap();
+        assertEquals(ct, hex("ENCAPS", "c_kem"));
+        assertEquals(ss, hex("ENCAPS", "K"));
 
-      assertEquals(ctx.decap(ct, sk), hex("DECAPS", "K_prime"));
+        const recipient = await params.createDecapsulator(sk);
+        assertEquals(await recipient.decap(ct), hex("DECAPS", "K_prime"));
+      });
     });
 
     it("HQC-KEM.Keygen", async () => {
@@ -106,69 +85,84 @@ HQC_PARAMS.forEach((params) =>
         ).digest(),
         hex("KEYGEN", "seed_pke"),
       );
-      const ctx = await params.create();
-      assertEquals(ctx.deriveKeyPair(seedKem), [
+      assertEquals(await params.deriveKeyPair(seedKem), [
         hex("KEYGEN", "ek_pke"),
         seedKem,
       ]);
+
+      // The key which a decapsulator holds: decoded, with sigma and H(ek).
+      const b = base();
+      const key = newDecapKey(core);
+      assertEquals(deriveKey(core, b, key, seedKem), hex("KEYGEN", "ek_pke"));
+      assertEquals(bytes(key.y, nBytes), hex("KEYGEN", "y"));
+      assertEquals(bytes(key.h, nBytes), hex("KEYGEN", "h"));
+      assertEquals(bytes(key.s, nBytes), hex("KEYGEN", "s"));
+      assertEquals(key.sigma, hex("DECAPS", "sigma"));
+      assertEquals(key.hEk, hex("DECAPS", "H(ek_pke)"));
     });
 
     it("HQC-PKE.Keygen", async () => {
       const { hex } = await load();
-      const ctx = internals();
+      const b = base();
       const seedPke = hex("KEYGEN", "seed_pke");
 
       // (seed_pke.dk, seed_pke.ek) = I(seed_pke)
       assertEquals(
-        ctx._i(seedPke),
+        b._i(seedPke),
         concat(hex("KEYGEN", "seed_dk"), hex("KEYGEN", "seed_ek")),
       );
       assertEquals(hex("KEYGEN", "seed_dk"), hex("KEYGEN", "dk_pke"));
 
-      ctx._pkeKeygen(seedPke);
-      assertEquals(bytes(ctx._vecY, nBytes), hex("KEYGEN", "y"));
-      assertEquals(bytes(ctx._vecX, nBytes), hex("KEYGEN", "x"));
-      assertEquals(bytes(ctx._vecH, nBytes), hex("KEYGEN", "h"));
-      assertEquals(bytes(ctx._vecS, nBytes), hex("KEYGEN", "s"));
-      assertEquals(ctx._bufEk, hex("KEYGEN", "ek_pke"));
+      const key = newDecapKey(core);
+      const ek = pkeKeygen(core, b, key, seedPke);
+      assertEquals(bytes(key.y, nBytes), hex("KEYGEN", "y"));
+      assertEquals(bytes(b._vecX, nBytes), hex("KEYGEN", "x"));
+      assertEquals(bytes(key.h, nBytes), hex("KEYGEN", "h"));
+      assertEquals(bytes(key.s, nBytes), hex("KEYGEN", "s"));
+      assertEquals(ek, hex("KEYGEN", "ek_pke"));
     });
 
     it("C.Encode", async () => {
       const { hex } = await load();
-      const ctx = internals();
-      ctx._codeEncode(ctx._vecV, hex("ENCAPS", "m"));
-      assertEquals(ctx._bufCdw, hex("ENCAPS", "Reed-Solomon code word"));
+      const b = base();
+      codeEncode(core, b, b._vecV, hex("ENCAPS", "m"));
+      assertEquals(b._bufCdw, hex("ENCAPS", "Reed-Solomon code word"));
       assertEquals(
-        bytes(ctx._vecV, n1n2Bytes),
+        bytes(b._vecV, n1n2Bytes),
         hex("ENCAPS", "Concatenated code word"),
       );
     });
 
     it("HQC-PKE.Encrypt", async () => {
       const { hex } = await load();
-      const ctx = internals();
+      const b = base();
       const ek = hex("ENCAPS", "ek_kem");
       const m = hex("ENCAPS", "m");
       const salt = hex("ENCAPS", "salt");
 
+      // the encryption key, decoded
+      const key = newEncapKey(core);
+      decodeEncapKey(b, key, ek);
+      assertEquals(bytes(key.h, nBytes), hex("ENCAPS", "h"));
+      assertEquals(bytes(key.s, nBytes), hex("ENCAPS", "s"));
+      assertEquals(key.hEk, hex("ENCAPS", "H(ek_kem)"));
+
       // (K, theta) = G(H(ek) || m || salt)
-      const hEk = ctx._h(ek).slice();
+      const hEk = b._h(ek).slice();
       assertEquals(hEk, hex("ENCAPS", "H(ek_kem)"));
-      const kTheta = ctx._g(hEk, m, salt).slice();
+      const kTheta = b._g(hEk, m, salt).slice();
       assertEquals(
         kTheta,
         concat(hex("ENCAPS", "K"), hex("ENCAPS", "theta")),
       );
 
       const out = new Uint8Array(params.ctSize);
-      ctx._pkeEncrypt(out, ek, m, kTheta.subarray(32));
-      assertEquals(bytes(ctx._vecH, nBytes), hex("ENCAPS", "h"));
-      assertEquals(bytes(ctx._vecS, nBytes), hex("ENCAPS", "s"));
-      assertEquals(bytes(ctx._vecR1, nBytes), hex("ENCAPS", "r1"));
-      assertEquals(bytes(ctx._vecR2, nBytes), hex("ENCAPS", "r2"));
-      assertEquals(bytes(ctx._vecE, nBytes), hex("ENCAPS", "e"));
-      assertEquals(bytes(ctx._vecU, nBytes), hex("ENCAPS", "u"));
-      assertEquals(bytes(ctx._vecV, n1n2Bytes), hex("ENCAPS", "v"));
+      pkeEncrypt(core, b, key, m, kTheta.subarray(32), out);
+      assertEquals(bytes(b._vecR1, nBytes), hex("ENCAPS", "r1"));
+      assertEquals(bytes(b._vecR2, nBytes), hex("ENCAPS", "r2"));
+      assertEquals(bytes(b._vecE, nBytes), hex("ENCAPS", "e"));
+      assertEquals(bytes(b._vecU, nBytes), hex("ENCAPS", "u"));
+      assertEquals(bytes(b._vecV, n1n2Bytes), hex("ENCAPS", "v"));
 
       // v = C.Encode(m) + Truncate(s.r2 + e)
       const v = hex("ENCAPS", "v");
@@ -185,7 +179,7 @@ HQC_PARAMS.forEach((params) =>
 
     it("HQC-PKE.Decrypt", async () => {
       const { hex } = await load();
-      const ctx = internals();
+      const b = base();
       const ct = hex("DECAPS", "c_kem");
       assertEquals(
         ct,
@@ -197,19 +191,24 @@ HQC_PARAMS.forEach((params) =>
       );
 
       // the decryption key
-      ctx._pkeKeygen(hex("DECAPS", "seed_pke"));
-      assertEquals(bytes(ctx._vecY, nBytes), hex("DECAPS", "y"));
-      assertEquals(bytes(ctx._vecY, nBytes), hex("DECAPS", "y", 1));
+      const key = newDecapKey(core);
+      pkeKeygen(core, b, key, hex("DECAPS", "seed_pke"));
+      assertEquals(bytes(key.y, nBytes), hex("DECAPS", "y"));
+      assertEquals(bytes(key.y, nBytes), hex("DECAPS", "y", 1));
 
       const m = new Uint8Array(params.k1);
-      ctx._pkeDecrypt(m, ct);
-      assertEquals(bytes(ctx._vecT, n1n2Bytes), hex("DECAPS", "Truncate(u.y)"));
+      try {
+        pkeDecrypt(core, b, key.y, ct, m);
+      } finally {
+        zeroDecoder(core);
+      }
+      assertEquals(bytes(b._vecT, n1n2Bytes), hex("DECAPS", "Truncate(u.y)"));
       assertEquals(
-        bytes(ctx._vecV, n1n2Bytes),
+        bytes(b._vecV, n1n2Bytes),
         hex("DECAPS", "v - Truncate(u.y)"),
       );
       assertEquals(
-        ctx._bufCdw,
+        b._bufCdw,
         hex(
           "DECAPS",
           "Reed-Muller decoding result (the input for the Reed-Solomon decoding algorithm)",
@@ -233,7 +232,7 @@ HQC_PARAMS.forEach((params) =>
         concat(hex("DECAPS", "seed_pke"), sigma),
       );
 
-      const internal = internals();
+      const internal = base();
       const hEk = internal._h(ek).slice();
       assertEquals(hEk, hex("DECAPS", "H(ek_pke)"));
       assertEquals(
@@ -261,9 +260,9 @@ HQC_PARAMS.forEach((params) =>
         kBar,
       );
 
-      const ctx = await params.create();
+      const recipient = await params.createDecapsulator(seedKem);
       const kPrime = hex("DECAPS", "K_prime");
-      assertEquals(ctx.decap(ct, seedKem), kPrime);
+      assertEquals(await recipient.decap(ct), kPrime);
       assertEquals(kPrime, hex("DECAPS", "K_prime_candidate"));
       assertNotEquals(kPrime, kBar);
 
@@ -272,9 +271,11 @@ HQC_PARAMS.forEach((params) =>
       const bad = ct.slice();
       bad[bad.length - 1] ^= 0x80;
       assertEquals(
-        ctx.decap(bad, seedKem),
+        await recipient.decap(bad),
         sha3_256(concat(hEk, sigma, bad, new Uint8Array([0x03]))),
       );
+      // and the key which it holds is as it was
+      assertEquals(await recipient.decap(ct), kPrime);
     });
   })
 );

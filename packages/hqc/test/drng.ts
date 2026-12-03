@@ -1,11 +1,5 @@
 import { createCipheriv } from "node:crypto";
 
-import type { HqcInterface } from "../mod.ts";
-
-type GetRandomValuesInputType = Parameters<
-  typeof Crypto.prototype.getRandomValues
->[0];
-
 /**
  * The deterministic random bit generator of the NIST KAT generator (rng.c of
  * PQCgenKAT): CTR_DRBG with AES-256, without a derivation function, a
@@ -68,19 +62,23 @@ export class NistDrbg {
 }
 
 /**
- * Replaces the random number generator of an instance with a function which
- * fills a buffer.
+ * Runs `fn` with `crypto.getRandomValues` replaced by a function which fills
+ * a buffer.
  */
-export function setRandom<T extends HqcInterface>(
-  ctx: T,
+export async function withRandom<T>(
   fill: (buffer: Uint8Array) => void,
-): T {
-  (ctx as unknown as { _api: Crypto })._api = {
-    getRandomValues: <B extends GetRandomValuesInputType>(buffer: B) => {
-      if (!(buffer instanceof Uint8Array)) throw new Error("Unsupported");
-      fill(buffer);
-      return buffer;
-    },
-  } as Crypto;
-  return ctx;
+  fn: () => Promise<T>,
+): Promise<T> {
+  const proto = Object.getPrototypeOf(globalThis.crypto);
+  const original = proto.getRandomValues;
+  proto.getRandomValues = function (buffer: Uint8Array) {
+    if (!(buffer instanceof Uint8Array)) throw new Error("Unsupported");
+    fill(buffer);
+    return buffer;
+  };
+  try {
+    return await fn();
+  } finally {
+    proto.getRandomValues = original;
+  }
 }

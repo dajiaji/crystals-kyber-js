@@ -4,11 +4,10 @@
  * Each library side is described as `[package, exportName]`.
  *
  * - `webpqc`: the packages of this repository, bundled from their sources.
- *   `@webpqc/mlkem`, `@webpqc/mldsa` and `@webpqc/slhdsa` have functions per
- *   role: the ones which derive a key pair, and the factory functions of
- *   what holds the key of the operation (an encapsulator and a verifier a
- *   public key, a decapsulator and a signer a private key). `@webpqc/hqc`
- *   has one factory function, of an instance which holds no key.
+ *   They have functions per role: the ones which derive a key pair, and the
+ *   factory functions of what holds the key of the operation (an
+ *   encapsulator and a verifier a public key, a decapsulator and a signer a
+ *   private key).
  * - `noble`: `@noble/post-quantum`, the pure JavaScript implementation which
  *   is most widely used.
  * - `liboqs`: `@oqs/liboqs-js`, liboqs compiled to WebAssembly, as in
@@ -50,11 +49,6 @@ export interface Suite {
   readonly seedIsPrivateKey?: boolean;
   /** The functions which the application of the role uses. */
   readonly webpqc: (role: Role) => Imports;
-  /**
-   * Whether the function is the factory of an instance which holds no key
-   * and does all the operations (`@webpqc/hqc`).
-   */
-  readonly keyless?: boolean;
   /** Absent if `@noble/post-quantum` does not implement the algorithm. */
   readonly noble?: Import;
   /** Absent if `@oqs/liboqs-js` does not implement the algorithm. */
@@ -107,10 +101,15 @@ const mlDsa = (size: number) => (role: Role): Imports =>
       `createMlDsa${size}${role === "verify" ? "Verifier" : "Signer"}`,
     ];
 
-/** One factory function for all the roles: see `Suite.keyless`. */
-const hqc = (level: number) => (): Imports => [
+/**
+ * The encapsulator for `encap`, and the decapsulator for `decap`, as ML-KEM.
+ * The private key is the seed, which is the only form it has.
+ */
+const hqc = (level: number) => (role: Role): Imports => [
   WEBPQC_HQC,
-  `createHqc${level}`,
+  role === "keygen"
+    ? `deriveHqc${level}KeyPair`
+    : `createHqc${level}${role === "decap" ? "Decapsulator" : "Encapsulator"}`,
 ];
 
 /** The signer for `sign`, and the verifier for `verify`, as ML-DSA. */
@@ -208,7 +207,6 @@ export const SUITES: readonly Suite[] = [
     kind: "kem",
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(1),
-    keyless: true,
   },
   {
     id: "hqc3",
@@ -216,7 +214,6 @@ export const SUITES: readonly Suite[] = [
     kind: "kem",
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(3),
-    keyless: true,
   },
   {
     id: "hqc5",
@@ -224,7 +221,6 @@ export const SUITES: readonly Suite[] = [
     kind: "kem",
     seedSize: HQC_SEED_SIZE,
     webpqc: hqc(5),
-    keyless: true,
   },
   slhDsaSuite("128s", 16),
   slhDsaSuite("128f", 16),
