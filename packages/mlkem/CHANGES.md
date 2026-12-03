@@ -1,5 +1,37 @@
 # Changes
 
+## Unreleased
+
+- Add an API whose operations are all asynchronous, and in which an encapsulator
+  holds a public key and a decapsulator a private key, so that the operations
+  can be delegated to the Web Cryptography API when it supports ML-KEM.
+  - `generateMlKem*KeyPair()` and `deriveMlKem*KeyPair(seed)` generate a key
+    pair. The private key is the 64-octet seed of FIPS 203 (`d || z`), not the
+    decapsulation key. `expandMlKem*PrivateKey(seed)` gives the decapsulation
+    key.
+  - `createMlKem*Encapsulator(pk)` takes a public key, and
+    `createMlKem*Decapsulator(sk)` takes a private key, a seed or a
+    decapsulation key. An invalid key is rejected there, including a
+    decapsulation key whose public key fails the modulus check.
+  - `generateMlKem*Decapsulator()` generates a key pair and gives the public key
+    and a decapsulator which holds the private key, for a key pair which is used
+    once.
+  - `encap(opts?)` and `decap(ct)` return a promise, and take no key. The seed
+    of `encap` is given as `encap({ seed })`.
+  - `destroy()` of a decapsulator erases the private key it holds.
+- Delegate encapsulation and decapsulation to the native ML-KEM of the Web
+  Cryptography API when the runtime has it, and fall back to the TypeScript
+  implementation otherwise. `createMlKem*Encapsulator(pk, opts?)`,
+  `createMlKem*Decapsulator(sk, opts?)` and `generateMlKem*Decapsulator(opts?)`
+  take the option `useWebCrypto` (`"auto"` by default, `true` or `false`).
+- Decode a key once for any number of operations: an encapsulator and a
+  decapsulator hold their key decoded, with the matrix A.
+- Split the implementation into key generation, encapsulation and decapsulation,
+  so that an application bundles only what it uses.
+- Deprecate `createMlKem512()`, `createMlKem768()`, `createMlKem1024()` and
+  `MlKemInterface`, which are to be removed in 4.0.0 with the classes
+  `MlKem512`, `MlKem768` and `MlKem1024`, which are already deprecated.
+
 ## Version 3.0.0
 
 Released 2026-11-22

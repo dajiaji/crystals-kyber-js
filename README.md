@@ -34,7 +34,8 @@ The algorithms are implemented in TypeScript. This project uses the native
 implementations defined by
 [Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)
 when available, and falls back to the TypeScript ones otherwise. This is done
-for ML-DSA (`@webpqc/mldsa`) so far, and is planned for the other algorithms.
+for ML-KEM (`@webpqc/mlkem`) and ML-DSA (`@webpqc/mldsa`) so far, and is planned
+for the other algorithms.
 
 ## Contributing
 

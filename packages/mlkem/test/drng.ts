@@ -1,28 +1,29 @@
-import type { MlKemBase } from "../src/mlKemBase.ts";
 import { shake128 } from "../src/deps.ts";
 
-type GetRandomValuesInputType = Parameters<
-  typeof Crypto.prototype.getRandomValues
->[0];
-
-export function getDeterministicMlKemClass<T extends typeof MlKemBase>(
-  MlKemClass: T,
-): T {
-  // @ts-ignore mixing constructor error expecting any[] as argument
-  return class DeterministicMlKem extends MlKemClass {
-    // deno-lint-ignore require-await
-    override async _setup() {
-      if (this._api !== undefined) {
-        return;
-      }
-      const shakeInstance = shake128.create({});
-      this._api = {
-        getRandomValues: <T extends GetRandomValuesInputType>(buffer: T) => {
-          if (!(buffer instanceof Uint8Array)) throw new Error("Unsupported");
-          shakeInstance.xofInto(buffer);
-          return buffer;
-        },
-      } as Crypto;
-    }
+/**
+ * Runs `fn` with `crypto.getRandomValues` replaced by a SHAKE128 stream, as
+ * the accumulated vectors of pq-crystals/kyber need. `random` draws from the
+ * same stream.
+ */
+export async function withDeterministicRandom(
+  fn: (random: (n: number) => Uint8Array) => Promise<void>,
+): Promise<void> {
+  const stream = shake128.create({});
+  const random = (n: number) => {
+    const out = new Uint8Array(n);
+    stream.xofInto(out);
+    return out;
   };
+  const proto = Object.getPrototypeOf(globalThis.crypto);
+  const original = proto.getRandomValues;
+  proto.getRandomValues = function (buffer: Uint8Array) {
+    if (!(buffer instanceof Uint8Array)) throw new Error("Unsupported");
+    stream.xofInto(buffer);
+    return buffer;
+  };
+  try {
+    await fn(random);
+  } finally {
+    proto.getRandomValues = original;
+  }
 }

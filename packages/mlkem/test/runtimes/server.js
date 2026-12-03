@@ -1,4 +1,26 @@
-import { MlKem1024, MlKem512, MlKem768 } from "./mlkem.js";
+import {
+  createMlKem1024,
+  createMlKem1024Decapsulator,
+  createMlKem1024Encapsulator,
+  createMlKem512,
+  createMlKem512Decapsulator,
+  createMlKem512Encapsulator,
+  createMlKem768,
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  deriveMlKem1024KeyPair,
+  deriveMlKem512KeyPair,
+  deriveMlKem768KeyPair,
+  expandMlKem1024PrivateKey,
+  expandMlKem512PrivateKey,
+  expandMlKem768PrivateKey,
+  generateMlKem1024Decapsulator,
+  generateMlKem1024KeyPair,
+  generateMlKem512Decapsulator,
+  generateMlKem512KeyPair,
+  generateMlKem768Decapsulator,
+  generateMlKem768KeyPair,
+} from "./mlkem.js";
 
 function compare(x, y) {
   if (x.length != y.length) {
@@ -16,83 +38,139 @@ function compare(x, y) {
   return z[0] === 1 ? true : false;
 }
 
+const SUITES = {
+  "/mlkem512": {
+    generateKeyPair: generateMlKem512KeyPair,
+    deriveKeyPair: deriveMlKem512KeyPair,
+    expandPrivateKey: expandMlKem512PrivateKey,
+    createEncapsulator: createMlKem512Encapsulator,
+    createDecapsulator: createMlKem512Decapsulator,
+    generateDecapsulator: generateMlKem512Decapsulator,
+    createLegacy: createMlKem512,
+  },
+  "/mlkem768": {
+    generateKeyPair: generateMlKem768KeyPair,
+    deriveKeyPair: deriveMlKem768KeyPair,
+    expandPrivateKey: expandMlKem768PrivateKey,
+    createEncapsulator: createMlKem768Encapsulator,
+    createDecapsulator: createMlKem768Decapsulator,
+    generateDecapsulator: generateMlKem768Decapsulator,
+    createLegacy: createMlKem768,
+  },
+  "/mlkem1024": {
+    generateKeyPair: generateMlKem1024KeyPair,
+    deriveKeyPair: deriveMlKem1024KeyPair,
+    expandPrivateKey: expandMlKem1024PrivateKey,
+    createEncapsulator: createMlKem1024Encapsulator,
+    createDecapsulator: createMlKem1024Decapsulator,
+    generateDecapsulator: generateMlKem1024Decapsulator,
+    createLegacy: createMlKem1024,
+  },
+};
+
 export async function testServer(request) {
   const url = new URL(request.url);
 
-  if (url.pathname === "/mlkem512") {
-    try {
-      // generateKeyPair/encap/decap
-      const recipient = new MlKem512();
-      const [pkR, skR] = await recipient.generateKeyPair();
-      const sender = new MlKem512();
-      const [ct, ssS] = await sender.encap(pkR);
-      const ssR = await recipient.decap(ct, skR);
-      if (!compare(ssS, ssR)) {
-        throw new Error("The two shared secrets mismatch.");
-      }
-
-      // deriveKeyPair
-      const seed = new Uint8Array(64);
-      globalThis.crypto.getRandomValues(seed);
-      const [dPkR, dSkR] = await recipient.deriveKeyPair(seed);
-      const [dPkR2, dSkR2] = await recipient.deriveKeyPair(seed);
-      if (!compare(dPkR, dPkR2) || !compare(dSkR, dSkR2)) {
-        throw new Error("The two derived keypairs mismatch.");
-      }
-    } catch (e) {
-      return new Response("ng: " + e.message);
-    }
-    return new Response("ok");
+  const suite = SUITES[url.pathname];
+  if (suite === undefined) {
+    return new Response("ng: invalid path", { status: 404 });
   }
-  if (url.pathname === "/mlkem768") {
-    try {
-      // generateKeyPair/encap/decap
-      const recipient = new MlKem768();
-      const [pkR, skR] = await recipient.generateKeyPair();
-      const sender = new MlKem768();
-      const [ct, ssS] = await sender.encap(pkR);
-      const ssR = await recipient.decap(ct, skR);
-      if (!compare(ssS, ssR)) {
-        throw new Error("The two shared secrets mismatch.");
-      }
-
-      // deriveKeyPair
-      const seed = new Uint8Array(64);
-      globalThis.crypto.getRandomValues(seed);
-      const [dPkR, dSkR] = await recipient.deriveKeyPair(seed);
-      const [dPkR2, dSkR2] = await recipient.deriveKeyPair(seed);
-      if (!compare(dPkR, dPkR2) || !compare(dSkR, dSkR2)) {
-        throw new Error("The two derived keypairs mismatch.");
-      }
-    } catch (e) {
-      return new Response("ng: " + e.message);
+  try {
+    // generateKeyPair/encap/decap
+    const [pkR, skR] = await suite.generateKeyPair();
+    const sender = await suite.createEncapsulator(pkR);
+    const [ct, ssS] = await sender.encap();
+    const recipient = await suite.createDecapsulator(skR);
+    const ssR = await recipient.decap(ct);
+    if (!compare(ssS, ssR)) {
+      throw new Error("The two shared secrets mismatch.");
     }
-    return new Response("ok");
-  }
-  if (url.pathname === "/mlkem1024") {
-    try {
-      // generateKeyPair/encap/decap
-      const recipient = new MlKem1024();
-      const [pkR, skR] = await recipient.generateKeyPair();
-      const sender = new MlKem1024();
-      const [ct, ssS] = await sender.encap(pkR);
-      const ssR = await recipient.decap(ct, skR);
-      if (!compare(ssS, ssR)) {
-        throw new Error("The two shared secrets mismatch.");
-      }
 
-      // deriveKeyPair
-      const seed = new Uint8Array(64);
-      globalThis.crypto.getRandomValues(seed);
-      const [dPkR, dSkR] = await recipient.deriveKeyPair(seed);
-      const [dPkR2, dSkR2] = await recipient.deriveKeyPair(seed);
-      if (!compare(dPkR, dPkR2) || !compare(dSkR, dSkR2)) {
-        throw new Error("The two derived keypairs mismatch.");
-      }
-    } catch (e) {
-      return new Response("ng: " + e.message);
+    // deriveKeyPair
+    const seed = new Uint8Array(64);
+    globalThis.crypto.getRandomValues(seed);
+    const [dPkR, dSkR] = await suite.deriveKeyPair(seed);
+    const [dPkR2, dSkR2] = await suite.deriveKeyPair(seed);
+    if (
+      !compare(dPkR, dPkR2) || !compare(dSkR, dSkR2) || !compare(dSkR, seed)
+    ) {
+      throw new Error("The two derived keypairs mismatch.");
     }
-    return new Response("ok");
+
+    // a decapsulator created from a private key in the expanded form
+    const expanded = await suite.expandPrivateKey(skR);
+    const eRecipient = await suite.createDecapsulator(expanded);
+    if (!compare(await eRecipient.decap(ct), ssS)) {
+      throw new Error("The shared secret by the expanded private key mismatches.");
+    }
+    eRecipient.destroy();
+
+    // native (default) and useWebCrypto: false interoperate
+    const jsSender = await suite.createEncapsulator(pkR, {
+      useWebCrypto: false,
+    });
+    const jsRecipient = await suite.createDecapsulator(skR, {
+      useWebCrypto: false,
+    });
+    if (!compare(await jsRecipient.decap(ct), ssS)) {
+      throw new Error("The default ciphertext mismatches without native.");
+    }
+    const [jsCt, jsSs] = await jsSender.encap();
+    if (!compare(await recipient.decap(jsCt), jsSs)) {
+      throw new Error("The ciphertext without native mismatches.");
+    }
+    jsRecipient.destroy();
+
+    // a decapsulator with a key pair which it generated
+    const [gPkR, gRecipient] = await suite.generateDecapsulator();
+    const [gCt, gSs] = await (await suite.createEncapsulator(gPkR)).encap();
+    if (!compare(await gRecipient.decap(gCt), gSs)) {
+      throw new Error(
+        "The shared secret by the generated decapsulator mismatches.",
+      );
+    }
+    gRecipient.destroy();
+
+    // the deprecated API, which takes the keys in every call
+
+    const legacy = await suite.createLegacy();
+
+    const [lPk, lSk] = legacy.generateKeyPair();
+
+    const [lCt, lSs] = legacy.encap(lPk);
+
+    const lRecipient = await suite.createDecapsulator(lSk);
+
+    if (
+
+      !compare(legacy.decap(lCt, lSk), lSs) ||
+
+      !compare(legacy.decap(ct, expanded), ssS) ||
+
+      !compare(await lRecipient.decap(lCt), lSs)
+
+    ) {
+
+      throw new Error("The deprecated API mismatches.");
+
+    }
+
+    lRecipient.destroy();
+
+
+    // destroy
+    recipient.destroy();
+    let destroyed = false;
+    try {
+      await recipient.decap(ct);
+    } catch (_e) {
+      destroyed = true;
+    }
+    if (!destroyed) {
+      throw new Error("The destroyed decapsulator decapsulated a ciphertext.");
+    }
+  } catch (e) {
+    return new Response("ng: " + e.message);
   }
-  return new Response("ng: invalid path", { status: 404 });
+  return new Response("ok");
 }

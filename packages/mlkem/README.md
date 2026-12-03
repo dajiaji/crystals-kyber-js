@@ -44,18 +44,16 @@ but includes the following improvements:
   implementation. Run `deno task bench` in [packages/mlkem](./) to see the
   benchmark results.
 - ✅ No dependencies on other libraries.
-- ✅ Tree-shaking friendly.
+- ✅ Tree-shaking friendly: key generation, encapsulation and decapsulation are
+  separated.
+- ✅ Uses the native ML-KEM of the Web Cryptography API when the runtime has it,
+  and falls back to the TypeScript implementation otherwise.
 - ✅ Fix [KyberSlash](https://kyberslash.cr.yp.to/index.html) vulnerability.
 - ✅ Passed all the tests published by:
   - [post-quantum-cryptography/KAT/MLKEM](https://github.com/post-quantum-cryptography/KAT/tree/main/MLKEM)
   - [C2SP/CCTV/ML-KEM](https://github.com/C2SP/CCTV/tree/main/ML-KEM)
   - [pq-crystals/kyber](https://github.com/pq-crystals/kyber) (10000 consecutive
     tests)
-
-> [!NOTE]
-> In the future, this package aims to use the native ML-KEM defined by
-> [Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)
-> when available, and fall back to the TypeScript implementation otherwise.
 
 This repository has the following packages:
 
@@ -74,26 +72,34 @@ npm install mlkem
 Then, you can use it as follows:
 
 ```ts
-import { createMlKem768 } from "mlkem";
+import {
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
+} from "mlkem";
 
 async function doMlKem() {
-  // Create a pre-initialized instance (available since v2.7.0).
-  // createMlKem512 and createMlKem1024 are also available.
-  const recipient = await createMlKem768();
-
-  // A recipient generates a key pair.
-  const [pkR, skR] = recipient.generateKeyPair();
+  // A recipient generates a key pair. The private key is a 64-octet seed.
+  // generateMlKem512KeyPair and generateMlKem1024KeyPair are also available.
+  const [pkR, skR] = await generateMlKem768KeyPair();
   //// Deterministic key generation is also supported
   // const seed = new Uint8Array(64);
   // globalThis.crypto.getRandomValues(seed);
-  // const [pkR, skR] = recipient.deriveKeyPair(seed);
+  // const [pkR, skR] = await deriveMlKem768KeyPair(seed);
 
-  // A sender generates a ciphertext and a shared secret with pkR.
-  const sender = await createMlKem768();
-  const [ct, ssS] = sender.encap(pkR);
+  // A sender creates an encapsulator which holds pkR, and generates a
+  // ciphertext and a shared secret with it.
+  const sender = await createMlKem768Encapsulator(pkR);
+  const [ct, ssS] = await sender.encap();
 
-  // The recipient decapsulates the ciphertext and generates the same shared secret with skR.
-  const ssR = recipient.decap(ct, skR);
+  // The recipient creates a decapsulator which holds skR, and generates the
+  // same shared secret from the ciphertext.
+  const recipient = await createMlKem768Decapsulator(skR);
+  const ssR = await recipient.decap(ct);
+
+  // Erase the private key which the decapsulator holds, when it is no longer
+  // needed.
+  recipient.destroy();
 
   // ssS === ssR
   return;
@@ -104,6 +110,11 @@ doMlKem().catch((err: unknown) => {
 });
 ```
 
+> [!IMPORTANT]
+> The functions above are available since v3.1.0. `createMlKem768()` and the
+> classes of the earlier versions are deprecated, and will be removed in v4: see
+> [Deprecated API](#deprecated-api).
+
 ## Index
 
 - [Installation](#installation)
@@ -113,6 +124,10 @@ doMlKem().catch((err: unknown) => {
   - [Bun](#bun)
   - [Web Browsers](#web-browsers)
 - [Usage](#usage)
+  - [Ephemeral key pairs](#ephemeral-key-pairs)
+  - [Private key formats](#private-key-formats)
+  - [Web Cryptography API](#web-cryptography-api)
+  - [Deprecated API](#deprecated-api)
 - [Contributing](#contributing)
 
 ## Installation
@@ -153,7 +168,11 @@ deno add @webpqc/mlkem
 Then, you can use the module from code like this:
 
 ```ts
-import { createMlKem1024, createMlKem512, createMlKem768 } from "@webpqc/mlkem";
+import {
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
+} from "@webpqc/mlkem";
 ```
 
 **HTTPS import (deprecated):**
@@ -180,7 +199,11 @@ pnpm dlx jsr add @webpqc/mlkem
 ```
 
 ```ts
-import { createMlKem1024, createMlKem512, createMlKem768 } from "@webpqc/mlkem";
+import {
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
+} from "@webpqc/mlkem";
 ```
 
 ### Bun
@@ -195,7 +218,11 @@ bunx jsr add @webpqc/mlkem
 ```
 
 ```ts
-import { createMlKem1024, createMlKem512, createMlKem768 } from "@webpqc/mlkem";
+import {
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
+} from "@webpqc/mlkem";
 ```
 
 ### Web Browsers
@@ -208,12 +235,12 @@ as well.
 <script type="module">
 // Using esm.sh:
 import {
-  createMlKem1024,
-  createMlKem512,
-  createMlKem768,
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
 } from "https://esm.sh/mlkem@<SEMVER>";
 // Using unpkg.com:
-// import { createMlKem768 } from "https://unpkg.com/mlkem@SEMVER";
+// import { generateMlKem768KeyPair } from "https://unpkg.com/mlkem@SEMVER";
 // ...
 </script>
 ```
@@ -225,16 +252,21 @@ This section shows some typical usage examples.
 ### Node.js
 
 ```js
-import { createMlKem768 } from "mlkem"; // Available since v2.7.0
+import {
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
+} from "mlkem";
 
 async function doMlKem() {
-  const recipient = await createMlKem768();
-  const [pkR, skR] = recipient.generateKeyPair();
+  const [pkR, skR] = await generateMlKem768KeyPair();
 
-  const sender = await createMlKem768();
-  const [ct, ssS] = sender.encap(pkR);
+  const sender = await createMlKem768Encapsulator(pkR);
+  const [ct, ssS] = await sender.encap();
 
-  const ssR = recipient.decap(ct, skR);
+  const recipient = await createMlKem768Decapsulator(skR);
+  const ssR = await recipient.decap(ct);
+  recipient.destroy();
 
   // ssS === ssR
   return;
@@ -248,16 +280,21 @@ doMlKem().catch((err) => {
 ### Deno, Cloudflare Workers and Bun
 
 ```ts
-import { createMlKem512 } from "@webpqc/mlkem";
+import {
+  createMlKem512Decapsulator,
+  createMlKem512Encapsulator,
+  generateMlKem512KeyPair,
+} from "@webpqc/mlkem";
 
 async function doMlKem() {
-  const recipient = await createMlKem512();
-  const [pkR, skR] = recipient.generateKeyPair();
+  const [pkR, skR] = await generateMlKem512KeyPair();
 
-  const sender = await createMlKem512();
-  const [ct, ssS] = sender.encap(pkR);
+  const sender = await createMlKem512Encapsulator(pkR);
+  const [ct, ssS] = await sender.encap();
 
-  const ssR = recipient.decap(ct, skR);
+  const recipient = await createMlKem512Decapsulator(skR);
+  const ssR = await recipient.decap(ct);
+  recipient.destroy();
 
   // ssS === ssR
   return;
@@ -275,18 +312,22 @@ doMlKem().catch((err: unknown) => {
   <head></head>
   <body>
     <script type="module">
-    // createMlKem* available since v2.7.0
-    import { createMlKem1024 } from "https://esm.sh/mlkem";
+    import {
+      createMlKem1024Decapsulator,
+      createMlKem1024Encapsulator,
+      generateMlKem1024KeyPair,
+    } from "https://esm.sh/mlkem";
 
     globalThis.doMlKem = async () => {
       try {
-        const recipient = await createMlKem1024();
-        const [pkR, skR] = recipient.generateKeyPair();
+        const [pkR, skR] = await generateMlKem1024KeyPair();
 
-        const sender = await createMlKem1024();
-        const [ct, ssS] = sender.encap(pkR);
+        const sender = await createMlKem1024Encapsulator(pkR);
+        const [ct, ssS] = await sender.encap();
 
-        const ssR = recipient.decap(ct, skR);
+        const recipient = await createMlKem1024Decapsulator(skR);
+        const ssR = await recipient.decap(ct);
+        recipient.destroy();
 
         // ssS === ssR
         return;
@@ -300,25 +341,98 @@ doMlKem().catch((err: unknown) => {
 </html>
 ```
 
-### Deprecated: Async API (`MlKem512`, `MlKem768`, `MlKem1024`)
+### Ephemeral key pairs
 
-The class-based async API (`new MlKem768()`) is deprecated and will be removed
-in a future release. Please migrate to the `createMlKem*` functions shown above.
+For a key pair which is used for one exchange, `generateMlKem*Decapsulator`
+generates it and resolves to the public key and a decapsulator which already
+holds the private key, so that the private key is neither derived again nor
+handed to the application.
+
+```ts
+const [pk, recipient] = await generateMlKem768Decapsulator();
+
+// The peer, which is given pk, sends ct back.
+const [ct, ssS] = await (await createMlKem768Encapsulator(pk)).encap();
+
+const ssR = await recipient.decap(ct);
+recipient.destroy();
+// ssS === ssR
+```
+
+### Private key formats
+
+The private key is the 64-octet seed of FIPS 203 (`d || z`), which is also what
+the Web Cryptography API imports and exports (`raw-seed`). For interoperability,
+`createMlKem*Decapsulator` also accepts a decapsulation key of FIPS 203, which
+is the private key of the [deprecated API](#deprecated-api), and
+`expandMlKem*PrivateKey` converts a seed to it.
+
+```ts
+const expanded = await expandMlKem768PrivateKey(sk); // 2400 octets
+const recipient = await createMlKem768Decapsulator(expanded);
+```
+
+### Web Cryptography API
+
+An encapsulator and a decapsulator delegate to the native ML-KEM of the runtime
+([Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/))
+if it has one, and use the TypeScript implementation otherwise. Both give the
+same results. The option `useWebCrypto` of `createMlKem*Encapsulator`,
+`createMlKem*Decapsulator` and `generateMlKem*Decapsulator` controls it:
+
+| `useWebCrypto`     | Delegates                                                                    |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `"auto"` (default) | If the runtime has the native ML-KEM, except where Node.js prints a warning. |
+| `true`             | If the runtime has the native ML-KEM, also there.                            |
+| `false`            | Never.                                                                       |
+
+```ts
+const sender = await createMlKem768Encapsulator(pk, { useWebCrypto: false });
+```
+
+Node.js prints an `ExperimentalWarning` when its native ML-KEM is used before
+24.23 and 26.12, and for ML-KEM-512 in every version so far, so `"auto"` does
+not use it there. The TypeScript implementation is also used for what the native
+one cannot do: key generation, a decapsulation key of FIPS 203, encapsulation
+with a `seed`, and a parameter set which the runtime does not have (ML-KEM-512
+on Chromium 159 and Bun 1.4).
+
+The native ML-KEM is not the faster one in every runtime. With ML-KEM-768, the
+TypeScript implementation (`{ useWebCrypto: false }`) took about half the time
+of the native one for `encap` and about 70% for `decap` on Node.js 26.14 and
+Deno 2.9.8, and the native one was about 7 times as fast on Bun 1.4.5.
+
+See the [documentation](https://dajiaji.github.io/webpqc/docs/main/) for the
+details of the API.
+
+### Deprecated API
+
+`createMlKem512()`, `createMlKem768()` and `createMlKem1024()`, and the classes
+`MlKem512`, `MlKem768` and `MlKem1024`, which take the keys in every call, are
+deprecated and will be removed in v4. Please migrate to the functions shown
+above. Public keys, ciphertexts and shared secrets are the same, and
+`createMlKem*Decapsulator` accepts the private keys of the deprecated API.
 
 ```ts
 // DEPRECATED - avoid using this pattern
-import { MlKem768 } from "mlkem";
-const recipient = new MlKem768();
-const [pkR, skR] = await recipient.generateKeyPair();
-const [ct, ssS] = await recipient.encap(pkR);
-const ssR = await recipient.decap(ct, skR);
-
-// RECOMMENDED - use createMlKem* instead (available since v2.7.0)
 import { createMlKem768 } from "mlkem";
-const recipient = await createMlKem768();
-const [pkR, skR] = recipient.generateKeyPair(); // sync
-const [ct, ssS] = recipient.encap(pkR); // sync
-const ssR = recipient.decap(ct, skR); // sync
+const ctx = await createMlKem768();
+const [pkR, skR] = ctx.generateKeyPair();
+const [ct, ssS] = ctx.encap(pkR);
+const ssR = ctx.decap(ct, skR);
+
+// RECOMMENDED - use these instead (available since v3.1.0)
+import {
+  createMlKem768Decapsulator,
+  createMlKem768Encapsulator,
+  generateMlKem768KeyPair,
+} from "mlkem";
+const [pkR, skR] = await generateMlKem768KeyPair(); // skR is a 64-octet seed
+const sender = await createMlKem768Encapsulator(pkR);
+const [ct, ssS] = await sender.encap();
+const recipient = await createMlKem768Decapsulator(skR);
+const ssR = await recipient.decap(ct);
+recipient.destroy();
 ```
 
 ## Contributing
