@@ -5,6 +5,8 @@
  * A parameter set of SLH-DSA (FIPS 205, Table 2). lg_w is 4 for all of them.
  */
 export interface SlhDsaParams {
+  /** The name of the parameter set, as in the Web Cryptography API. */
+  readonly name: string;
   /** The security parameter: the size of a hash value in octets. */
   readonly n: number;
   /** The height of the hypertree. */
@@ -23,6 +25,7 @@ export interface SlhDsaParams {
 
 /** SLH-DSA-SHAKE-128s (NIST security category 1, small signatures). */
 export const SLH_DSA_SHAKE_128S: SlhDsaParams = {
+  name: "SLH-DSA-SHAKE-128s",
   n: 16,
   h: 63,
   d: 7,
@@ -34,6 +37,7 @@ export const SLH_DSA_SHAKE_128S: SlhDsaParams = {
 
 /** SLH-DSA-SHAKE-128f (NIST security category 1, fast signing). */
 export const SLH_DSA_SHAKE_128F: SlhDsaParams = {
+  name: "SLH-DSA-SHAKE-128f",
   n: 16,
   h: 66,
   d: 22,
@@ -45,6 +49,7 @@ export const SLH_DSA_SHAKE_128F: SlhDsaParams = {
 
 /** SLH-DSA-SHAKE-192s (NIST security category 3, small signatures). */
 export const SLH_DSA_SHAKE_192S: SlhDsaParams = {
+  name: "SLH-DSA-SHAKE-192s",
   n: 24,
   h: 63,
   d: 7,
@@ -56,6 +61,7 @@ export const SLH_DSA_SHAKE_192S: SlhDsaParams = {
 
 /** SLH-DSA-SHAKE-192f (NIST security category 3, fast signing). */
 export const SLH_DSA_SHAKE_192F: SlhDsaParams = {
+  name: "SLH-DSA-SHAKE-192f",
   n: 24,
   h: 66,
   d: 22,
@@ -67,6 +73,7 @@ export const SLH_DSA_SHAKE_192F: SlhDsaParams = {
 
 /** SLH-DSA-SHAKE-256s (NIST security category 5, small signatures). */
 export const SLH_DSA_SHAKE_256S: SlhDsaParams = {
+  name: "SLH-DSA-SHAKE-256s",
   n: 32,
   h: 64,
   d: 8,
@@ -78,6 +85,7 @@ export const SLH_DSA_SHAKE_256S: SlhDsaParams = {
 
 /** SLH-DSA-SHAKE-256f (NIST security category 5, fast signing). */
 export const SLH_DSA_SHAKE_256F: SlhDsaParams = {
+  name: "SLH-DSA-SHAKE-256f",
   n: 32,
   h: 68,
   d: 17,

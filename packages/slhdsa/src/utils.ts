@@ -45,6 +45,15 @@ export function byteLengthOf(value: Uint8Array): number {
 }
 
 /**
+ * Copies a Uint8Array to a plain Uint8Array of its own buffer, which has the
+ * elements which were there when it was called, whatever is done with the
+ * original afterwards.
+ */
+export function copyBytes(value: Uint8Array): Uint8Array {
+  return new Uint8Array(value);
+}
+
+/**
  * Asserts that an argument is a Uint8Array which still has its elements.
  *
  * Another type such as ArrayBuffer has `byteLength` but no elements to read,

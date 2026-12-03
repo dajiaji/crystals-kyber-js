@@ -1,10 +1,12 @@
 export { SlhDsaError } from "./src/errors.ts";
 export type {
+  SlhDsaCreateOptions,
   SlhDsaSignerInterface,
   SlhDsaSignOptions,
   SlhDsaVerifierInterface,
   SlhDsaVerifyOptions,
 } from "./src/interfaces.ts";
+export type { WebCryptoOption } from "./src/native.ts";
 export {
   createSlhDsaShake128sSigner,
   createSlhDsaShake128sVerifier,

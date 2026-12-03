@@ -31,6 +31,8 @@ An SLH-DSA (NIST FIPS 205) implementation written in TypeScript.<br>
   -192f, -256s and -256f.
 - ✅ Written in TypeScript.
 - ✅ Hedged and deterministic signing, with a context string.
+- ✅ Uses the native SLH-DSA of the Web Cryptography API when the runtime has
+  it, and falls back to the TypeScript implementation otherwise.
 - ✅ Deterministic key generation support.
 - ✅ No dependencies on other libraries.
 - ✅ Tree-shaking friendly: the verifier is separated from the signer, so an
@@ -45,11 +47,6 @@ An SLH-DSA (NIST FIPS 205) implementation written in TypeScript.<br>
 > [!WARNING]
 > This package is at an early stage. The API may change, and the implementation
 > has not been audited.
-
-> [!NOTE]
-> In the future, this package aims to use the native SLH-DSA defined by
-> [Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)
-> when available, and fall back to the TypeScript implementation otherwise.
 
 ## Installation
 
@@ -144,6 +141,51 @@ const msg = new TextEncoder().encode("hello world");
 const sig = await signer.sign(msg, { deterministic: true });
 ```
 
+### Web Cryptography API
+
+A signer and a verifier delegate to the native SLH-DSA of the runtime
+([Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/))
+if it has one, and use the TypeScript implementation otherwise. Both give the
+same results. The option `useWebCrypto` of `createSlhDsaShake*Signer` and
+`createSlhDsaShake*Verifier` controls it:
+
+| `useWebCrypto`     | Delegates                                               |
+| ------------------ | ------------------------------------------------------- |
+| `"auto"` (default) | If the runtime has the native SLH-DSA, except Node.js.  |
+| `true`             | If the runtime has the native SLH-DSA, also on Node.js. |
+| `false`            | Never.                                                  |
+
+```ts
+import {
+  createSlhDsaShake128fSigner,
+  generateSlhDsaShake128fKeyPair,
+} from "@webpqc/slhdsa";
+
+const [_pk, sk] = await generateSlhDsaShake128fKeyPair();
+const signer = await createSlhDsaShake128fSigner(sk, { useWebCrypto: false });
+```
+
+Deno has the native SLH-DSA, as of 2.9. Node.js has none in the Web Cryptography
+API so far, and printed an `ExperimentalWarning` for ML-DSA when it added it, so
+`"auto"` does not try it there. The TypeScript implementation is also used for
+signing with a `seed` or with `deterministic: true`, which the native one cannot
+do, and for verifying with a context string.
+
+The native one is not necessarily faster: on Deno 2.9 it takes about as long as
+the TypeScript implementation. What it gives there is that signing does not
+block the thread. Creating a signer takes longer with it, as the runtime checks
+the private key when it imports it: about 0.3 to 0.5 seconds with the `s`
+parameter sets on Deno 2.9.
+
+The native one is checked by the TypeScript implementation where a wrong answer
+would go unnoticed. A signer verifies the first signature which the native one
+gives it, so that a private key which the runtime takes but cannot sign with is
+still detected, as described [below](#api). It also verifies each signature with
+a context string, and a verifier does not ask the native one about a signature
+with a context string: a runtime which ignored the context string would give and
+accept signatures which are not bound to it. A verifier verifies again what the
+native one rejects.
+
 ## Parameter sets
 
 The parameter sets differ in the security category, and in what they are
@@ -162,11 +204,12 @@ the size of a hash value.
 
 SLH-DSA is slow by design, as a signature is made of millions of hash
 computations with the `s` parameter sets. The operations return a promise, but
-they are computed on the calling thread for now, so signing with them blocks the
-thread for seconds: run it in a worker where that matters. Verification is fast
-with all the parameter sets. The times below are rough ones on a laptop, to show
-the orders of magnitude; `deno task bench` measures them, next to the ones of
-[@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum).
+the TypeScript implementation computes them on the calling thread, so signing
+with it blocks the thread for seconds: run it in a worker where that matters.
+Verification is fast with all the parameter sets. The times below are rough ones
+of the TypeScript implementation on a laptop, to show the orders of magnitude;
+`deno task bench` measures them, next to the ones of the Web Cryptography API
+and of [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum).
 
 | Parameter set      | Key generation | Signing | Verification |
 | ------------------ | -------------- | ------- | ------------ |
@@ -182,12 +225,12 @@ the orders of magnitude; `deno task bench` measures them, next to the ones of
 All the functions and the methods below, except `destroy`, return a promise.
 There are four functions for each parameter set, e.g. for SLH-DSA-SHAKE-128s:
 
-| Function                             | Resolves to                                                 |
-| ------------------------------------ | ----------------------------------------------------------- |
-| `generateSlhDsaShake128sKeyPair()`   | A key pair `[publicKey, privateKey]`.                       |
-| `deriveSlhDsaShake128sKeyPair(seed)` | A key pair `[publicKey, privateKey]` from a 3n-octet seed.  |
-| `createSlhDsaShake128sSigner(sk)`    | `SlhDsaSignerInterface`, which holds the private key `sk`.  |
-| `createSlhDsaShake128sVerifier(pk)`  | `SlhDsaVerifierInterface`, which holds the public key `pk`. |
+| Function                                   | Resolves to                                                 |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| `generateSlhDsaShake128sKeyPair()`         | A key pair `[publicKey, privateKey]`.                       |
+| `deriveSlhDsaShake128sKeyPair(seed)`       | A key pair `[publicKey, privateKey]` from a 3n-octet seed.  |
+| `createSlhDsaShake128sSigner(sk, opts?)`   | `SlhDsaSignerInterface`, which holds the private key `sk`.  |
+| `createSlhDsaShake128sVerifier(pk, opts?)` | `SlhDsaVerifierInterface`, which holds the public key `pk`. |
 
 The signer is separated from the verifier, so that a bundler includes only the
 code of the role which an application uses.
@@ -225,7 +268,10 @@ the check costs nothing. It detects a private key in which these three parts do
 not belong together, e.g. one of another parameter set of the same security
 category, which has the same length. It is not an integrity check of the whole
 private key: `SK.prf` is not a part of the computation, so a change in it is not
-detected, and gives signatures which are still valid.
+detected, and gives signatures which are still valid. The same holds when the
+Web Cryptography API is used: a runtime which rejects such a private key leaves
+signing to the TypeScript implementation, and so does a signature of the native
+one which the public key in the private key does not verify.
 
 See [bench/bundle](../../bench/bundle/) for the bundle sizes of each role.
 

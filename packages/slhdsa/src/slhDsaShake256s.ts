@@ -1,4 +1,5 @@
 import type {
+  SlhDsaCreateOptions,
   SlhDsaSignerInterface,
   SlhDsaVerifierInterface,
 } from "./interfaces.ts";
@@ -63,12 +64,14 @@ export function deriveSlhDsaShake256sKeyPair(
  * to erase the private key which it holds, when it is no longer needed.
  *
  * @param sk A private key (128 octets).
+ * @param opts Options: see {@link SlhDsaCreateOptions}.
  * @returns A promise that resolves to an {@link SlhDsaSignerInterface} instance.
  */
 export function createSlhDsaShake256sSigner(
   sk: Uint8Array,
+  opts?: SlhDsaCreateOptions,
 ): Promise<SlhDsaSignerInterface> {
-  return SlhDsaSigner._create(SLH_DSA_SHAKE_256S, sk);
+  return SlhDsaSigner._create(SLH_DSA_SHAKE_256S, sk, opts);
 }
 
 /**
@@ -79,6 +82,7 @@ export function createSlhDsaShake256sSigner(
  * generation and signing.
  *
  * @param pk A public key (64 octets).
+ * @param opts Options: see {@link SlhDsaCreateOptions}.
  * @returns A promise that resolves to an {@link SlhDsaVerifierInterface} instance.
  *
  * @example
@@ -94,6 +98,7 @@ export function createSlhDsaShake256sSigner(
  */
 export function createSlhDsaShake256sVerifier(
   pk: Uint8Array,
+  opts?: SlhDsaCreateOptions,
 ): Promise<SlhDsaVerifierInterface> {
-  return SlhDsaVerifier._create(SLH_DSA_SHAKE_256S, pk);
+  return SlhDsaVerifier._create(SLH_DSA_SHAKE_256S, pk, opts);
 }

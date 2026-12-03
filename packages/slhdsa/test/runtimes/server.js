@@ -113,6 +113,20 @@ export async function testServer(request) {
       throw new Error("The signature was accepted without its context.");
     }
 
+    // The option useWebCrypto: the signature is also verified without the
+    // Web Cryptography API, and with it where the runtime has SLH-DSA.
+    for (const useWebCrypto of [false, true]) {
+      const other = await createVerifier(pk, { useWebCrypto });
+      if (
+        !(await other.verify(sig, msg, { context })) ||
+        await other.verify(sig, msg)
+      ) {
+        throw new Error(
+          `The verification failed with useWebCrypto: ${useWebCrypto}.`,
+        );
+      }
+    }
+
     // deriveKeyPair: the first three quarters of a private key are the seed
     // which it is derived from (SK.seed || SK.prf || PK.seed).
     const [dPk, dSk] = await deriveKeyPair(sk.slice(0, sk.length / 4 * 3));

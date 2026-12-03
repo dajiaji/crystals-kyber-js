@@ -53,14 +53,17 @@ function swap32IfBE(arr: Uint32Array): void {
 
 /**
  * The part of SLH-DSA which signing and verification have in common: the
- * parameter set, hashing, and the computation of public values from a
- * signature.
+ * parameter set, hashing, and the verification of a signature with a public
+ * key which is given. The signer needs the last one for a signature which
+ * the Web Cryptography API gave.
  *
- * It has no key generation, signing or verification by itself, so that an
- * application which only verifies does not bundle the code for signing, and
- * vice versa. See `SlhDsaSigner` and `SlhDsaVerifier`.
+ * It has no key generation or signing, and holds no key, so that an
+ * application which only verifies does not bundle the code for signing. See
+ * `SlhDsaSigner` and `SlhDsaVerifier`.
  */
 export class SlhDsaBase {
+  // The name of the parameter set, as in the Web Cryptography API.
+  protected _name: string;
   // The parameter set (FIPS 205, Table 2).
   protected _n: number;
   protected _d: number;
@@ -107,6 +110,7 @@ export class SlhDsaBase {
 
   constructor(params: SlhDsaParams) {
     const n = params.n;
+    this._name = params.name;
     this._n = n;
     this._d = params.d;
     this._hp = params.hPrime;
@@ -455,6 +459,51 @@ export class SlhDsaBase {
     const pkAdrs = this._adrs2;
     deriveAddress(pkAdrs, adrs, FORS_ROOTS);
     this._hashLong(node, 0, pkAdrs, roots);
+  }
+
+  /**
+   * slh_verify_internal (FIPS 205, Algorithm 20) with a public key, for a
+   * message given as the parts to be hashed one after another.
+   *
+   * The caller must have validated the type of the arguments, and must call
+   * _zero() afterwards.
+   */
+  protected _verifyWith(
+    pk: Uint8Array,
+    sig: Uint8Array,
+    msgParts: Uint8Array[],
+  ): boolean {
+    // A signature of an incorrect length is rejected, before hashing the
+    // message.
+    if (byteLengthOf(sig) !== this._sigSize) {
+      return false;
+    }
+    const n = this._n;
+    const pkSeed = pk.subarray(0, n);
+    const pkRoot = pk.subarray(n);
+    this._pkSeed = pkSeed;
+    this._computeDigest(sig.subarray(0, n), pkSeed, pkRoot, msgParts);
+
+    const adrs = this._adrs;
+    this._firstLayer(adrs);
+    this._forsPkFromSig(sig, n, adrs);
+
+    // ht_verify (FIPS 205, Algorithm 13)
+    let off = n + this._forsSigSize;
+    this._firstLayer(adrs);
+    for (let layer = 0; layer < this._d; layer++) {
+      if (layer > 0) {
+        this._nextLayer(adrs, layer);
+      }
+      this._xmssPkFromSig(this._leaf, sig, off, adrs);
+      off += this._xmssSigSize;
+    }
+    const root = this._node;
+    let diff = 0;
+    for (let i = 0; i < n; i++) {
+      diff |= root[i] ^ pkRoot[i];
+    }
+    return diff === 0;
   }
 
   /**
