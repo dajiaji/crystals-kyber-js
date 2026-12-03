@@ -1,0 +1,75 @@
+name: LLRT CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        include:
+          - llrt-version: v0.10.0-beta
+            # The SHA-256 of llrt-linux-x64.zip of the release.
+            llrt-sha256: 0b4d15c05e43073b5884c3486705caa22a69276c09fb34e8475110dd8ee0c7d6
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
+        with:
+          deno-version: 2.x
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22.x
+      - name: Run dnt
+        run: deno task dnt
+      - name: Install build tools
+        working-directory: ./npm
+        run: npm ci
+      - name: Add npm binaries to PATH
+        run: echo "${GITHUB_WORKSPACE}/npm/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Install LLRT
+        env:
+          LLRT_VERSION: ${{ matrix.llrt-version }}
+          LLRT_SHA256: ${{ matrix.llrt-sha256 }}
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/llrt.zip" "https://github.com/awslabs/llrt/releases/download/${LLRT_VERSION}/llrt-linux-x64.zip"
+          echo "${LLRT_SHA256}  ${RUNNER_TEMP}/llrt.zip" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/llrt"
+          unzip -q "${RUNNER_TEMP}/llrt.zip" -d "${RUNNER_TEMP}/llrt"
+          echo "${RUNNER_TEMP}/llrt" >> "$GITHUB_PATH"
+      - name: Show the version of LLRT
+        run: llrt --version
+      - name: Build test bundle
+        run: deno task minify:mlkem > packages/mlkem/test/runtimes/mlkem.js
+      - name: Run test
+        working-directory: ./packages/mlkem/test/runtimes/llrt
+        run: llrt index.js
+      - name: Build test bundle for mldsa
+        run: deno task minify:webpqc-mldsa > packages/mldsa/test/runtimes/mldsa.js
+      - name: Run test for mldsa
+        working-directory: ./packages/mldsa/test/runtimes/llrt
+        run: llrt index.js
+      - name: Build test bundle for hqc
+        run: deno task minify:webpqc-hqc > packages/hqc/test/runtimes/hqc.js
+      - name: Run test for hqc
+        working-directory: ./packages/hqc/test/runtimes/llrt
+        run: llrt index.js
+      - name: Build test bundle for slhdsa
+        run: deno task minify:webpqc-slhdsa > packages/slhdsa/test/runtimes/slhdsa.js
+      - name: Run test for slhdsa
+        working-directory: ./packages/slhdsa/test/runtimes/llrt
+        run: llrt index.js
