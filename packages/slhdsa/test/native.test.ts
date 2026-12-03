@@ -116,6 +116,9 @@ describe("useWebCrypto", () => {
       assertEquals(nativeByDefault({ process: llrt }), true);
       const navigator = { userAgent: "Cloudflare-Workers" };
       assertEquals(nativeByDefault({ process: node, navigator }), true);
+      // Cloudflare Workers without navigator (no_global_navigator)
+      const Cloudflare = { compatibilityFlags: {} };
+      assertEquals(nativeByDefault({ process: node, Cloudflare }), true);
     });
 
     it("should be false for Node.js", () => {

@@ -4,7 +4,8 @@ The source of <https://dajiaji.github.io/webpqc/status/>: a page which shows
 which JavaScript runtimes have ML-KEM, ML-DSA and SLH-DSA in the Web
 Cryptography API
 ([Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)),
-and what `@webpqc/mlkem` and `@webpqc/mldsa` do on each of them.
+and what `@webpqc/mlkem`, `@webpqc/mldsa` and `@webpqc/slhdsa` do on each of
+them.
 
 The statuses are not taken from documentation. A probe
 ([`src/probe.ts`](./src/probe.ts)) calls the API on each runtime: it generates
@@ -16,6 +17,14 @@ takes, as they fall back to their TypeScript implementations otherwise: the
 probe checks a result on the conditions of the package, and compares a
 ciphertext and a signature which the package gave with the ones which the native
 implementation gave.
+
+`@webpqc/slhdsa` is not run with the parameter sets for small signatures (`s`)
+on a runtime to which it does not delegate the signing: signing with them takes
+seconds in TypeScript, and minutes on a runtime without a JIT compiler. The page
+shows them as not run. Before a parameter set is run, the probe checks, with a
+fixed test key pair, that the runtime imports the private key and signs with it,
+that the TypeScript implementation accepts the signature, and that the package
+imports the private key to the runtime with its default options.
 
 The probe is run on:
 
@@ -80,13 +89,14 @@ TypeScript, so esbuild bundles it for them (`bundle`, ESM, `target=es2022`,
 minified). `@webpqc/*` packages are bundled with it, directly from
 `packages/<name>/mod.ts`.
 
-| Source          | Output                | Runs on                                 |
-| --------------- | --------------------- | --------------------------------------- |
-| `src/cli.ts`    | `dist/cli.js`         | Node.js, Deno, Bun and LLRT             |
-| `src/worker.ts` | `dist/worker.js`      | Cloudflare Workers (workerd)            |
-| `src/runner.ts` | `dist/site/probe.js`  | The browsers, and the page              |
-| `src/page.ts`   | `dist/site/page.js`   | The page: it imports `probe.js`         |
-| `public/`       | `dist/site/` (copied) | The page, and the statuses to be quoted |
+| Source                | Output                      | Runs on                                        |
+| --------------------- | --------------------------- | ---------------------------------------------- |
+| `src/cli.ts`          | `dist/cli.js`               | Node.js, Deno, Bun and LLRT                    |
+| `src/worker.ts`       | `dist/worker.js`            | Cloudflare Workers (workerd)                   |
+| `src/runner.ts`       | `dist/site/probe.js`        | The browsers, and the page                     |
+| `src/page.ts`         | `dist/site/page.js`         | The page: it imports `probe.js`                |
+| `src/probe-worker.ts` | `dist/site/probe-worker.js` | A worker of the page, which probes the browser |
+| `public/`             | `dist/site/` (copied)       | The page, and the statuses to be quoted        |
 
 ## Publication
 

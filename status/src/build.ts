@@ -37,7 +37,10 @@ const webpqcSources: esbuild.Plugin = {
   },
 };
 
-/** The page imports the probe which the browsers are probed with. */
+/**
+ * The page and its worker import the probe which the browsers are probed
+ * with.
+ */
 const sharedProbe: esbuild.Plugin = {
   name: "shared-probe",
   setup(build) {
@@ -86,6 +89,7 @@ export async function build(): Promise<void> {
     // What the browsers run: the probe, and the page which imports it.
     bundle("runner.ts", join(SITE, "probe.js")),
     bundle("page.ts", join(SITE, "page.js"), [sharedProbe]),
+    bundle("probe-worker.ts", join(SITE, "probe-worker.js"), [sharedProbe]),
     cp(PUBLIC, SITE, { recursive: true }),
   ]);
   for (const outcome of outcomes) {

@@ -178,7 +178,7 @@ jobs:
       - name: Build the status page
         run: |
           # The parts of the page, without which it shows nothing.
-          for f in index.html page.js probe.js reported.json results.json; do
+          for f in index.html page.js probe.js probe-worker.js reported.json results.json; do
             test -s "status/dist/site/$f"
           done
           cp -r status/dist/site pages/status

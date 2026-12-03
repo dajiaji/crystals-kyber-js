@@ -16,6 +16,7 @@ export interface NativeKey {
 interface Globals {
   process?: { versions?: { node?: string; llrt?: string } };
   navigator?: { userAgent?: string };
+  Cloudflare?: unknown;
   Bun?: unknown;
   Deno?: unknown;
 }
@@ -27,10 +28,12 @@ interface Globals {
  */
 export function nativeByDefault(g: Globals = globalThis as Globals): boolean {
   // Bun, Deno, LLRT and Cloudflare Workers have `process.versions.node` as
-  // well.
+  // well. Cloudflare Workers have no `navigator` with the compatibility flag
+  // `no_global_navigator`.
   return g.process?.versions?.node === undefined || g.Bun !== undefined ||
     g.Deno !== undefined || g.process?.versions?.llrt !== undefined ||
-    g.navigator?.userAgent === "Cloudflare-Workers";
+    g.navigator?.userAgent === "Cloudflare-Workers" ||
+    g.Cloudflare !== undefined;
 }
 
 /** @internal */
