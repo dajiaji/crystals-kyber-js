@@ -1,0 +1,96 @@
+# Post-quantum Web Crypto status
+
+The source of <https://dajiaji.github.io/webpqc/status/>: a page which shows
+which JavaScript runtimes have ML-KEM, ML-DSA and SLH-DSA in the Web
+Cryptography API
+([Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/)),
+and what `@webpqc/mlkem` and `@webpqc/mldsa` do on each of them.
+
+The statuses are not taken from documentation. A probe
+([`src/probe.ts`](./src/probe.ts)) calls the API on each runtime: it generates
+keys, runs the operations, imports and exports the keys, and checks the results
+against the TypeScript implementations of `@webpqc/*`. It also watches the calls
+of `crypto.subtle` which `@webpqc/*` make, to see whether they delegated to the
+native implementation. A call counts only if it gives a result which the package
+takes, as they fall back to their TypeScript implementations otherwise: the
+probe checks a result on the conditions of the package, and compares a
+ciphertext and a signature which the package gave with the ones which the native
+implementation gave.
+
+The probe is run on:
+
+- Node.js, Deno, Bun and [LLRT](https://github.com/awslabs/llrt), which are
+  taken from `PATH`. Node.js is the one which runs the tool.
+- Cloudflare Workers, with [workerd](https://github.com/cloudflare/workerd) from
+  `node_modules`: with its default settings, and with the compatibility flag
+  `webcrypto_modern_algorithms`.
+- Chromium, Firefox and WebKit, with [Playwright](https://playwright.dev/).
+- The browser which opens the page.
+
+A runtime which is not installed is skipped. The runtimes which are not probed
+(Servo and Ladybird) are quoted from the
+[implementation status issue](https://github.com/WICG/webcrypto-modern-algos/issues/25)
+of the specification, in [`public/reported.json`](./public/reported.json), and
+are marked as such on the page.
+
+## Usage
+
+Requires Node.js >= 24, npm and Deno. The sources are TypeScript, which Node.js
+runs directly.
+
+```sh
+cd status
+npm ci
+npx playwright install
+npm run collect
+npm run preview
+```
+
+`npm run collect` probes the runtimes, writes the results to `results.json`, and
+builds the page in `dist/site`. `npm run preview` serves it at
+<http://127.0.0.1:8080/>. Both `results.json` and `dist` are ignored by Git.
+
+Each run first updates the copies of [packages/sha3](../packages/sha3/) in the
+packages, which Git does not track, with Deno (`scripts/sync_sha3.ts`), so that
+the bundles are built from the current working tree. Deno therefore has to be
+installed as well.
+
+To probe only some of the runtimes, keeping the results of the others, or to
+build the page with the results which exist:
+
+```sh
+npm run collect -- --only deno --only chromium
+npm run build
+```
+
+`--only node` probes the Node.js which runs the tool, so running it with several
+versions of Node.js adds a column for each of them.
+
+`npm run collect` exits with 2 if it built the page but could not probe a
+runtime, whose last result the page then has, and with 1 on any other failure,
+after which there is no page.
+
+Use `npm run collect -- --help` for all options and `npm run typecheck` to
+type-check the tool.
+
+## Build
+
+The probe is TypeScript, and most of the runtimes which it probes do not run
+TypeScript, so esbuild bundles it for them (`bundle`, ESM, `target=es2022`,
+minified). `@webpqc/*` packages are bundled with it, directly from
+`packages/<name>/mod.ts`.
+
+| Source          | Output                | Runs on                                 |
+| --------------- | --------------------- | --------------------------------------- |
+| `src/cli.ts`    | `dist/cli.js`         | Node.js, Deno, Bun and LLRT             |
+| `src/worker.ts` | `dist/worker.js`      | Cloudflare Workers (workerd)            |
+| `src/runner.ts` | `dist/site/probe.js`  | The browsers, and the page              |
+| `src/page.ts`   | `dist/site/page.js`   | The page: it imports `probe.js`         |
+| `public/`       | `dist/site/` (copied) | The page, and the statuses to be quoted |
+
+## Publication
+
+The `pages` job of [ci_browsers.yml](../.github/workflows/ci_browsers.yml) runs
+the tool with Node.js 24 and 26, and publishes `dist/site` to GitHub Pages, on
+every push to `main` and every week. LLRT is the latest release there, and Deno,
+Bun and the browsers are the latest ones which their installers give.

@@ -8,3 +8,7 @@ updates:
     directory: "/packages/mlkem/test/runtimes/cloudflare/"
     schedule:
       interval: "daily"
+  - package-ecosystem: "npm"
+    directory: "/status/"
+    schedule:
+      interval: "daily"

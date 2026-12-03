@@ -38,6 +38,10 @@ when available, and falls back to the TypeScript ones otherwise. This is done
 for ML-KEM (`@webpqc/mlkem`) and ML-DSA (`@webpqc/mldsa`) so far, and is planned
 for the other algorithms.
 
+The [status page](https://dajiaji.github.io/webpqc/status/) shows which runtimes
+have the native implementations, probed by calling them, and what this project
+does on each of them.
+
 ## Contributing
 
 We welcome all kind of contributions, filing issues, suggesting new features or

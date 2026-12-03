@@ -1,0 +1,391 @@
+/**
+ * The script of the page (public/index.html): shows the results of the
+ * probes, and probes the browser which opens the page.
+ */
+
+// Resolved to ./probe.js, the bundle which the browsers are probed with (see
+// build.ts).
+import { GROUPS, runProbe } from "./runner.ts";
+import type {
+  Feature,
+  ProbeResult,
+  Runtime,
+  Status,
+  WebpqcResult,
+} from "./probe.ts";
+
+/** A runtime which is not probed: public/reported.json. */
+interface Reported {
+  runtime: Runtime;
+  reported: { asOf: string; url: string; note?: string };
+  features: Record<string, Status>;
+}
+
+/** How the status of a column is known. */
+type Kind = "you" | "probed" | "reported";
+
+type Column =
+  | [id: string, data: ProbeResult | undefined, kind: "you" | "probed"]
+  | [id: string, data: Reported, kind: "reported"];
+
+interface Columns {
+  browsers: Column[];
+  servers: Column[];
+}
+
+interface Row {
+  label: string;
+  features: string[];
+}
+
+const SYMBOLS: Record<Status, string> = {
+  yes: "✓ yes",
+  partial: "◐ partial",
+  no: "✕ no",
+};
+const BROWSER_IDS = ["you", "chromium", "firefox", "webkit"];
+const SERVER_ORDER = ["node", "deno", "bun", "workerd", "llrt"];
+const WEBPQC: [group: string, names: string[]][] = [
+  ["ML-KEM", ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]],
+  ["ML-DSA", ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]],
+];
+// The parameter sets of SLH-DSA of one hash function share a row.
+const ROWS: { name: string; rows: Row[] }[] = GROUPS.map((group) => ({
+  name: group.name,
+  rows: group.name === "SLH-DSA"
+    ? ["SHA2", "SHAKE"].map((hash) => ({
+      label: `SLH-DSA-${hash}-*`,
+      features: group.features.filter((f) => f.includes(`-${hash}-`)),
+    }))
+    : group.features.map((f) => ({ label: f, features: [f] })),
+}));
+
+function el(
+  tag: string,
+  attrs: Record<string, string | undefined> = {},
+  ...children: (Node | string | undefined)[]
+): HTMLElement {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined) continue;
+    if (k === "class") node.className = v;
+    else node.setAttribute(k, v);
+  }
+  node.append(...children.filter((c) => c !== undefined));
+  return node;
+}
+
+function byId(id: string): HTMLElement {
+  const node = document.getElementById(id);
+  if (node === null) throw new Error(`#${id} is missing.`);
+  return node;
+}
+
+async function load<T>(path: string): Promise<T | undefined> {
+  try {
+    const res = await fetch(path);
+    return res.ok ? await res.json() as T : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function browserName(ua = ""): string {
+  const m = /(Firefox|Edg|OPR|Chrome|Version)\/(\d+)/.exec(
+    ua.replace(/Chrome\/(\d+)(?=.*(Edg|OPR)\/)/, ""),
+  );
+  if (!m) return "this browser";
+  const names: Record<string, string> = {
+    Edg: "Edge",
+    OPR: "Opera",
+    Version: "Safari",
+  };
+  return `${names[m[1]] ?? m[1]} ${m[2]}`;
+}
+
+/** The columns, in the order in which they are shown. */
+function columns(
+  probed: Record<string, ProbeResult>,
+  quoted: Record<string, Reported>,
+  you: ProbeResult | undefined,
+): Columns {
+  const browsers: Column[] = [["you", you, "you"]];
+  for (const id of BROWSER_IDS) {
+    if (probed[id]) browsers.push([id, probed[id], "probed"]);
+  }
+  for (const [id, data] of Object.entries(quoted)) {
+    browsers.push([id, data, "reported"]);
+  }
+  const ids = Object.keys(probed).filter((id) => !BROWSER_IDS.includes(id));
+  const rank = (id: string) => {
+    const i = SERVER_ORDER.indexOf(id.split("-")[0]);
+    return i < 0 ? SERVER_ORDER.length : i;
+  };
+  // The latest version of a runtime first.
+  ids.sort((a, b) =>
+    rank(a) - rank(b) || b.localeCompare(a, undefined, { numeric: true })
+  );
+  // workerd before workerd-flag.
+  const flag = ids.indexOf("workerd-flag");
+  const plain = ids.indexOf("workerd");
+  if (flag >= 0 && plain > flag) {
+    [ids[flag], ids[plain]] = [ids[plain], ids[flag]];
+  }
+  return {
+    browsers,
+    servers: ids.map((id): Column => [id, probed[id], "probed"]),
+  };
+}
+
+function classesOf(index: number, kind: Kind): string {
+  return [index === 0 ? "first" : "", kind === "you" ? "you" : ""].join(" ")
+    .trim();
+}
+
+function header(table: HTMLElement, cols: Columns, first: string): void {
+  const kinds = el("tr", {}, el("th", { rowspan: "2" }, first));
+  const names = el("tr");
+  const groups: [string, Column[]][] = [
+    ["Browsers", cols.browsers],
+    ["Server runtimes", cols.servers],
+  ];
+  for (const [label, list] of groups) {
+    if (list.length === 0) continue;
+    kinds.append(
+      el("th", { class: "kind", colspan: String(list.length) }, label),
+    );
+    list.forEach(([id, data, kind], i) => {
+      const r = data?.runtime;
+      let name = r?.name ?? id;
+      let sub = r?.version ?? "";
+      if (kind === "you") {
+        name = "Your browser";
+        sub = data ? browserName(r?.userAgent) : "probing…";
+      } else if (kind === "reported") {
+        name += "\u00a0*";
+        sub = `as of ${data.reported.asOf}`;
+      }
+      const small = el("small", {}, sub);
+      if (r?.flags) {
+        small.append(
+          el("br"),
+          el("span", { title: r.flags.join(", ") }, "with the flag †"),
+        );
+      }
+      // Each runtime has its own date: a run can probe only some of them.
+      if (kind === "probed" && data) {
+        small.append(
+          el("br"),
+          el(
+            "span",
+            { class: "nowrap", title: "The date of the probe" },
+            data.probedAt.slice(0, 10),
+          ),
+        );
+      }
+      names.append(
+        el("th", { scope: "col", class: classesOf(i, kind) }, name, small),
+      );
+    });
+  }
+  table.append(el("thead", {}, kinds, names));
+}
+
+function eachColumn(
+  cols: Columns,
+  fn: (column: Column, classes: string) => void,
+): void {
+  for (const list of [cols.browsers, cols.servers]) {
+    list.forEach((column, i) => fn(column, classesOf(i, column[2])));
+  }
+}
+
+/** The status of the features of a row, on a runtime. */
+function status(column: Column, features: string[]): Status | undefined {
+  const [, data, kind] = column;
+  if (!data) return undefined;
+  const values = features.map((f): Status | undefined =>
+    kind === "reported" ? data.features[f] : data.features[f]?.native ?? "no"
+  );
+  if (values.some((v) => v === undefined)) return undefined;
+  if (values.every((v) => v === "yes")) return "yes";
+  if (values.every((v) => v === "no")) return "no";
+  return "partial";
+}
+
+function showDetail(row: Row, column: Column, button: HTMLElement): void {
+  for (const b of document.querySelectorAll("[aria-pressed=true]")) {
+    b.setAttribute("aria-pressed", "false");
+  }
+  button.setAttribute("aria-pressed", "true");
+  const [, data, kind] = column;
+  if (!data) return;
+  const r = data.runtime;
+  const name = kind === "you"
+    ? browserName(r.userAgent)
+    : `${r.name} ${r.version}`.trim();
+  const title = `${row.label} on ${name}${
+    r.flags ? ` with ${r.flags.join(", ")}` : ""
+  }`;
+  const list = el("ul");
+  if (kind === "reported") {
+    list.append(
+      el(
+        "li",
+        {},
+        `Reported as of ${data.reported.asOf}, not probed. `,
+        el("a", { href: data.reported.url }, "Source"),
+        data.reported.note ? ` ${data.reported.note}` : undefined,
+      ),
+    );
+  } else {
+    for (const f of row.features) {
+      const feature: Feature | undefined = data.features[f];
+      for (const [check, result] of Object.entries(feature?.checks ?? {})) {
+        const prefix = row.features.length > 1 ? `${f}: ` : "";
+        list.append(
+          el(
+            "li",
+            {},
+            `${result === true ? "✓" : "✕"} ${prefix}${check}`,
+            typeof result === "string"
+              ? el("span", { class: "error" }, ` — ${result}`)
+              : undefined,
+          ),
+        );
+      }
+      if (
+        feature?.supports !== undefined &&
+        feature.supports !== (feature.native !== "no")
+      ) {
+        list.append(
+          el(
+            "li",
+            {},
+            `! SubtleCrypto.supports() says ${feature.supports} for ${f}.`,
+          ),
+        );
+      }
+    }
+  }
+  byId("detail").replaceChildren(el("h3", {}, title), list);
+}
+
+function groupRow(name: string, width: number): HTMLElement {
+  return el(
+    "tr",
+    { class: "group" },
+    el("th", { colspan: String(width), scope: "colgroup" }, name),
+  );
+}
+
+function renderNative(cols: Columns): void {
+  const table = byId("native");
+  table.replaceChildren();
+  header(table, cols, "Feature");
+  const body = el("tbody");
+  const width = 1 + cols.browsers.length + cols.servers.length;
+  for (const group of ROWS) {
+    body.append(groupRow(group.name, width));
+    for (const row of group.rows) {
+      const tr = el("tr", {}, el("th", { scope: "row" }, row.label));
+      eachColumn(cols, (column, classes) => {
+        const value = status(column, row.features);
+        const td = el("td", { class: classes });
+        if (value === undefined) {
+          td.append(
+            el("span", { class: "cell unknown" }, column[1] ? "?" : "…"),
+          );
+        } else {
+          const button = el(
+            "button",
+            { type: "button", "aria-pressed": "false" },
+            el(
+              "span",
+              { class: `cell ${value}` },
+              SYMBOLS[value] + (column[2] === "reported" ? " *" : ""),
+            ),
+          );
+          button.addEventListener(
+            "click",
+            () => showDetail(row, column, button),
+          );
+          td.append(button);
+        }
+        tr.append(td);
+      });
+      body.append(tr);
+    }
+  }
+  table.append(body);
+}
+
+function webpqcCell(r: WebpqcResult): HTMLElement {
+  if (!r.works) {
+    return el("span", { class: "cell fail", title: r.error }, "failed");
+  }
+  if (r.native === true) return el("span", { class: "cell yes" }, "native");
+  if (r.native === "partial") {
+    // Which operations were done by which implementation.
+    const title = Object.entries(r.delegated ?? {}).map(([m, used]) =>
+      `${m}: ${used ? "native" : "TypeScript"}`
+    ).join(", ");
+    return el("span", { class: "cell partial", title }, "partly native");
+  }
+  if (r.native === false) {
+    return el("span", { class: "cell no" }, "TypeScript");
+  }
+  return el("span", { class: "cell unknown" }, "works");
+}
+
+function renderWebpqc(cols: Columns): void {
+  // Only the runtimes on which webpqc was run.
+  const ran: Columns = {
+    browsers: cols.browsers.filter(([, , kind]) => kind !== "reported"),
+    servers: cols.servers,
+  };
+  const table = byId("webpqc");
+  table.replaceChildren();
+  header(table, ran, "Algorithm");
+  const body = el("tbody");
+  const width = 1 + ran.browsers.length + ran.servers.length;
+  for (const [group, names] of WEBPQC) {
+    body.append(groupRow(group, width));
+    for (const name of names) {
+      const tr = el("tr", {}, el("th", { scope: "row" }, name));
+      eachColumn(ran, ([, data, kind], classes) => {
+        const r = kind === "reported" ? undefined : data?.webpqc[name];
+        const td = el(
+          "td",
+          { class: `${classes} plain`.trim() },
+          r === undefined
+            ? el("span", { class: "cell unknown" }, data ? "?" : "…")
+            : webpqcCell(r),
+        );
+        tr.append(td);
+      });
+      body.append(tr);
+    }
+  }
+  table.append(body);
+}
+
+const [results, reported] = await Promise.all([
+  load<{ runtimes: Record<string, ProbeResult> }>(
+    "./results.json",
+  ),
+  load<{ runtimes: Record<string, Reported> }>("./reported.json"),
+]);
+const render = (you: ProbeResult | undefined) => {
+  const cols = columns(results?.runtimes ?? {}, reported?.runtimes ?? {}, you);
+  renderWebpqc(cols);
+  renderNative(cols);
+};
+render(undefined);
+
+// Probe this browser.
+try {
+  render(await runProbe());
+} catch (e: unknown) {
+  console.error(e);
+}
