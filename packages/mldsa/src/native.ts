@@ -9,7 +9,9 @@
 export type WebCryptoOption = boolean | "auto";
 
 interface Globals {
-  process?: { versions?: { node?: string } };
+  process?: { versions?: { node?: string; llrt?: string } };
+  navigator?: { userAgent?: string };
+  Cloudflare?: unknown;
   Bun?: unknown;
   Deno?: unknown;
 }
@@ -20,8 +22,15 @@ interface Globals {
  */
 export function nativeByDefault(g: Globals = globalThis as Globals): boolean {
   const node = g.process?.versions?.node;
-  // Bun and Deno have `process.versions.node` as well.
-  if (node === undefined || g.Bun !== undefined || g.Deno !== undefined) {
+  // Bun, Deno, LLRT and Cloudflare Workers have `process.versions.node` as
+  // well. Cloudflare Workers have no `navigator` with the compatibility flag
+  // `no_global_navigator`.
+  if (
+    node === undefined || g.Bun !== undefined || g.Deno !== undefined ||
+    g.process?.versions?.llrt !== undefined ||
+    g.navigator?.userAgent === "Cloudflare-Workers" ||
+    g.Cloudflare !== undefined
+  ) {
     return true;
   }
   const [major, minor] = node.split(".").map(Number);

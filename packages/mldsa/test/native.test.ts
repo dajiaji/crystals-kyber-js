@@ -70,12 +70,27 @@ describe("useWebCrypto", () => {
       // Bun and Deno have process.versions.node as well
       assertEquals(nativeByDefault({ process: node, Bun: {} }), true);
       assertEquals(nativeByDefault({ process: node, Deno: {} }), true);
+      // so do LLRT ("0.0.0") and Cloudflare Workers
+      const llrt = { versions: { node: "0.0.0", llrt: "0.10.0-beta" } };
+      assertEquals(nativeByDefault({ process: llrt }), true);
+      const navigator = { userAgent: "Cloudflare-Workers" };
+      assertEquals(nativeByDefault({ process: node, navigator }), true);
+      // Cloudflare Workers without navigator (no_global_navigator)
+      const Cloudflare = { compatibilityFlags: {} };
+      assertEquals(nativeByDefault({ process: node, Cloudflare }), true);
     });
 
     it("should be false for Node.js which warns of ML-DSA", () => {
       for (const v of ["22.20.0", "24.22.3", "25.9.0", "26.0.0", "26.11.1"]) {
         assertEquals(
           nativeByDefault({ process: { versions: { node: v } } }),
+          false,
+          v,
+        );
+        // Node.js has navigator.userAgent as well
+        const navigator = { userAgent: `Node.js/${v.split(".")[0]}` };
+        assertEquals(
+          nativeByDefault({ process: { versions: { node: v } }, navigator }),
           false,
           v,
         );

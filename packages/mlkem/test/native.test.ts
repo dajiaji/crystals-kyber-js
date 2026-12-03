@@ -85,6 +85,17 @@ describe("useWebCrypto", () => {
         // Bun and Deno have process.versions.node as well
         assertEquals(nativeByDefault(name, { process: node, Bun: {} }), true);
         assertEquals(nativeByDefault(name, { process: node, Deno: {} }), true);
+        // so do LLRT ("0.0.0") and Cloudflare Workers
+        const llrt = { versions: { node: "0.0.0", llrt: "0.10.0-beta" } };
+        assertEquals(nativeByDefault(name, { process: llrt }), true);
+        const navigator = { userAgent: "Cloudflare-Workers" };
+        assertEquals(nativeByDefault(name, { process: node, navigator }), true);
+        // Cloudflare Workers without navigator (no_global_navigator)
+        const Cloudflare = { compatibilityFlags: {} };
+        assertEquals(
+          nativeByDefault(name, { process: node, Cloudflare }),
+          true,
+        );
       }
     });
 
