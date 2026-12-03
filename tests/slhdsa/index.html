@@ -65,6 +65,17 @@
           return false;
         }
 
+        // The option useWebCrypto: the signature is also verified without the
+        // Web Cryptography API, and with it where the browser has SLH-DSA.
+        for (const useWebCrypto of [false, true]) {
+          const other = await createVerifier(pk, { useWebCrypto });
+          if (
+            !(await other.verify(sig, msg, { context })) ||
+            await other.verify(sig, msg)
+          ) {
+            return false;
+          }
+        }
         // deriveKeyPair: the first three quarters of a private key are the seed
         // which it is derived from (SK.seed || SK.prf || PK.seed).
         const [dPk, dSk] = await deriveKeyPair(sk.slice(0, sk.length / 4 * 3));

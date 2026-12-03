@@ -2,7 +2,7 @@
   "runtimes": {
     "node-24": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:22:32.758Z",
+      "probedAt": "2026-12-03T14:50:22.965Z",
       "runtime": {
         "name": "Node.js",
         "version": "24.22.3"
@@ -267,7 +267,7 @@
     },
     "deno": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:31.719Z",
+      "probedAt": "2026-12-03T14:51:11.481Z",
       "runtime": {
         "name": "Deno",
         "version": "2.9.8"
@@ -571,7 +571,7 @@
     },
     "bun": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:31.861Z",
+      "probedAt": "2026-12-03T14:51:11.633Z",
       "runtime": {
         "name": "Bun",
         "version": "1.4.5"
@@ -829,7 +829,7 @@
     },
     "llrt": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:32.775Z",
+      "probedAt": "2026-12-03T14:51:12.510Z",
       "runtime": {
         "name": "LLRT",
         "version": "0.10.0-beta"
@@ -1044,57 +1044,57 @@
       "webpqc": {
         "ML-KEM-512": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "encapsulateBits": false,
-            "decapsulateBits": false
+            "encapsulateBits": true,
+            "decapsulateBits": true
           }
         },
         "ML-KEM-768": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "encapsulateBits": false,
-            "decapsulateBits": false
+            "encapsulateBits": true,
+            "decapsulateBits": true
           }
         },
         "ML-KEM-1024": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "encapsulateBits": false,
-            "decapsulateBits": false
+            "encapsulateBits": true,
+            "decapsulateBits": true
           }
         },
         "ML-DSA-44": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "sign": false,
-            "verify": false
+            "sign": true,
+            "verify": true
           }
         },
         "ML-DSA-65": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "sign": false,
-            "verify": false
+            "sign": true,
+            "verify": true
           }
         },
         "ML-DSA-87": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "sign": false,
-            "verify": false
+            "sign": true,
+            "verify": true
           }
         }
       }
     },
     "workerd": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:33.873Z",
+      "probedAt": "2026-12-03T14:51:12.969Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1"
@@ -1304,7 +1304,7 @@
     },
     "workerd-flag": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:34.061Z",
+      "probedAt": "2026-12-03T14:51:13.121Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1",
@@ -1524,49 +1524,49 @@
         },
         "ML-KEM-768": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "encapsulateBits": false,
-            "decapsulateBits": false
+            "encapsulateBits": true,
+            "decapsulateBits": true
           }
         },
         "ML-KEM-1024": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "encapsulateBits": false,
-            "decapsulateBits": false
+            "encapsulateBits": true,
+            "decapsulateBits": true
           }
         },
         "ML-DSA-44": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "sign": false,
-            "verify": false
+            "sign": true,
+            "verify": true
           }
         },
         "ML-DSA-65": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "sign": false,
-            "verify": false
+            "sign": true,
+            "verify": true
           }
         },
         "ML-DSA-87": {
           "works": true,
-          "native": false,
+          "native": true,
           "delegated": {
-            "sign": false,
-            "verify": false
+            "sign": true,
+            "verify": true
           }
         }
       }
     },
     "chromium": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:36.788Z",
+      "probedAt": "2026-12-03T14:51:13.666Z",
       "runtime": {
         "name": "Chromium",
         "version": "159.0.8154.6"
@@ -1825,7 +1825,7 @@
     },
     "firefox": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:38.664Z",
+      "probedAt": "2026-12-03T14:51:14.806Z",
       "runtime": {
         "name": "Firefox",
         "version": "159.0"
@@ -2035,7 +2035,7 @@
     },
     "webkit": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:46.960Z",
+      "probedAt": "2026-12-03T14:51:16.149Z",
       "runtime": {
         "name": "WebKit",
         "version": "27.2"
@@ -2245,7 +2245,7 @@
     },
     "node-26": {
       "probeVersion": 4,
-      "probedAt": "2026-12-03T14:23:54.428Z",
+      "probedAt": "2026-12-03T14:51:17.145Z",
       "runtime": {
         "name": "Node.js",
         "version": "26.13.1"
