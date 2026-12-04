@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 3.1.0
+
+Released 2026-12-04
 
 - Add an API whose operations are all asynchronous, and in which an encapsulator
   holds a public key and a decapsulator a private key, so that the operations
