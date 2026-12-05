@@ -73,10 +73,29 @@ function invalidKeys(size: number): unknown[] {
 
 describe("JWK", () => {
   describe("the modules", () => {
-    it("should export the same from @webpqc/jose and @webpqc/jose/jwk", () => {
+    it("should export from @webpqc/jose what @webpqc/jose/jwk has", () => {
       assertEquals(
-        Object.keys(rootModule).sort(),
         Object.keys(jwkModule).sort(),
+        [
+          "JoseError",
+          "ML_DSA_44",
+          "ML_DSA_65",
+          "ML_DSA_87",
+          "ML_KEM_1024",
+          "ML_KEM_512",
+          "ML_KEM_768",
+          "SLH_DSA_SHAKE_128F",
+          "SLH_DSA_SHAKE_128S",
+          "SLH_DSA_SHAKE_192F",
+          "SLH_DSA_SHAKE_192S",
+          "SLH_DSA_SHAKE_256F",
+          "SLH_DSA_SHAKE_256S",
+          "jwkThumbprint",
+          "keyPairToJwk",
+          "privateKeyFromJwk",
+          "publicKeyFromJwk",
+          "publicKeyToJwk",
+        ],
       );
       for (const name of Object.keys(jwkModule)) {
         assertEquals(

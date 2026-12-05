@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+  assertThrows,
+} from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import * as vm from "node:vm";
 
@@ -144,6 +149,25 @@ PARAMS.forEach((p) =>
     });
 
     describe("createSigner", () => {
+      it("should create a signer which has the name of the algorithm", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        for (const key of [sk, await p.expandPrivateKey(sk)]) {
+          for (const useWebCrypto of [true, false]) {
+            const signer = await p.createSigner(key, { useWebCrypto });
+            assertEquals(signer.alg, p.name);
+            // it cannot be changed
+            assertThrows(
+              () => (signer as { alg: string }).alg = "ML-DSA",
+              TypeError,
+            );
+            assertEquals(signer.alg, p.name);
+            // it is not a secret: it is there also after destroy()
+            signer.destroy();
+            assertEquals(signer.alg, p.name);
+          }
+        }
+      });
+
       it("should validate the number of the octets which the private key has", async () => {
         for (const reported of [32, p.sk]) {
           await assertRejects(
@@ -297,13 +321,13 @@ PARAMS.forEach((p) =>
     });
 
     describe("destroy", () => {
-      it("should give access to nothing but sign and destroy", async () => {
+      it("should give access to nothing but alg, sign and destroy", async () => {
         const [_pk, sk] = await p.generateKeyPair();
         const signer = await p.createSigner(sk);
         assertEquals(Reflect.ownKeys(signer), []);
         assertEquals(
           Reflect.ownKeys(Object.getPrototypeOf(signer)).sort(),
-          ["constructor", "destroy", "sign"],
+          ["alg", "constructor", "destroy", "sign"],
         );
         signer.destroy();
       });
@@ -401,6 +425,20 @@ PARAMS.forEach((p) =>
     });
 
     describe("createVerifier", () => {
+      it("should create a verifier which has the name of the algorithm", async () => {
+        const [pk, _sk] = await p.generateKeyPair();
+        for (const useWebCrypto of [true, false]) {
+          const verifier = await p.createVerifier(pk, { useWebCrypto });
+          assertEquals(verifier.alg, p.name);
+          // it cannot be changed
+          assertThrows(
+            () => (verifier as { alg: string }).alg = "ML-DSA",
+            TypeError,
+          );
+          assertEquals(verifier.alg, p.name);
+        }
+      });
+
       it("should validate the number of the octets which the public key has", async () => {
         for (const size of [0, p.pk - 1, p.pk + 1]) {
           await assertRejects(

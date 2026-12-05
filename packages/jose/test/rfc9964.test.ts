@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd";
 
 import {
   type AkpAlgorithm,
+  decodeJwsHeader,
   jwkThumbprint,
   keyPairToJwk,
   ML_DSA_44,
@@ -12,8 +13,8 @@ import {
   publicKeyFromJwk,
   publicKeyToJwk,
 } from "../mod.ts";
-import { hexToBytes } from "./utils.ts";
-import { RFC9964_EXAMPLES } from "./vectors/rfc9964.ts";
+import { hexToBytes, referenceEncode } from "./utils.ts";
+import { RFC9964_EXAMPLES, RFC9964_PAYLOAD } from "./vectors/rfc9964.ts";
 
 const ALGORITHMS: Record<string, AkpAlgorithm> = {
   "ML-DSA-44": ML_DSA_44,
@@ -56,6 +57,25 @@ describe("RFC 9964, Appendix A.1", () => {
 
       it("should give kid as the JWK Thumbprint", async () => {
         assertEquals(await jwkThumbprint(alg, publicKey), kid);
+      });
+
+      // The signature of the JWS is verified by the tests which have the
+      // algorithm: the ones of the Web Cryptography API, and of the
+      // packages of the repository.
+      it("should give the header of the JWS, which names the key", () => {
+        assertEquals(decodeJwsHeader(example.jws), {
+          alg: example.jwk.alg,
+          kid,
+        });
+      });
+
+      it("should have the JWS of the payload", () => {
+        const parts = example.jws.split(".");
+        assertEquals(parts.length, 3);
+        assertEquals(
+          parts[1],
+          referenceEncode(new TextEncoder().encode(RFC9964_PAYLOAD)),
+        );
       });
     })
   );

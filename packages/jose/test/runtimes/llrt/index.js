@@ -6,6 +6,7 @@ const PATHS = [
   "/mldsa",
   "/mlkem",
   "/slhdsa",
+  "/jws",
 ];
 
 let failed = false;

@@ -1,8 +1,8 @@
-// The keys of the other packages of the repository as JWKs. It is not one of
-// the tests which dnt runs on Node.js (test/*.test.ts), as they must not
-// import anything out of the package.
+// The keys of the other packages of the repository as JWKs, and their
+// signatures as JWSs. It is not one of the tests which dnt runs on Node.js
+// (test/*.test.ts), as they must not import anything out of the package.
 
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
 import {
@@ -18,6 +18,7 @@ import {
   generateMlDsa44KeyPair,
   generateMlDsa65KeyPair,
   generateMlDsa87KeyPair,
+  MlDsaError,
 } from "@webpqc/mldsa";
 import {
   createMlKem1024Decapsulator,
@@ -34,6 +35,16 @@ import {
 import {
   createSlhDsaShake128fSigner,
   createSlhDsaShake128fVerifier,
+  createSlhDsaShake128sSigner,
+  createSlhDsaShake128sVerifier,
+  createSlhDsaShake192fSigner,
+  createSlhDsaShake192fVerifier,
+  createSlhDsaShake192sSigner,
+  createSlhDsaShake192sVerifier,
+  createSlhDsaShake256fSigner,
+  createSlhDsaShake256fVerifier,
+  createSlhDsaShake256sSigner,
+  createSlhDsaShake256sVerifier,
   generateSlhDsaShake128fKeyPair,
   generateSlhDsaShake128sKeyPair,
   generateSlhDsaShake192fKeyPair,
@@ -44,6 +55,8 @@ import {
 
 import {
   type AkpAlgorithm,
+  decodeJwsHeader,
+  JoseError,
   jwkThumbprint,
   keyPairToJwk,
   ML_DSA_44,
@@ -55,15 +68,22 @@ import {
   privateKeyFromJwk,
   publicKeyFromJwk,
   publicKeyToJwk,
+  signJws,
   SLH_DSA_SHAKE_128F,
   SLH_DSA_SHAKE_128S,
   SLH_DSA_SHAKE_192F,
   SLH_DSA_SHAKE_192S,
   SLH_DSA_SHAKE_256F,
   SLH_DSA_SHAKE_256S,
+  verifyJws,
 } from "../../mod.ts";
-import { ALGORITHMS, hexToBytes } from "../utils.ts";
-import { RFC9964_EXAMPLES } from "../vectors/rfc9964.ts";
+import {
+  ALGORITHMS,
+  hexToBytes,
+  referenceEncode,
+  SIGNATURE_ALGORITHMS,
+} from "../utils.ts";
+import { RFC9964_EXAMPLES, RFC9964_PAYLOAD } from "../vectors/rfc9964.ts";
 
 type KeyPair = [Uint8Array, Uint8Array];
 
@@ -255,6 +275,302 @@ describe("The keys of the packages of webpqc", () => {
         publicKeyFromJwk(alg, publicJwk),
       );
       assertEquals(await verifier.verify(sig, msg), true);
+    });
+  });
+
+  describe("JWS", () => {
+    const ML_DSA = [
+      [
+        ML_DSA_44,
+        generateMlDsa44KeyPair,
+        createMlDsa44Signer,
+        createMlDsa44Verifier,
+      ],
+      [
+        ML_DSA_65,
+        generateMlDsa65KeyPair,
+        createMlDsa65Signer,
+        createMlDsa65Verifier,
+      ],
+      [
+        ML_DSA_87,
+        generateMlDsa87KeyPair,
+        createMlDsa87Signer,
+        createMlDsa87Verifier,
+      ],
+    ] as const;
+
+    const SLH_DSA = [
+      [
+        SLH_DSA_SHAKE_128S,
+        generateSlhDsaShake128sKeyPair,
+        createSlhDsaShake128sSigner,
+        createSlhDsaShake128sVerifier,
+      ],
+      [
+        SLH_DSA_SHAKE_128F,
+        generateSlhDsaShake128fKeyPair,
+        createSlhDsaShake128fSigner,
+        createSlhDsaShake128fVerifier,
+      ],
+      [
+        SLH_DSA_SHAKE_192S,
+        generateSlhDsaShake192sKeyPair,
+        createSlhDsaShake192sSigner,
+        createSlhDsaShake192sVerifier,
+      ],
+      [
+        SLH_DSA_SHAKE_192F,
+        generateSlhDsaShake192fKeyPair,
+        createSlhDsaShake192fSigner,
+        createSlhDsaShake192fVerifier,
+      ],
+      [
+        SLH_DSA_SHAKE_256S,
+        generateSlhDsaShake256sKeyPair,
+        createSlhDsaShake256sSigner,
+        createSlhDsaShake256sVerifier,
+      ],
+      [
+        SLH_DSA_SHAKE_256F,
+        generateSlhDsaShake256fKeyPair,
+        createSlhDsaShake256fSigner,
+        createSlhDsaShake256fVerifier,
+      ],
+    ] as const;
+
+    /** The size of a signature of an algorithm, in octets. */
+    const sigSizeOf = (name: string): number =>
+      SIGNATURE_ALGORITHMS.find((a) => a.name === name)!.sigSize;
+
+    it("should have signers and verifiers of the algorithms of the JWKs", async () => {
+      // "alg" of a JWS is the one of the signer, and "alg" of a JWK the one
+      // of the algorithm of this package: they are the same, so the key of a
+      // JWK signs and verifies the JWSs of its algorithm. The keys are not
+      // generated here, which takes time: any octets of the sizes will do.
+      assertEquals(
+        [...ML_DSA, ...SLH_DSA].map(([alg]) => alg.alg),
+        SIGNATURE_ALGORITHMS.map(({ name }) => name),
+      );
+      for (const [alg, , createSigner, createVerifier] of ML_DSA) {
+        const signer = await createSigner(new Uint8Array(alg.privSize));
+        assertEquals(signer.alg, alg.alg);
+        signer.destroy();
+        const verifier = await createVerifier(new Uint8Array(alg.pubSize));
+        assertEquals(verifier.alg, alg.alg);
+      }
+      for (const [alg, , createSigner, createVerifier] of SLH_DSA) {
+        const signer = await createSigner(new Uint8Array(alg.privSize));
+        assertEquals(signer.alg, alg.alg);
+        signer.destroy();
+        const verifier = await createVerifier(new Uint8Array(alg.pubSize));
+        assertEquals(verifier.alg, alg.alg);
+      }
+    });
+
+    for (const [alg, generateKeyPair, createSigner, createVerifier] of ML_DSA) {
+      it(`should sign and verify with the keys of JWKs (${alg.alg})`, async () => {
+        const [pk, sk] = await generateKeyPair();
+        const kid = await jwkThumbprint(alg, pk);
+        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
+        const publicJwk = transfer({ ...publicKeyToJwk(alg, pk), kid });
+
+        // The signer is given as it is: it has the name of its algorithm.
+        const signer = await createSigner(privateKeyFromJwk(alg, privateJwk));
+        const jws = await signJws(signer, msg, { header: { kid } });
+        signer.destroy();
+
+        // The header names the key, before the JWS is verified.
+        assertEquals(decodeJwsHeader(jws), { alg: alg.alg, kid });
+
+        // And so is the verifier.
+        const verifier = await createVerifier(publicKeyFromJwk(alg, publicJwk));
+        const verified = await verifyJws(verifier, jws);
+        assertEquals(verified.header, { alg: alg.alg, kid });
+        assertEquals(verified.payload, msg);
+
+        // The signature has the size of the algorithm.
+        assertEquals(
+          jws.split(".")[2].length,
+          Math.ceil(sigSizeOf(alg.alg) * 4 / 3),
+        );
+      });
+
+      it(`should reject a JWS which is changed, or of another key (${alg.alg})`, async () => {
+        const [pk, sk] = await generateKeyPair();
+        const signer = await createSigner(sk);
+        const jws = await signJws(signer, msg);
+        signer.destroy();
+        const verifier = await createVerifier(pk);
+        const [header, payload, sig] = jws.split(".");
+
+        for (
+          const changed of [
+            // "hello" for "hello world"
+            `${header}.aGVsbG8.${sig}`,
+            // another header, which is signed as well
+            `${
+              referenceEncode(
+                new TextEncoder().encode(
+                  JSON.stringify({ alg: alg.alg, kid: "k" }),
+                ),
+              )
+            }.${payload}.${sig}`,
+            // another signature
+            `${header}.${payload}.${sig.slice(0, 100)}${
+              sig[100] === "A" ? "B" : "A"
+            }${sig.slice(101)}`,
+            // a signature of another size, three octets less or more, or
+            // none, which is the verifier's to reject
+            `${header}.${payload}.${sig.slice(4)}`,
+            `${header}.${payload}.AAAA${sig}`,
+            `${header}.${payload}.`,
+          ]
+        ) {
+          await assertRejects(
+            () => verifyJws(verifier, changed),
+            JoseError,
+            "the signature is not valid",
+          );
+        }
+
+        const [other] = await generateKeyPair();
+        await assertRejects(
+          async () => verifyJws(await createVerifier(other), jws),
+          JoseError,
+          "the signature is not valid",
+        );
+      });
+    }
+
+    it("should verify the JWSs of RFC 9964", async () => {
+      for (let i = 0; i < RFC9964_EXAMPLES.length; i++) {
+        const [alg, , , createVerifier] = ML_DSA[i];
+        const example = RFC9964_EXAMPLES[i];
+        const { priv: _priv, ...publicJwk } = example.jwk;
+        const verifier = await createVerifier(
+          publicKeyFromJwk(alg, publicJwk),
+        );
+        const verified = await verifyJws(verifier, example.jws);
+        assertEquals(alg.alg, example.jwk.alg);
+        assertEquals(verified.header, { alg: alg.alg, kid: example.jwk.kid });
+        assertEquals(
+          new TextDecoder().decode(verified.payload),
+          RFC9964_PAYLOAD,
+        );
+      }
+    });
+
+    it("should sign the JWSs of RFC 9964", async () => {
+      // They are signed with the deterministic variant of ML-DSA, whose
+      // randomness is 32 zero octets, so they are what this package gives
+      // for the key, the header and the payload, octet for octet.
+      for (let i = 0; i < RFC9964_EXAMPLES.length; i++) {
+        const [alg, , createSigner] = ML_DSA[i];
+        const example = RFC9964_EXAMPLES[i];
+        const signer = await createSigner(
+          privateKeyFromJwk(alg, example.jwk),
+        );
+        const jws = await signJws(
+          {
+            alg: signer.alg,
+            sign: (m) => signer.sign(m, { seed: new Uint8Array(32) }),
+          },
+          new TextEncoder().encode(RFC9964_PAYLOAD),
+          { header: { kid: example.jwk.kid } },
+        );
+        signer.destroy();
+        assertEquals(jws, example.jws);
+      }
+    });
+
+    it("should not verify a JWS with a verifier of another parameter set", async () => {
+      const [, sk] = await generateMlDsa44KeyPair();
+      const signer = await createMlDsa44Signer(sk);
+      const [pk65] = await generateMlDsa65KeyPair();
+      const verifier65 = await createMlDsa65Verifier(pk65);
+
+      // A JWS of ML-DSA-44 is not one of ML-DSA-65: the verifier is not
+      // asked.
+      const jws = await signJws(signer, msg);
+      assertEquals(decodeJwsHeader(jws), { alg: "ML-DSA-44" });
+      await assertRejects(
+        () => verifyJws(verifier65, jws),
+        JoseError,
+        '"alg" must be "ML-DSA-65"',
+      );
+
+      // And a signature of ML-DSA-44 under the name of ML-DSA-65 is not one
+      // which the verifier takes.
+      const mislabeled = await signJws(
+        { alg: "ML-DSA-65", sign: (m) => signer.sign(m) },
+        msg,
+      );
+      signer.destroy();
+      assertEquals(decodeJwsHeader(mislabeled), { alg: "ML-DSA-65" });
+      await assertRejects(
+        () => verifyJws(verifier65, mislabeled),
+        JoseError,
+        "the signature is not valid",
+      );
+    });
+
+    it("should throw what the signer throws", async () => {
+      const [, sk] = await generateMlDsa65KeyPair();
+      const signer = await createMlDsa65Signer(sk);
+      signer.destroy();
+      await assertRejects(() => signJws(signer, msg), MlDsaError);
+    });
+
+    // The parameter sets of SLH-DSA for small signatures (s) take seconds to
+    // sign, so one of them is enough: the code is the same for all of them.
+    const SIGNED_SLH_DSA = SLH_DSA.filter(([alg]) =>
+      !/-(192|256)s$/.test(alg.alg)
+    );
+
+    for (
+      const [alg, generateKeyPair, createSigner, createVerifier]
+        of SIGNED_SLH_DSA
+    ) {
+      it(`should sign and verify with the keys of JWKs (${alg.alg})`, async () => {
+        const [pk, sk] = await generateKeyPair();
+        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
+        const publicJwk = transfer(publicKeyToJwk(alg, pk));
+
+        const signer = await createSigner(privateKeyFromJwk(alg, privateJwk));
+        const jws = await signJws(signer, msg, { header: { typ: "t" } });
+        signer.destroy();
+        assertEquals(
+          jws.split(".")[2].length,
+          Math.ceil(sigSizeOf(alg.alg) * 4 / 3),
+        );
+
+        const verifier = await createVerifier(publicKeyFromJwk(alg, publicJwk));
+        const verified = await verifyJws(verifier, jws);
+        assertEquals(verified.header, { alg: alg.alg, typ: "t" });
+        assertEquals(verified.payload, msg);
+
+        const [header, , sig] = jws.split(".");
+        await assertRejects(
+          () => verifyJws(verifier, `${header}.aGVsbG8.${sig}`),
+          JoseError,
+          "the signature is not valid",
+        );
+      });
+    }
+
+    it("should not verify a JWS of SLH-DSA with a verifier of another parameter set", async () => {
+      const [, sk] = await generateSlhDsaShake128fKeyPair();
+      const signer = await createSlhDsaShake128fSigner(sk);
+      const jws = await signJws(signer, msg);
+      signer.destroy();
+      // The keys of the two are of the same sizes.
+      const [pk] = await generateSlhDsaShake128sKeyPair();
+      await assertRejects(
+        async () => verifyJws(await createSlhDsaShake128sVerifier(pk), jws),
+        JoseError,
+        '"alg" must be "SLH-DSA-SHAKE-128s"',
+      );
     });
   });
 });

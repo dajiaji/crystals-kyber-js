@@ -46,7 +46,11 @@ function copyTestFiles(from: string, to: string): void {
 await build({
   // The modules which an application imports: the whole package, and each
   // part of it by its own path (see "exports" below).
-  entryPoints: ["./mod.ts", { name: "./jwk", path: "./jwk.ts" }],
+  entryPoints: [
+    "./mod.ts",
+    { name: "./jwk", path: "./jwk.ts" },
+    { name: "./jws", path: "./jws.ts" },
+  ],
   outDir: "../../npm/" + dirName,
   typeCheck: "both",
   test: true,
@@ -68,7 +72,7 @@ await build({
     name: pkgName,
     version: denoPkg.version,
     description:
-      "JOSE for post-quantum cryptography: JWK (AKP, RFC 9964) for ML-DSA, ML-KEM and SLH-DSA, written in TypeScript for various JavaScript runtimes",
+      "JOSE for post-quantum cryptography: JWK (AKP, RFC 9964) for ML-DSA, ML-KEM and SLH-DSA, and JWS with ML-DSA and SLH-DSA, written in TypeScript for various JavaScript runtimes",
     repository: {
       type: "git",
       url: "git+https://github.com/dajiaji/webpqc.git",
@@ -93,11 +97,16 @@ await build({
         "types": "./esm/jwk.d.ts",
         "default": "./esm/jwk.js",
       },
+      "./jws": {
+        "types": "./esm/jws.d.ts",
+        "default": "./esm/jws.js",
+      },
       "./package.json": "./package.json",
     },
     keywords: [
       "jose",
       "jwk",
+      "jws",
       "akp",
       "rfc9964",
       "ml-dsa",

@@ -8,6 +8,7 @@
   "include": [
     "mod.ts",
     "jwk.ts",
+    "jws.ts",
     "src/**/*"
   ]
 }

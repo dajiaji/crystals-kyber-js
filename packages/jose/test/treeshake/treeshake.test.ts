@@ -10,20 +10,33 @@ import { describe, it } from "@std/testing/bdd";
 
 import { ALGORITHMS } from "../utils.ts";
 
-/** The parts of the package, by a string which only the part has. */
+/**
+ * The parts of the package, by a string which only the part has in a bundle
+ * which is minified: a message, or a name which a minifier does not change.
+ */
 const PARTS = {
   /** src/errors.ts */
   error: "JoseError",
-  /** src/base64url/encode.ts */
-  encoder: "TextDecoder",
+  /** src/base64url/encode.ts, which makes a string of the characters. */
+  encoder: "TextDecoder()",
   /** src/base64url/decode.ts */
   decoder: "charCodeAt",
   /** src/bytes.ts */
   bytes: "getOwnPropertyDescriptor",
-  /** The check of "kty" and "alg" in src/jwk/decode.ts */
+  /** src/alg.ts */
+  alg: '"alg" must be "$',
+  /** The check of "kty" in src/jwk/decode.ts */
   akp: '"kty" must be',
   /** src/jwk/thumbprint.ts */
   thumbprint: "digest",
+  /** src/jws/b64.ts */
+  b64: "b64",
+  /** src/jws/parse.ts */
+  jwsParser: "three parts",
+  /** src/jws/sign.ts */
+  jwsSigner: "payload must be a Uint8Array",
+  /** src/jws/verify.ts */
+  jwsVerifier: "is not valid",
 } as const;
 
 type Part = keyof typeof PARTS;
@@ -42,6 +55,22 @@ interface Entry {
   maxSize: number;
 }
 
+/** What reads a JWK. */
+const JWK_READER: Part[] = ["error", "decoder", "alg", "akp"];
+/** What writes a JWK. */
+const JWK_WRITER: Part[] = ["error", "encoder", "bytes"];
+/** What signs a JWS. */
+const JWS_SIGNER: Part[] = ["error", "encoder", "bytes", "b64", "jwsSigner"];
+/** What verifies a JWS. */
+const JWS_VERIFIER: Part[] = [
+  "error",
+  "decoder",
+  "alg",
+  "b64",
+  "jwsParser",
+  "jwsVerifier",
+];
+
 const ENTRIES: Entry[] = [
   {
     name: "algorithm",
@@ -51,33 +80,69 @@ const ENTRIES: Entry[] = [
   },
   {
     name: "publicKeyFromJwk",
-    parts: ["error", "decoder", "akp"],
+    parts: JWK_READER,
     algorithms: ["ML-DSA-65"],
     maxSize: 1250,
   },
   {
     name: "privateKeyFromJwk",
-    parts: ["error", "decoder", "akp"],
+    parts: JWK_READER,
     algorithms: ["ML-DSA-65"],
     maxSize: 1200,
   },
   {
     name: "publicKeyToJwk",
-    parts: ["error", "encoder", "bytes"],
+    parts: JWK_WRITER,
     algorithms: ["ML-DSA-65"],
     maxSize: 980,
   },
   {
     name: "keyPairToJwk",
-    parts: ["error", "encoder", "bytes"],
+    parts: JWK_WRITER,
     algorithms: ["ML-DSA-65"],
     maxSize: 1030,
   },
   {
     name: "jwkThumbprint",
-    parts: ["error", "encoder", "bytes", "thumbprint"],
+    parts: [...JWK_WRITER, "thumbprint"],
     algorithms: ["ML-DSA-65"],
     maxSize: 1400,
+  },
+  {
+    // No algorithm: the signer has the name of its own.
+    name: "signJws",
+    parts: JWS_SIGNER,
+    algorithms: [],
+    maxSize: 1530,
+  },
+  {
+    // No algorithm: the verifier has the name of its own.
+    name: "verifyJws",
+    parts: JWS_VERIFIER,
+    algorithms: [],
+    maxSize: 1720,
+  },
+  {
+    // No algorithm: the header is read before a key is chosen.
+    name: "decodeJwsHeader",
+    parts: ["error", "decoder", "jwsParser"],
+    algorithms: [],
+    maxSize: 1040,
+  },
+  {
+    // privateKeyFromJwk and signJws: the algorithm is the one of the JWK.
+    name: "jwsSigner",
+    parts: [...new Set([...JWK_READER, ...JWS_SIGNER])],
+    algorithms: ["ML-DSA-65"],
+    maxSize: 2680,
+  },
+  {
+    // decodeJwsHeader, publicKeyFromJwk and verifyJws, which share what
+    // decodes.
+    name: "jwsVerifier",
+    parts: [...new Set([...JWK_READER, ...JWS_VERIFIER])],
+    algorithms: ["ML-DSA-65"],
+    maxSize: 2420,
   },
 ];
 

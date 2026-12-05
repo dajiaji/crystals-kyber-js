@@ -617,8 +617,8 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
 }
 
 /**
- * What the factory functions return: a signer of which nothing but sign()
- * and destroy() can be reached.
+ * What the factory functions return: a signer of which nothing but the name
+ * of the algorithm, sign() and destroy() can be reached.
  *
  * The implementation is in a private field of JavaScript. Its methods and
  * its work areas, which handle the private key, are properties which who
@@ -630,6 +630,11 @@ class MlDsaSignerHandle implements MlDsaSignerInterface {
 
   constructor(signer: MlDsaSigner) {
     this.#signer = signer;
+  }
+
+  /** The name of the algorithm: the one of the parameter set. */
+  get alg(): string {
+    return this.#signer.alg;
   }
 
   /** Signs a message: returns signature. */

@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- A signer gives access to nothing but `sign()` and `destroy()`. The object
-  which the functions `create*Signer` return held the implementation as
+- Add `alg` to a signer and a verifier: the name of their algorithm, which is
+  the one of the parameter set, e.g. "SLH-DSA-SHAKE-128s", and the name of the
+  algorithm in the Web Cryptography API. It is read-only.
+- A signer gives access to nothing but `alg`, `sign()` and `destroy()`. The
+  object which the functions `create*Signer` return held the implementation as
   properties: who was given a signer could read the private key which it holds,
   e.g. with the internal method `_privateKey()`, which is removed, or by
   replacing a method which handles the key, and keep a copy after `destroy()`.

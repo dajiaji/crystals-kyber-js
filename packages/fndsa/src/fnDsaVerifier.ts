@@ -1,6 +1,6 @@
 import { compDecode, modqDecode } from "./codec.ts";
 import { hashToPoint, newShake256 } from "./common.ts";
-import { NONCE_LEN } from "./consts.ts";
+import { NONCE_LEN, PK_HEADER } from "./consts.ts";
 import { FnDsaError } from "./errors.ts";
 import type {
   FnDsaCreateOptions,
@@ -11,8 +11,6 @@ import type { FnDsaParams } from "./params.ts";
 import { assertBytes, byteLengthOf, copyBytes } from "./utils.ts";
 import { toNttMonty, verifyRaw } from "./vrfy.ts";
 
-/** The header of a public key: 0x00 + logn. */
-const PK_HEADER = 0x00;
 /** The header of a signature with the compressed encoding: 0x30 + logn. */
 const SIG_HEADER = 0x30;
 

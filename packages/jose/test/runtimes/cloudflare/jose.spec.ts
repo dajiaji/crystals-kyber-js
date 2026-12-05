@@ -2,7 +2,7 @@ import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 describe("Cloudflare Workers", () => {
-  for (const path of ["/mldsa", "/mlkem", "/slhdsa"]) {
+  for (const path of ["/mldsa", "/mlkem", "/slhdsa", "/jws"]) {
     describe(`GET ${path}`, () => {
       it("should return ok", async () => {
         const res = await SELF.fetch(`https://example.com${path}`);
