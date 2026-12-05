@@ -59,6 +59,21 @@ npm run preview
 builds the page in `dist/site`. `npm run preview` serves it at
 <http://127.0.0.1:8080/>. Both `results.json` and `dist` are ignored by Git.
 
+The same can be done with `deno task` from the root of the repository:
+
+| Task                       | Does                                                      |
+| -------------------------- | --------------------------------------------------------- |
+| `deno task status:install` | `npm ci` and `npx playwright install`                     |
+| `deno task status:collect` | `npm run collect`; options follow, e.g. `--only deno`     |
+| `deno task status:build`   | `npm run build`                                           |
+| `deno task status:serve`   | Serves `dist/site` at <http://127.0.0.1:8080/>, with Deno |
+| `deno task status`         | `status:build` and `status:serve`, to check the page      |
+
+`deno task status` builds the page with the results which exist, without
+probing, so the page is ready in a few seconds. Without `results.json`, it shows
+no saved results: only those of the browser which opens it, and the statuses
+quoted from `public/reported.json`.
+
 Each run first updates the copies of [packages/sha3](../packages/sha3/) in the
 packages, which Git does not track, with Deno (`scripts/sync_sha3.ts`), so that
 the bundles are built from the current working tree. Deno therefore has to be
