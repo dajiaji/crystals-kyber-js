@@ -19,7 +19,7 @@ algorithms, so an application bundles only the ones which it names.</p>
 <p>The algorithms of this package, such as <a href="../variables/ML_DSA_65.html" class="tsd-kind-variable">ML_DSA_65</a>, are constants of
 this type. One for another algorithm, or for another value of <code>alg</code> of the
 same keys, is a plain object as well:</p>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-0">type</span><span class="hl-1"> </span><span class="hl-2">AkpAlgorithm</span><span class="hl-1">, </span><span class="hl-2">publicKeyToJwk</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&quot;@webpqc/jose&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">SLH_DSA_SHA2_128S</span><span class="hl-1">: </span><span class="hl-6">AkpAlgorithm</span><span class="hl-1">&lt;</span><span class="hl-3">&quot;SLH-DSA-SHA2-128s&quot;</span><span class="hl-1">&gt; = {</span><br/><span class="hl-1">  </span><span class="hl-2">alg:</span><span class="hl-1"> </span><span class="hl-3">&quot;SLH-DSA-SHA2-128s&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">pubSize:</span><span class="hl-1"> </span><span class="hl-7">32</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">privSize:</span><span class="hl-1"> </span><span class="hl-7">64</span><span class="hl-1">,</span><br/><span class="hl-1">};</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">jwk</span><span class="hl-1"> = </span><span class="hl-8">publicKeyToJwk</span><span class="hl-1">(</span><span class="hl-5">SLH_DSA_SHA2_128S</span><span class="hl-1">, </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-8">Uint8Array</span><span class="hl-1">(</span><span class="hl-7">32</span><span class="hl-1">));</span><br/><span class="hl-9">// jwk.alg === &quot;SLH-DSA-SHA2-128s&quot;</span>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-0">type</span><span class="hl-1"> </span><span class="hl-2">AkpAlgorithm</span><span class="hl-1">, </span><span class="hl-2">exportPublicJwk</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&quot;@webpqc/jose&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">SLH_DSA_SHA2_128S</span><span class="hl-1">: </span><span class="hl-6">AkpAlgorithm</span><span class="hl-1">&lt;</span><span class="hl-3">&quot;SLH-DSA-SHA2-128s&quot;</span><span class="hl-1">&gt; = {</span><br/><span class="hl-1">  </span><span class="hl-2">alg:</span><span class="hl-1"> </span><span class="hl-3">&quot;SLH-DSA-SHA2-128s&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">pubSize:</span><span class="hl-1"> </span><span class="hl-7">32</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-2">privSize:</span><span class="hl-1"> </span><span class="hl-7">64</span><span class="hl-1">,</span><br/><span class="hl-1">};</span><br/><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-5">jwk</span><span class="hl-1"> = </span><span class="hl-8">exportPublicJwk</span><span class="hl-1">(</span><span class="hl-5">SLH_DSA_SHA2_128S</span><span class="hl-1">, </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-8">Uint8Array</span><span class="hl-1">(</span><span class="hl-7">32</span><span class="hl-1">));</span><br/><span class="hl-9">// jwk.alg === &quot;SLH-DSA-SHA2-128s&quot;</span>
 </code><button type="button">Copy</button></pre>
 
 </div></section>
@@ -29,7 +29,7 @@ same keys, is a plain object as well:</p>
 <ul class="tsd-type-parameter-list">
 <li><span id="a"><span class="tsd-kind-type-parameter">A</span> <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">string</span> = <span class="tsd-signature-type">string</span></span></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/2bd97aa685584665281f74541736c95e51821ff5/packages/jose/src/jwk/types.ts#L26">packages/jose/src/jwk/types.ts:26</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/8efd8e81658911ece6e1e9dfd7cb5a8f9766827f/packages/jose/src/jwk/types.ts#L26">packages/jose/src/jwk/types.ts:26</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -50,21 +50,21 @@ same keys, is a plain object as well:</p>
 <div class="tsd-comment tsd-typography"><p>The value of the JWK parameter &quot;alg&quot;.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/2bd97aa685584665281f74541736c95e51821ff5/packages/jose/src/jwk/types.ts#L28">packages/jose/src/jwk/types.ts:28</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/8efd8e81658911ece6e1e9dfd7cb5a8f9766827f/packages/jose/src/jwk/types.ts#L28">packages/jose/src/jwk/types.ts:28</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="privsize"><code class="tsd-tag">Readonly</code><span>priv<wbr/>Size</span><a href="#privsize" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">privSize</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>The size of the private key (the JWK parameter &quot;priv&quot;) in octets.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/2bd97aa685584665281f74541736c95e51821ff5/packages/jose/src/jwk/types.ts#L32">packages/jose/src/jwk/types.ts:32</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/8efd8e81658911ece6e1e9dfd7cb5a8f9766827f/packages/jose/src/jwk/types.ts#L32">packages/jose/src/jwk/types.ts:32</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="pubsize"><code class="tsd-tag">Readonly</code><span>pub<wbr/>Size</span><a href="#pubsize" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">pubSize</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span></div>
 <div class="tsd-comment tsd-typography"><p>The size of the public key (the JWK parameter &quot;pub&quot;) in octets.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/2bd97aa685584665281f74541736c95e51821ff5/packages/jose/src/jwk/types.ts#L30">packages/jose/src/jwk/types.ts:30</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/dajiaji/webpqc/blob/8efd8e81658911ece6e1e9dfd7cb5a8f9766827f/packages/jose/src/jwk/types.ts#L30">packages/jose/src/jwk/types.ts:30</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
