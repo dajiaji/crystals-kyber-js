@@ -5,7 +5,7 @@
 
 // Resolved to ./probe.js, the bundle which the browsers are probed with (see
 // build.ts).
-import { GROUPS, runProbe } from "./runner.ts";
+import { GROUPS, runProbe, UNSPECIFIED } from "./runner.ts";
 import type { BundleData, BundleRow, Sizes } from "./bundle.ts";
 import type { PerfData, PerfRow, Speed } from "./perf.ts";
 import type { WorkerMessage } from "./probe-worker.ts";
@@ -34,6 +34,18 @@ interface Row {
   features: string[];
 }
 
+/**
+ * A group of rows. `unspecified`: the algorithms of webpqc which are not in
+ * the Web Cryptography API yet, whose names are shown in gray.
+ * `unsupported`: the algorithms of the API which webpqc does not implement.
+ */
+interface Group {
+  name: string;
+  rows: Row[];
+  unspecified?: boolean;
+  unsupported?: boolean;
+}
+
 type Lang = "en" | "ja";
 
 /**
@@ -57,7 +69,11 @@ const TEXT = {
     supports: (value: boolean, feature: string) =>
       `! SubtleCrypto.supports() says ${value} for ${feature}.`,
     notRun: "not run ‡",
-    notRunTitle: "Not run: it takes long in TypeScript",
+    notRunTitle: "Not run: signing with it takes long in TypeScript",
+    notInSpec: "—",
+    notInSpecTitle: "Not in the Web Cryptography API yet",
+    unsupported: "not supported",
+    unsupportedTitle: "webpqc does not implement it",
     failed: "failed",
     native: "native",
     partlyNative: "partly native",
@@ -125,7 +141,11 @@ const TEXT = {
     supports: (value: boolean, feature: string) =>
       `! SubtleCrypto.supports() は ${feature} に ${value} を返しました。`,
     notRun: "not run ‡",
-    notRunTitle: "未実行: TypeScript では時間がかかるため",
+    notRunTitle: "未実行: TypeScript での署名に時間がかかるため",
+    notInSpec: "—",
+    notInSpecTitle: "Web Cryptography API にはまだありません",
+    unsupported: "not supported",
+    unsupportedTitle: "webpqc は実装していません",
     failed: "failed",
     native: "native",
     partlyNative: "partly native",
@@ -203,26 +223,36 @@ const BROWSER_IDS = [
   "ladybird",
 ];
 const SERVER_ORDER = ["node", "electron", "deno", "bun", "workerd", "llrt"];
-const WEBPQC: [group: string, names: string[]][] = [
-  ["ML-KEM", ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]],
-  ["ML-DSA", ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]],
-  [
-    "SLH-DSA",
-    ["128s", "128f", "192s", "192f", "256s", "256f"].map((set) =>
-      `SLH-DSA-SHAKE-${set}`
-    ),
-  ],
-];
-// The parameter sets of SLH-DSA of one hash function share a row.
-const ROWS: { name: string; rows: Row[] }[] = GROUPS.map((group) => ({
+const UNSPECIFIED_GROUPS: Group[] = UNSPECIFIED.map((group) => ({
   name: group.name,
-  rows: group.name === "SLH-DSA"
-    ? ["SHA2", "SHAKE"].map((hash) => ({
-      label: `SLH-DSA-${hash}-*`,
-      features: group.features.filter((f) => f.includes(`-${hash}-`)),
-    }))
-    : group.features.map((f) => ({ label: f, features: [f] })),
+  rows: group.features.map((f) => ({ label: f, features: [f] })),
+  unspecified: true,
 }));
+// The parameter sets of SLH-DSA of webpqc are the SHAKE ones.
+const WEBPQC: Group[] = [
+  ...GROUPS.filter((group) =>
+    ["ML-KEM", "ML-DSA", "SLH-DSA"].includes(group.name)
+  ).map((group) => ({
+    name: group.name,
+    rows: group.features.filter((f) => !f.includes("-SHA2-")).map((f) => ({
+      label: f,
+      features: [f],
+    })),
+  })),
+  // In the API, but not in webpqc.
+  ...GROUPS.filter((group) => group.name === "Hybrid KEMs").map((group) => ({
+    name: group.name,
+    rows: group.features.map((f) => ({ label: f, features: [f] })),
+    unsupported: true,
+  })),
+  ...UNSPECIFIED_GROUPS,
+];
+// Those which are not in the API yet before the methods.
+const ROWS: Group[] = GROUPS.map((group): Group => ({
+  name: group.name,
+  rows: group.features.map((f) => ({ label: f, features: [f] })),
+}));
+ROWS.splice(ROWS.length - 1, 0, ...UNSPECIFIED_GROUPS);
 
 function el(
   tag: string,
@@ -424,15 +454,39 @@ function showDetail(
   detail.replaceChildren(el("h3", {}, title), list);
 }
 
-function groupRow(name: string, width: number): HTMLElement {
+function groupRow(
+  name: string,
+  width: number,
+  unspecified = false,
+): HTMLElement {
   return el(
     "tr",
-    { class: "group" },
+    { class: unspecified ? "group unspecified" : "group" },
     el(
       "th",
       { colspan: String(width), scope: "colgroup" },
-      t().groups[name] ?? name,
+      // The cell spans the table, so its label, not the cell, stays at the
+      // left when the table is scrolled sideways.
+      el(
+        "span",
+        { class: "label" },
+        t().groups[name] ?? name,
+        unspecified ? el("small", {}, ` — ${t().notInSpecTitle}`) : undefined,
+      ),
     ),
+  );
+}
+
+/** The header of a row, in gray for an algorithm which is not in the API. */
+function rowHeader(row: Row, group: Group): HTMLElement {
+  return el(
+    "th",
+    {
+      scope: "row",
+      class: group.unspecified ? "unspecified" : undefined,
+      title: group.unspecified ? t().notInSpecTitle : undefined,
+    },
+    row.label,
   );
 }
 
@@ -466,11 +520,18 @@ function renderNative(kind: Kinds, list: Column[]): void {
   const body = el("tbody");
   const width = 1 + list.length;
   for (const group of ROWS) {
-    body.append(groupRow(group.name, width));
+    body.append(groupRow(group.name, width, group.unspecified));
     for (const row of group.rows) {
-      const tr = el("tr", {}, el("th", { scope: "row" }, row.label));
+      const tr = el("tr", {}, rowHeader(row, group));
       list.forEach((column, i) => {
-        const cell = () => nativeCell(row, column, detail);
+        // Not asked: no specification names it.
+        const cell = () =>
+          group.unspecified
+            ? el("span", {
+              class: "cell none",
+              title: t().notInSpecTitle,
+            }, t().notInSpec)
+            : nativeCell(row, column, detail);
         const td = el("td", { class: classesOf(i, column[2]) }, cell());
         if (column[2] === "you") {
           onYou.push(() => td.replaceChildren(cell()));
@@ -484,11 +545,16 @@ function renderNative(kind: Kinds, list: Column[]): void {
 }
 
 function webpqcCell(r: WebpqcResult): HTMLElement {
-  if (r.notRun || r.works === null) {
+  // A result of an earlier probe, which did not run every parameter set.
+  // Not run, here or by an earlier probe: the reason is shown.
+  if (r.notRun) {
     return el("span", {
       class: "cell unknown",
       title: t().notRunTitle,
     }, t().notRun);
+  }
+  if (typeof r.works !== "boolean") {
+    return el("span", { class: "cell unknown" }, "?");
   }
   if (!r.works) {
     return el("span", { class: "cell fail", title: r.error }, t().failed);
@@ -515,15 +581,22 @@ function renderWebpqc(kind: Kinds, list: Column[]): void {
   header(table, list, t().algorithm);
   const body = el("tbody");
   const width = 1 + list.length;
-  for (const [group, names] of WEBPQC) {
-    body.append(groupRow(group, width));
-    for (const name of names) {
-      const tr = el("tr", {}, el("th", { scope: "row" }, name));
+  for (const group of WEBPQC) {
+    body.append(groupRow(group.name, width, group.unspecified));
+    for (const row of group.rows) {
+      const tr = el("tr", {}, rowHeader(row, group));
       list.forEach((column, i) => {
         const classes = classesOf(i, column[2]);
         const content = () => {
+          if (group.unsupported) {
+            return el("span", {
+              class: "cell none",
+              title: t().unsupportedTitle,
+            }, t().unsupported);
+          }
           const data = column[1];
-          const r = data?.webpqc[name];
+          // Not run by a probe before it was added.
+          const r = data?.webpqc[row.label];
           return r === undefined
             ? el("span", { class: "cell unknown" }, data ? "?" : "…")
             : webpqcCell(r);
@@ -915,7 +988,8 @@ try {
     you = await probeInWorker();
   } catch {
     // A browser without module workers: in this thread.
-    you = await runProbe();
+    // Without the slow parameter sets, which would stop the page.
+    you = await runProbe({ slow: false });
   }
   // The first column is the one of this browser.
   const column = cols.browsers[0];
