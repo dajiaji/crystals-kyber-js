@@ -7,6 +7,7 @@
 // build.ts).
 import { GROUPS, runProbe } from "./runner.ts";
 import type { BundleData, BundleRow, Sizes } from "./bundle.ts";
+import type { PerfData, PerfRow, Speed } from "./perf.ts";
 import type { WorkerMessage } from "./probe-worker.ts";
 import type { Feature, ProbeResult, Status, WebpqcResult } from "./probe.ts";
 
@@ -83,6 +84,30 @@ const TEXT = {
     notInResults: "Not measured in these results",
     noBundle:
       "No sizes: the bundle size benchmark has not been run for this page.",
+    ops: {
+      keygen: "key generation",
+      encap: "encapsulation",
+      decap: "decapsulation",
+      "import+encap": "import + encapsulation",
+      "import+decap": "import + decapsulation",
+      sign: "signing",
+      verify: "verification",
+      "import+sign": "import + signing",
+      "import+verify": "import + verification",
+    } as Record<string, string>,
+    ts: "webpqc (TypeScript)",
+    webCrypto: "Web Crypto (native)",
+    opsPerSec: "ops/s",
+    tsVsNative: "TypeScript / Web Crypto",
+    tsVsWasm: "TypeScript / WASM",
+    speedTitle: (s: Speed) =>
+      `${s.mean.toPrecision(3)} ms per operation` +
+      (s.rme === null ? "" : `, ±${s.rme.toFixed(1)}%`),
+    keygenNotNative: "webpqc generates key pairs by itself",
+    notDelegated: "Not measured: webpqc did not delegate it in this run",
+    notNativeNode: "Not in the Web Cryptography API of Node.js",
+    noPerf:
+      "No performance: the performance benchmark has not been run for this page.",
   },
   ja: {
     yes: "✓ yes",
@@ -130,6 +155,30 @@ const TEXT = {
     notInResults: "この結果では未測定",
     noBundle:
       "サイズなし: このページのためにバンドルサイズのベンチマークが実行されていません。",
+    ops: {
+      keygen: "鍵生成",
+      encap: "カプセル化",
+      decap: "脱カプセル化",
+      "import+encap": "インポート + カプセル化",
+      "import+decap": "インポート + 脱カプセル化",
+      sign: "署名",
+      verify: "検証",
+      "import+sign": "インポート + 署名",
+      "import+verify": "インポート + 検証",
+    } as Record<string, string>,
+    ts: "webpqc (TypeScript)",
+    webCrypto: "Web Crypto (ネイティブ)",
+    opsPerSec: "ops/s",
+    tsVsNative: "TypeScript / Web Crypto",
+    tsVsWasm: "TypeScript / WASM",
+    speedTitle: (s: Speed) =>
+      `1 回あたり ${s.mean.toPrecision(3)} ms` +
+      (s.rme === null ? "" : `、±${s.rme.toFixed(1)}%`),
+    keygenNotNative: "webpqc は鍵ペアを自分で生成します",
+    notDelegated: "測定なし: この実行では webpqc が委譲しませんでした",
+    notNativeNode: "Node.js の Web Cryptography API にありません",
+    noPerf:
+      "測定なし: このページのためにパフォーマンスのベンチマークが実行されていません。",
   },
 };
 
@@ -606,7 +655,11 @@ function renderBundle(data: BundleData | undefined, by: Compression): void {
   table.append(body);
 }
 
-const bundleData = await load<BundleData>("./bundle.json");
+// The sizes and the performance are loaded on their own, so that the tables
+// of the other tabs do not wait for them. Undefined until they are loaded,
+// and after it if there are none.
+let bundleData: BundleData | undefined;
+let bundleLoaded = false;
 let compression: Compression = "gzip";
 const switches = [
   ...document.querySelectorAll<HTMLButtonElement>("[data-compression]"),
@@ -618,10 +671,17 @@ function renderBundleTab(): void {
       String(button.dataset.compression === compression),
     );
   }
-  renderBundle(bundleData, compression);
+  if (bundleLoaded) renderBundle(bundleData, compression);
+  else byId("bundle-sizes").replaceChildren();
   // What is said of the results, which there may not be.
   for (const node of document.querySelectorAll<HTMLElement>("[data-bundle]")) {
     node.hidden = bundleData === undefined;
+  }
+  for (
+    const node of document.querySelectorAll<HTMLElement>("[data-bundle-if]")
+  ) {
+    // The date, which the results of an earlier benchmark do not have.
+    node.hidden = bundleData?.measuredAt === undefined;
   }
   for (
     const node of document.querySelectorAll<HTMLElement>(
@@ -636,7 +696,7 @@ function renderBundleTab(): void {
     const node of document.querySelectorAll<HTMLElement>("[data-bundle-field]")
   ) {
     const field = node.dataset.bundleField as keyof BundleData;
-    node.textContent = String(bundleData[field]);
+    node.textContent = String(bundleData[field] ?? "");
   }
 }
 for (const button of switches) {
@@ -646,6 +706,163 @@ for (const button of switches) {
   });
 }
 renderBundleTab();
+void load<BundleData>("./bundle.json").then((data) => {
+  bundleData = data;
+  bundleLoaded = true;
+  renderBundleTab();
+});
+
+/** Operations per second: three significant digits below 100. */
+function opsPerSec(hz: number): string {
+  return hz >= 100 ? Math.round(hz).toLocaleString("en-US") : hz.toPrecision(3);
+}
+
+function renderPerf(data: PerfData | undefined): void {
+  const table = byId("perf-speeds");
+  if (data === undefined) {
+    table.replaceChildren(
+      el("tbody", {}, el("tr", {}, el("td", { class: "plain" }, t().noPerf))),
+    );
+    return;
+  }
+  const head = (text: string, cls: string, unit?: string) =>
+    el(
+      "th",
+      { scope: "col", class: cls },
+      text,
+      unit === undefined ? undefined : el("small", {}, unit),
+    );
+  table.replaceChildren(
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        el("th", { scope: "col" }, t().parameterSet),
+        head(t().operation, "first role"),
+        head(t().ts, "num", t().opsPerSec),
+        head(t().webCrypto, "num first", t().opsPerSec),
+        head(t().tsVsNative, "num"),
+        head(t().wasm, "num first", t().opsPerSec),
+        head(t().tsVsWasm, "num"),
+      ),
+    ),
+  );
+  const speed = (s: Speed, cls: string) =>
+    el("td", { class: cls, title: t().speedTitle(s) }, opsPerSec(s.hz));
+  const ratio = (a: Speed, b: Speed) =>
+    el("td", { class: "num" }, `${(a.hz / b.hz).toFixed(2)}×`);
+  const none = (title: string, first = false) =>
+    el("td", { class: `num muted${first ? " first" : ""}`, title }, "—");
+  const body = el("tbody");
+  for (const [prefix, name] of BUNDLE_GROUPS) {
+    const rows = data.rows.filter((r) => r.id.startsWith(prefix));
+    if (rows.length === 0) continue;
+    body.append(groupRow(name, 7));
+    const sets = new Map<string, PerfRow[]>();
+    for (const row of rows) {
+      sets.set(row.label, [...(sets.get(row.label) ?? []), row]);
+    }
+    for (const [label, list] of sets) {
+      list.forEach((row, i) => {
+        const tr = el("tr");
+        if (i === 0) {
+          tr.append(
+            el(
+              "th",
+              { scope: "rowgroup", rowspan: String(list.length) },
+              label,
+            ),
+          );
+        }
+        // Why there is no native number: webpqc generates key pairs itself,
+        // and delegates ML-KEM and ML-DSA only, where Node.js has them.
+        const notNative = row.op === "keygen"
+          ? t().keygenNotNative
+          : prefix === "mlkem" || prefix === "mldsa"
+          ? t().notDelegated
+          : prefix === "slhdsa"
+          ? t().notNativeNode
+          : t().notInApi;
+        tr.append(
+          el("td", { class: "first role" }, t().ops[row.op] ?? row.op),
+          speed(row.ts, "num strong"),
+          row.native === undefined
+            ? none(notNative, true)
+            : speed(row.native, "num first"),
+          row.native === undefined
+            ? none(notNative)
+            : ratio(row.ts, row.native),
+          row.wasm === undefined
+            ? none(t().notInWasm, true)
+            : speed(row.wasm, "num first"),
+          row.wasm === undefined
+            ? none(t().notInWasm)
+            : ratio(row.ts, row.wasm),
+        );
+        body.append(tr);
+      });
+    }
+  }
+  table.append(body);
+}
+
+let perfData: PerfData | undefined;
+let perfLoaded = false;
+function renderPerfTab(): void {
+  if (perfLoaded) renderPerf(perfData);
+  else byId("perf-speeds").replaceChildren();
+  for (const node of document.querySelectorAll<HTMLElement>("[data-perf]")) {
+    node.hidden = perfData === undefined;
+  }
+  // The machine, and the runner of GitHub Actions, which may not be known.
+  const { cores, memory, runner } = perfData ?? {};
+  const shown: Record<string, boolean> = {
+    // The date, which the results of an earlier benchmark do not have.
+    date: perfData?.measuredAt !== undefined,
+    machine: cores !== undefined && memory !== undefined,
+    runner: runner !== undefined,
+    image: runner?.image !== undefined,
+  };
+  for (
+    const node of document.querySelectorAll<HTMLElement>("[data-perf-if]")
+  ) {
+    node.hidden = !shown[node.dataset.perfIf ?? ""];
+  }
+  if (perfData === undefined) return;
+  const fields: Record<string, string | undefined> = {
+    measuredAt: perfData.measuredAt,
+    revision: perfData.revision,
+    node: perfData.node,
+    platform: perfData.platform,
+    cpu: perfData.cpu,
+    liboqsVersion: perfData.liboqsVersion,
+    cores: cores?.toString(),
+    memory: memory === undefined ? undefined : (memory / 2 ** 30).toFixed(1),
+    image: runner?.image,
+  };
+  for (
+    const node of document.querySelectorAll<HTMLElement>("[data-perf-field]")
+  ) {
+    node.textContent = fields[node.dataset.perfField ?? ""] ?? "";
+  }
+  for (const node of document.querySelectorAll("a[data-perf-run]")) {
+    if (runner) node.setAttribute("href", runner.url);
+  }
+}
+renderPerfTab();
+void load<PerfData>("./perf.json").then((data) => {
+  perfData = data;
+  perfLoaded = true;
+  renderPerfTab();
+});
+// Before the results of the runtimes are awaited, so that the sizes and the
+// performance follow the language however long those take.
+document.addEventListener("langchange", () => {
+  renderBundleTab();
+  renderPerfTab();
+});
 
 const results = await load<{ runtimes: Record<string, ProbeResult> }>(
   "./results.json",
@@ -669,7 +886,6 @@ const placeholders = KINDS.map((kind) => {
 document.addEventListener("langchange", () => {
   onYou.length = 0;
   render();
-  renderBundleTab();
   for (const [detail, nodes] of placeholders) detail.replaceChildren(...nodes);
 });
 

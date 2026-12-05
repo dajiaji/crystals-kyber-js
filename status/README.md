@@ -65,6 +65,15 @@ writes the sizes of esbuild to `bundle.json` of the page. Without the results,
 the page shows no sizes. The page does not show the sizes of
 `@noble/post-quantum`, which the benchmark also measures.
 
+Likewise, the page shows the performance which the
+[performance benchmark](../bench/perf/) measured on Node.js: `@webpqc/*` with
+its TypeScript implementation, `@webpqc/*` delegating to the Web Cryptography
+API of Node.js, and `@oqs/liboqs-js`. The tool reads its `results.json`, and
+writes it to `perf.json` of the page, without the numbers of
+`@noble/post-quantum`. Without the results, the page shows no performance. The
+date which the page shows is the one which each benchmark recorded: the results
+of an earlier benchmark, which did not record it, are shown without a date.
+
 ## Usage
 
 Requires Node.js >= 24, npm and Deno. The sources are TypeScript, which Node.js
@@ -81,7 +90,9 @@ npm run preview
 `npm run collect` probes the runtimes, writes the results to `results.json`, and
 builds the page in `dist/site`. For the sizes of the bundles, run the benchmark
 first (`npm ci` and `npm start -- --bundler esbuild --json results.json` in
-`bench/bundle`), or give the path of its results with `--bundle <path>`.
+`bench/bundle`), or give the path of its results with `--bundle <path>`. For the
+performance, run `npm ci` and `npm start -- --json results.json` in
+`bench/perf`, or give the path of its results with `--perf <path>`.
 `npm run preview` serves it at <http://127.0.0.1:8080/>. Both `results.json` and
 `dist` are ignored by Git.
 
@@ -148,6 +159,7 @@ minified). `@webpqc/*` packages are bundled with it, directly from
 | `src/probe-worker.ts`          | `dist/site/probe-worker.js` | A worker of the page, which probes the browser |
 | `public/`                      | `dist/site/` (copied)       | The page, and those which the tool probes on   |
 | `../bench/bundle/results.json` | `dist/site/bundle.json`     | The page: the sizes of the bundles             |
+| `../bench/perf/results.json`   | `dist/site/perf.json`       | The page: the performance                      |
 
 `public/webpqc-logo.png` is [the logo](../assets/webpqc-logo.png) scaled down to
 192 px high, for the header and the top of the page.

@@ -5,7 +5,7 @@
  * `@oqs/liboqs-js` (liboqs compiled to WebAssembly), bundled with esbuild.
  */
 
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 /** The sizes of a bundle, in bytes. */
 export interface Sizes {
@@ -35,8 +35,11 @@ export interface BundleRow {
 
 /** bundle.json of the page. */
 export interface BundleData {
-  /** The date of the results, YYYY-MM-DD. */
-  measuredAt: string;
+  /**
+   * The date of the results, YYYY-MM-DD (UTC), which the benchmark recorded.
+   * Absent for the results of an earlier benchmark, which did not.
+   */
+  measuredAt?: string;
   /** The revision of the repository which was measured. */
   revision: string;
   /** esbuild and its options. */
@@ -55,6 +58,7 @@ const NATIVE = "webcrypto";
 /** The part of results.json of the benchmark which is read. */
 interface BenchResults {
   meta: {
+    measuredAt?: string;
     revision: string;
     verified: boolean;
     bundlers: Record<string, string | undefined>;
@@ -111,8 +115,10 @@ export async function writeBundleData(
     });
   }
   const data: BundleData = {
-    // The benchmark does not record when it ran: the time of its file.
-    measuredAt: (await stat(path)).mtime.toISOString().slice(0, 10),
+    // Not the time of the file, which a copy changes.
+    ...(bench.meta.measuredAt === undefined
+      ? {}
+      : { measuredAt: bench.meta.measuredAt.slice(0, 10) }),
     revision: bench.meta.revision,
     bundler,
     liboqsVersion: bench.meta.liboqsVersion,

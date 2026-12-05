@@ -13,7 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { randomFillSync } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { cpus } from "node:os";
+import { availableParallelism, cpus, totalmem } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -25,7 +25,7 @@ import { libsOf } from "./libs.ts";
 import type { Adapter, DsaAdapter, KemAdapter, Lib } from "./libs.ts";
 import { DIST, REPO_ROOT, TOOL_ROOT } from "./paths.ts";
 import { printTable, ratio, toMarkdown } from "./report.ts";
-import type { ByLib, Meta, Result } from "./report.ts";
+import type { ByLib, Meta, Result, Runner } from "./report.ts";
 import { OPS, SUITES } from "./suites.ts";
 import type { Op, Suite } from "./suites.ts";
 
@@ -46,6 +46,22 @@ Options:
   --no-verify         Skip the interoperability check of the libraries
   -h, --help          Show this help
 `;
+
+/**
+ * The runner of GitHub Actions which runs the benchmark, from the variables
+ * which it sets: undefined elsewhere. The numbers depend on it.
+ */
+function githubRunner(): Runner | undefined {
+  const env = process.env;
+  if (env.GITHUB_ACTIONS !== "true") return undefined;
+  const image = [env.ImageOS, env.ImageVersion].filter(Boolean).join(" ");
+  return {
+    environment: env.RUNNER_ENVIRONMENT ?? "unknown",
+    ...(image === "" ? {} : { image }),
+    url:
+      `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`,
+  };
+}
 
 function gitRevision(): string {
   try {
@@ -370,6 +386,7 @@ async function main(): Promise<void> {
   }
 
   const meta: Meta = {
+    measuredAt: new Date().toISOString(),
     revision: gitRevision(),
     build: BUILD_DESCRIPTION,
     nobleVersion: await packageVersion("@noble/post-quantum"),
@@ -377,6 +394,9 @@ async function main(): Promise<void> {
     node: process.version,
     platform: `${process.platform}-${process.arch}`,
     cpu: cpus()[0]?.model.trim() ?? "unknown",
+    cores: availableParallelism(),
+    memory: totalmem(),
+    runner: githubRunner(),
     time,
     warmup: warmupMs,
     rounds,

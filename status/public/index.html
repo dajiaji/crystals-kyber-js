@@ -381,7 +381,10 @@
     }
     [role="tabpanel"][hidden],
     [data-bundle][hidden],
-    [data-bundle-verified][hidden] {
+    [data-bundle-verified][hidden],
+    [data-perf][hidden],
+    [data-perf-if][hidden],
+    [data-bundle-if][hidden] {
       display: none;
     }
     /* The choice of the compression of the sizes. */
@@ -811,6 +814,17 @@
           <span data-l="en">Bundle size</span>
           <span data-l="ja">バンドルサイズ</span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-perf"
+          aria-controls="perf"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          <span data-l="en">Performance</span>
+          <span data-l="ja">パフォーマンス</span>
+        </button>
       </div>
 
       <section id="webcrypto" role="tabpanel" aria-labelledby="tab-webcrypto">
@@ -1021,14 +1035,14 @@
           the padded Falcon of liboqs, whose signatures have the format of
           webpqc. HQC is not compared, as liboqs implements an earlier version
           of it, whose keys and ciphertexts differ.
-          <span data-bundle>Measured on
-            <span data-bundle-field="measuredAt"></span> at
+          <span data-bundle hidden>Measured<span data-bundle-if hidden> on
+              <span data-bundle-field="measuredAt"></span></span> at
             <code data-bundle-field="revision"></code>, with
             <code>@oqs/liboqs-js</code>
             <span data-bundle-field="liboqsVersion"></span>.</span>
-          <span data-bundle-verified="true">The bundles are checked by running
+          <span data-bundle-verified="true" hidden>The bundles are checked by running
             them against each other.</span>
-          <span data-bundle-verified="false">These bundles were not checked
+          <span data-bundle-verified="false" hidden>These bundles were not checked
             by running them (<code>--no-verify</code>).</span>
           See
           <a
@@ -1044,18 +1058,111 @@
           のサイズを liboqs のサイズで割ったものです。liboqs はシードから鍵ペアを導出できないため、その鍵生成のバンドルはランダムな鍵ペアを生成します。FN-DSA
           は、署名の形式が webpqc と同じ liboqs の padded Falcon と比べています。HQC
           は比べていません。liboqs が実装しているのは以前の版で、鍵と暗号文が異なるためです。
-          <span data-bundle>測定日は
-            <span data-bundle-field="measuredAt"></span> です（<code
+          <span data-bundle hidden><span data-bundle-if hidden
+            ><span data-bundle-field="measuredAt"></span> に、</span><code
               data-bundle-field="revision"
             ></code>、<code>@oqs/liboqs-js</code>
-            <span data-bundle-field="liboqsVersion"></span>）。</span>
-          <span data-bundle-verified="true">バンドルは互いに組み合わせて実行し、検証しています。</span>
-          <span data-bundle-verified="false">これらのバンドルは実行による検証をしていません（<code
+            <span data-bundle-field="liboqsVersion"></span> で測定しました。</span>
+          <span data-bundle-verified="true" hidden>バンドルは互いに組み合わせて実行し、検証しています。</span>
+          <span data-bundle-verified="false" hidden>これらのバンドルは実行による検証をしていません（<code
             >--no-verify</code>）。</span>
           詳しくは
           <a
             href="https://github.com/dajiaji/webpqc/tree/main/bench/bundle"
           ><code>bench/bundle</code></a> を参照してください。
+        </p>
+      </section>
+
+      <section
+        id="perf"
+        role="tabpanel"
+        aria-labelledby="tab-perf"
+        hidden
+      >
+        <p data-l="en">
+          How many times a second each operation runs on Node.js: with the
+          TypeScript implementation of webpqc, with webpqc delegating to the
+          native implementation of the Web Cryptography API of Node.js, and
+          with
+          <a href="https://github.com/open-quantum-safe/liboqs-js"
+          ><code>@oqs/liboqs-js</code></a>
+          (<a href="https://github.com/open-quantum-safe/liboqs">liboqs</a>
+          compiled to WebAssembly). The ratios are the operations per second of
+          TypeScript divided by those of the other: above 1, TypeScript is
+          faster.
+        </p>
+        <p data-l="ja">
+          Node.js 上で各操作が 1 秒に何回実行できるかを示します。webpqc の
+          TypeScript 実装、Node.js の Web Cryptography API のネイティブ実装に委譲した
+          webpqc、<a href="https://github.com/open-quantum-safe/liboqs-js"
+          ><code>@oqs/liboqs-js</code></a>（<a
+            href="https://github.com/open-quantum-safe/liboqs"
+          >liboqs</a> を WebAssembly にコンパイルしたもの）を比べています。比は
+          TypeScript の ops/s を相手の ops/s で割ったもので、1 より大きければ TypeScript
+          のほうが速いことを示します。
+        </p>
+        <div class="scroll">
+          <table id="perf-speeds" class="sizes"></table>
+        </div>
+        <p class="meta note" data-l="en">
+          Web Crypto (native) is webpqc with <code>useWebCrypto: true</code>,
+          which delegates the encapsulation, the decapsulation, the signing and
+          the verification of ML-KEM and ML-DSA, and generates key pairs by
+          itself. An operation counts only if the Web Cryptography API did all
+          of it. The operations with an import create what holds the key (an
+          encapsulator, a decapsulator, a signer or a verifier) each time, as an
+          application which uses a key once does; the others create it once.
+          liboqs takes a key with each call. Hover over a number for its mean
+          time and margin of error. The numbers depend on the machine:
+          <span data-perf hidden>measured<span data-perf-if="date" hidden> on
+              <span data-perf-field="measuredAt"></span></span> with Node.js
+            <span data-perf-field="node"></span> on
+            <span data-perf-field="cpu"></span>
+            (<span data-perf-field="platform"></span><span
+              data-perf-if="machine"
+              hidden
+            >, <span data-perf-field="cores"></span> logical cores,
+              <span data-perf-field="memory"></span> GiB of memory</span>)<span
+              data-perf-if="runner"
+              hidden
+            >, on a runner of GitHub Actions<span data-perf-if="image" hidden>
+                (image <span data-perf-field="image"></span>)</span>, in
+              <a data-perf-run>this run</a></span>, at
+            <code data-perf-field="revision"></code>, with
+            <code>@oqs/liboqs-js</code>
+            <span data-perf-field="liboqsVersion"></span>.</span>
+          See
+          <a href="https://github.com/dajiaji/webpqc/tree/main/bench/perf"
+          ><code>bench/perf</code></a>.
+        </p>
+        <p class="meta note" data-l="ja">
+          Web Crypto (ネイティブ) は <code>useWebCrypto: true</code> の webpqc
+          で、ML-KEM と ML-DSA のカプセル化・脱カプセル化・署名・検証を委譲し、鍵ペアは自分で生成します。Web
+          Cryptography API がすべてを行った操作だけを数えています。インポートを含む操作は、鍵を一度だけ使うアプリケーションのように、鍵を保持するもの（カプセル化器・脱カプセル化器・署名器・検証器）を毎回作ります。それ以外は一度だけ作ります。liboqs
+          は呼び出しのたびに鍵を受け取ります。数値にカーソルを合わせると平均時間と誤差を表示します。数値はマシンによって変わります。<span
+            data-perf
+            hidden
+          ><span data-perf-if="date" hidden
+            ><span data-perf-field="measuredAt"></span> に、</span>Node.js
+            <span data-perf-field="node"></span>、<span
+              data-perf-field="cpu"
+            ></span>（<span data-perf-field="platform"></span><span
+              data-perf-if="machine"
+              hidden
+            >、論理コア <span data-perf-field="cores"></span>、メモリ
+              <span data-perf-field="memory"></span> GiB</span>）<span
+              data-perf-if="runner"
+              hidden
+            >、GitHub Actions のランナー（<span data-perf-if="image" hidden
+              >イメージ <span data-perf-field="image"></span>、</span><a
+                data-perf-run
+              >この実行</a>）</span>、<code
+              data-perf-field="revision"
+            ></code>、<code>@oqs/liboqs-js</code>
+            <span data-perf-field="liboqsVersion"></span> で測定しました。</span>
+          詳しくは
+          <a href="https://github.com/dajiaji/webpqc/tree/main/bench/perf"
+          ><code>bench/perf</code></a> を参照してください。
         </p>
       </section>
 

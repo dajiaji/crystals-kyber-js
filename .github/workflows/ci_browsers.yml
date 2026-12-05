@@ -295,6 +295,18 @@ jobs:
         run: |
           npm ci
           node --disable-warning=ExperimentalWarning src/main.ts --bundler esbuild --json results.json
+      # The performance on Node.js, which the status page shows: webpqc in
+      # TypeScript, webpqc delegating to the Web Cryptography API, and liboqs
+      # compiled to WebAssembly. The numbers are those of the runner. The page
+      # shows no performance if this fails.
+      - name: Measure the performance
+        continue-on-error: true
+        # About 11 minutes on a desktop machine.
+        timeout-minutes: 45
+        working-directory: ./bench/perf
+        run: |
+          npm ci
+          node --disable-warning=ExperimentalWarning src/main.ts --json results.json
       # The result of Safari, to which the tool adds those of the other
       # runtimes. Safari is left out of the page if there is none.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

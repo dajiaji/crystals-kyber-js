@@ -204,6 +204,7 @@ async function main(): Promise<void> {
 
   const bundlerIds: BundlerId[] = bundlers.map((b) => b.id);
   const meta: Meta = {
+    measuredAt: new Date().toISOString(),
     revision: gitRevision(),
     verified: opts.verify,
     bundlers: Object.fromEntries(bundlers.map((b) => [b.id, b.description])),

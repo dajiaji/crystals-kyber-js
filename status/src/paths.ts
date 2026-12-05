@@ -25,3 +25,13 @@ export const BUNDLE_RESULTS: string = join(
   "bundle",
   "results.json",
 );
+/**
+ * The results of the performance benchmark (bench/perf), whose performance
+ * the page shows.
+ */
+export const PERF_RESULTS: string = join(
+  REPO_ROOT,
+  "bench",
+  "perf",
+  "results.json",
+);
