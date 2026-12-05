@@ -15,6 +15,7 @@ import {
   SLH_DSA_SHAKE_256S,
   type SlhDsaParams,
 } from "../src/params.ts";
+import { deriveKeyPair, generateKeyPair } from "../src/slhDsaKeyGen.ts";
 import { SlhDsaSigner } from "../src/slhDsaSigner.ts";
 import { SlhDsaVerifier } from "../src/slhDsaVerifier.ts";
 
@@ -209,8 +210,8 @@ export function createTestableSlhDsa(name: string): TestableSlhDsa {
   }
   return {
     ...createSuite({
-      generateKeyPair: () => SlhDsaSigner._generateKeyPair(params),
-      deriveKeyPair: (seed) => SlhDsaSigner._deriveKeyPair(params, seed),
+      generateKeyPair: () => generateKeyPair(params),
+      deriveKeyPair: (seed) => deriveKeyPair(params, seed),
       // deno-lint-ignore require-await
       createSigner: async (sk) => TestableSigner.create(params, sk),
       // deno-lint-ignore require-await

@@ -12,11 +12,21 @@ import { COS_HEX, PRIMES } from "./vectors/tables.ts";
  */
 describe("tables", () => {
   it("should compute the small primes of the reference implementation", () => {
-    const got = primes();
-    assertEquals(got.length, PRIMES.length);
-    assertEquals(Array.from(got), PRIMES);
-    // Another call gives the same table, which is computed once.
-    assertEquals(primes(), got);
+    // The primes are computed as they are needed: the first ones, which
+    // FN-DSA-512 uses, then the ones which FN-DSA-1024 uses, then all. Other
+    // tests may have generated a key pair before, in a runtime which runs
+    // them together, so more primes than asked for may be there already.
+    for (const count of [157, 308, 521]) {
+      const got = primes(count);
+      assertEquals(got.length, PRIMES.length);
+      assertEquals(
+        Array.from(got.subarray(0, 3 * count)),
+        PRIMES.slice(0, 3 * count),
+      );
+    }
+    // A call for fewer primes, or another one, gives the same table.
+    assertEquals(Array.from(primes(157)), PRIMES);
+    assertEquals(Array.from(primes()), PRIMES);
   });
 
   it("should compute the roots of the FFT of the reference implementation", () => {

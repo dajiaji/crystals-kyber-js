@@ -13,6 +13,9 @@
   properties: who was given a signer could read the private key which it holds,
   e.g. with the internal method `_keyMaterial()`, which is removed, or by
   replacing a method which handles the key, and keep a copy after `destroy()`.
+- Separate key generation from the signer, so that an application which only
+  generates key pairs does not bundle the code for signing. Nothing changes in
+  the API, the keys or the signatures.
 
 ## Version 0.1.0
 

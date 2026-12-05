@@ -10,9 +10,10 @@
   - The table of the small primes of key generation, and the table of the roots
     of the FFT, are computed instead of being in the code, with integers only,
     so that they are the same in every runtime: the former when a key pair is
-    first generated, which takes a few milliseconds, and the latter when the
-    package is loaded. The tests compare them with the tables of the reference
-    implementation, value for value.
+    first generated, which takes a few milliseconds (only the primes which the
+    parameter set uses are computed), and the latter when the package is loaded.
+    The tests compare them with the tables of the reference implementation,
+    value for value.
 
 ## Version 0.0.1
 

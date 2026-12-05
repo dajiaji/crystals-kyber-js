@@ -74,3 +74,11 @@ export function assertBytes(value: unknown, name: string): void {
     }
   }
 }
+
+/** The Web Cryptography API of the runtime, which gives the random values. */
+export function getCrypto(): Crypto {
+  if (globalThis.crypto === undefined) {
+    throw new Error("Web Crypto API is not available");
+  }
+  return globalThis.crypto;
+}

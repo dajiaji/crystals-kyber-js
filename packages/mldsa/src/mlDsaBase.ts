@@ -16,6 +16,7 @@ export const SHAKE256_RATE = 136;
 export const SEED_SIZE = 32; // xi, rho, K and rnd
 export const TR_SIZE = 64;
 export const MU_SIZE = 64;
+export const RHO_PRIME_SIZE = 64; // rho' and rho''
 export const T1_BITS = 10;
 export const T1_POLY_SIZE: number = N * T1_BITS / 8;
 export const T0_POLY_SIZE: number = N * D / 8;
@@ -27,7 +28,7 @@ const MAX_CONTEXT_SIZE = 255;
  *
  * It has no key generation, signing or verification by itself, so that an
  * application which only verifies does not bundle the code for signing, and
- * vice versa. See `MlDsaSigner` and `MlDsaVerifier`.
+ * vice versa. See `mlDsaKeyGen.ts`, `MlDsaSigner` and `MlDsaVerifier`.
  */
 export class MlDsaBase {
   // The parameter set (FIPS 204, Table 1).

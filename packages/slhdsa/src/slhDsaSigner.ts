@@ -2,18 +2,15 @@
  * This implementation follows NIST FIPS 205.
  */
 import {
-  ADRS_SIZE,
   deriveAddress,
   FORS_PRF,
   FORS_ROOTS,
   FORS_TREE,
   setChain,
   setKeyPair,
-  setLayer,
   setTreeHeight,
   setTreeIndex,
   setTypeAndClear,
-  TREE,
   WOTS_HASH,
   WOTS_PRF,
 } from "./address.ts";
@@ -30,24 +27,17 @@ import {
   nativeSubtle,
 } from "./native.ts";
 import type { SlhDsaParams } from "./params.ts";
-import { SlhDsaBase, W_MAX } from "./slhDsaBase.ts";
-import { assertBytes, byteLengthOf, copyBytes } from "./utils.ts";
-
-function getCrypto(): Crypto {
-  if (globalThis.crypto === undefined) {
-    throw new Error("Web Crypto API is not available");
-  }
-  return globalThis.crypto;
-}
+import { SlhDsaTree } from "./slhDsaTree.ts";
+import { assertBytes, byteLengthOf, copyBytes, getCrypto } from "./utils.ts";
 
 /**
- * Key generation and signing of SLH-DSA.
+ * Signing of SLH-DSA.
  *
  * An instance holds a private key, which signs any number of messages until
  * destroy() erases it. Use one of the factory functions to create an
  * instance, e.g. `createSlhDsaShake128sSigner`.
  */
-export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
+export class SlhDsaSigner extends SlhDsaTree implements SlhDsaSignerInterface {
   protected _api: Crypto;
   // The private key which the instance holds: a copy of the one given.
   //
@@ -63,20 +53,14 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
   #nativeNoContext = false;
   // Set once a native signature has been verified here.
   #nativeChecked = false;
-  // The address for PRF, which generates the secret values.
-  protected _skAdrs: Uint8Array = new Uint8Array(ADRS_SIZE);
-  // The nodes of a Merkle tree at one height: 2^h' or 2^a leaves at first.
-  protected _tree: Uint8Array;
   // A secret value of FORS.
   protected _forsSk: Uint8Array;
 
   constructor(params: SlhDsaParams, api: Crypto) {
-    super(params);
+    // The trees of XMSS have 2^h' leaves, and the ones of FORS 2^a.
+    super(params, Math.max(params.hPrime, params.a));
     this._api = api;
     this.#sk = new Uint8Array(this._skSize);
-    this._tree = new Uint8Array(
-      (1 << Math.max(params.hPrime, params.a)) * params.n,
-    );
     this._forsSk = new Uint8Array(params.n);
   }
 
@@ -242,82 +226,9 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
     this.#hasKey = true;
   }
 
-  /**
-   * Generates a keypair [publicKey, privateKey].
-   * @internal
-   */
-  // deno-lint-ignore require-await
-  static async _generateKeyPair(
-    params: SlhDsaParams,
-  ): Promise<[Uint8Array, Uint8Array]> {
-    const seed = new Uint8Array(3 * params.n);
-    let signer: SlhDsaSigner | undefined;
-    try {
-      const api = getCrypto();
-      api.getRandomValues(seed);
-      signer = new SlhDsaSigner(params, api);
-      return signer._keyGenInternal(seed);
-    } catch (e: unknown) {
-      throw new SlhDsaError(e);
-    } finally {
-      // the seed has SK.seed and SK.prf, so do not leave it behind
-      seed.fill(0);
-      signer?._zero();
-    }
-  }
-
-  /**
-   * Derives a keypair [publicKey, privateKey] deterministically from a
-   * 3n-octet seed (`SK.seed || SK.prf || PK.seed` in FIPS 205).
-   * @internal
-   */
-  // deno-lint-ignore require-await
-  static async _deriveKeyPair(
-    params: SlhDsaParams,
-    seed: Uint8Array,
-  ): Promise<[Uint8Array, Uint8Array]> {
-    let signer: SlhDsaSigner | undefined;
-    try {
-      assertBytes(seed, "seed");
-      if (byteLengthOf(seed) !== 3 * params.n) {
-        throw new Error(`seed must be ${3 * params.n} bytes in length`);
-      }
-      signer = new SlhDsaSigner(params, getCrypto());
-      return signer._keyGenInternal(seed);
-    } catch (e: unknown) {
-      throw new SlhDsaError(e);
-    } finally {
-      signer?._zero();
-    }
-  }
-
   protected override _zero(): void {
     super._zero();
-    this._skAdrs.fill(0);
-    this._tree.fill(0);
     this._forsSk.fill(0);
-  }
-
-  /**
-   * slh_keygen_internal (FIPS 205, Algorithm 18).
-   *
-   * The caller must call _zero() afterwards.
-   *
-   * @param seed SK.seed || SK.prf || PK.seed, 3n octets.
-   * @returns A keypair [publicKey, privateKey].
-   */
-  private _keyGenInternal(seed: Uint8Array): [Uint8Array, Uint8Array] {
-    const n = this._n;
-    const sk = new Uint8Array(this._skSize);
-    sk.set(seed);
-    this._pkSeed = sk.subarray(2 * n, 3 * n);
-    // PK.root is the root of the XMSS tree at the top layer.
-    const adrs = this._adrs;
-    adrs.fill(0);
-    setLayer(adrs, this._d - 1);
-    this._xmssTree(sk.subarray(0, n), 0, undefined, 0, adrs);
-    sk.set(this._node, 3 * n);
-    return [sk.slice(2 * n), sk];
   }
 
   /**
@@ -379,87 +290,6 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
       throw new Error("invalid private key");
     }
     return sig;
-  }
-
-  /**
-   * Hashes the nodes of a Merkle tree in `_tree`, which has 2^height leaves,
-   * up to the root, which is left at the start of `_tree`. On the way, the
-   * authentication path of the leaf `leaf` is written at `authOff` of
-   * `auth`, if given.
-   *
-   * The type of `adrs` must be TREE or FORS_TREE. `first` is the index of
-   * the first leaf of the tree: 0 for XMSS, and FORS numbers the leaves of
-   * all its trees consecutively.
-   */
-  private _merkle(
-    height: number,
-    first: number,
-    leaf: number,
-    auth: Uint8Array | undefined,
-    authOff: number,
-    adrs: Uint8Array,
-  ): void {
-    const n = this._n;
-    const tree = this._tree;
-    for (let z = 0; z < height; z++) {
-      if (auth !== undefined) {
-        // the sibling of the ancestor of the leaf at this height
-        const sibling = ((leaf >>> z) ^ 1) * n;
-        for (let i = 0; i < n; i++) {
-          auth[authOff + i] = tree[sibling + i];
-        }
-        authOff += n;
-      }
-      setTreeHeight(adrs, z + 1);
-      first >>>= 1;
-      const count = 1 << (height - z - 1);
-      for (let i = 0; i < count; i++) {
-        setTreeIndex(adrs, first + i);
-        // The parent i replaces the node i, which is one of the children of
-        // the parent i / 2, hashed already.
-        this._hash(tree, i * n, adrs, tree, 2 * i * n, 2 * n);
-      }
-    }
-  }
-
-  /**
-   * Computes the root of an XMSS tree into `_node` (xmss_node of FIPS 205,
-   * Algorithm 9, for the root) and, if `auth` is given, the authentication
-   * path of the leaf `leaf` (FIPS 205, Algorithm 10, line 1 to 4). All the
-   * leaves are computed once for both.
-   *
-   * The layer and the tree addresses of `adrs` must be set.
-   */
-  private _xmssTree(
-    skSeed: Uint8Array,
-    leaf: number,
-    auth: Uint8Array | undefined,
-    authOff: number,
-    adrs: Uint8Array,
-  ): void {
-    const n = this._n;
-    const len = this._len;
-    const hp = this._hp;
-    const tree = this._tree;
-    const wots = this._wots;
-    const skAdrs = this._skAdrs;
-    // The leaves are the WOTS+ public keys: wots_pkGen (FIPS 205, Algorithm
-    // 6).
-    for (let i = 0; i < (1 << hp); i++) {
-      setTypeAndClear(adrs, WOTS_HASH);
-      setKeyPair(adrs, i);
-      deriveAddress(skAdrs, adrs, WOTS_PRF);
-      for (let j = 0; j < len; j++) {
-        setChain(skAdrs, j);
-        this._hash(wots, j * n, skAdrs, skSeed, 0, n);
-        setChain(adrs, j);
-        this._chain(wots, j * n, 0, W_MAX, adrs);
-      }
-      this._wotsCompress(tree, i * n, adrs);
-    }
-    setTypeAndClear(adrs, TREE);
-    this._merkle(hp, 0, leaf, auth, authOff, adrs);
-    this._node.set(tree.subarray(0, n));
   }
 
   /**

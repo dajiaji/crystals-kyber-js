@@ -59,7 +59,7 @@ function swap32IfBE(arr: Uint32Array): void {
  *
  * It has no key generation or signing, and holds no key, so that an
  * application which only verifies does not bundle the code for signing. See
- * `SlhDsaSigner` and `SlhDsaVerifier`.
+ * `SlhDsaTree`, `slhDsaKeyGen.ts`, `SlhDsaSigner` and `SlhDsaVerifier`.
  */
 export class SlhDsaBase {
   // The name of the parameter set, as in the Web Cryptography API.

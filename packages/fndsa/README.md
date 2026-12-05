@@ -49,8 +49,9 @@ An experimental FN-DSA (Falcon) implementation written in TypeScript.<br>
   floating-point operations which IEEE 754 defines exactly are used, in the same
   order.
 - ✅ No dependencies on other libraries.
-- ✅ Tree-shaking friendly: key generation and signing are separated from
-  verification, which uses only integers.
+- ✅ Tree-shaking friendly: key generation, the signer and the verifier are
+  separated, so an application bundles only the code of the roles which it uses.
+  Verification uses only integers.
 - ✅ The same API as [`@webpqc/mldsa`](../mldsa/) and
   [`@webpqc/slhdsa`](../slhdsa/): a signer holds a private key and a verifier a
   public key, and all the operations are asynchronous.
