@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 0.2.0
+
+Released 2026-12-05
 
 - Fix the option `useWebCrypto: "auto"` (default) not delegating to the native
   ML-DSA on LLRT and Cloudflare Workers, which were taken for a version of
