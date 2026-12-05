@@ -73,3 +73,8 @@ jobs:
       - name: Run test for slhdsa
         working-directory: ./packages/slhdsa/test/runtimes/llrt
         run: llrt index.js
+      - name: Build test bundle for fndsa
+        run: deno task minify:webpqc-fndsa > packages/fndsa/test/runtimes/fndsa.js
+      - name: Run test for fndsa
+        working-directory: ./packages/fndsa/test/runtimes/llrt
+        run: llrt index.js

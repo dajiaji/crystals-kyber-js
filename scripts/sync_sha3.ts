@@ -41,6 +41,8 @@ const TARGETS: Record<string, string[]> = {
   "packages/slhdsa/src/sha3": ["keccak.ts"],
   // The permutation, and the hash functions which the tests use.
   "packages/hqc/src/sha3": ["keccak.ts", "sha3.ts", "utils.ts"],
+  // Only the permutation and the sponge.
+  "packages/fndsa/src/sha3": ["keccak.ts"],
 };
 
 /** The first line of the copy generated from the source file `name`. */

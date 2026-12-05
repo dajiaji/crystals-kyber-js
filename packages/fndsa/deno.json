@@ -1,0 +1,24 @@
+{
+  "name": "@webpqc/fndsa",
+  "version": "0.0.1",
+  "exports": "./mod.ts",
+  "publish": {
+    "exclude": [
+      "dnt.ts",
+      "bench/",
+      "coverage/",
+      "test/",
+      "tsconfig.json",
+      "CHANGES.md",
+      "!src/sha3/"
+    ]
+  },
+  "tasks": {
+    "sync:sha3": "deno run --allow-read --allow-write ../../scripts/sync_sha3.ts",
+    "test": "deno task sync:sha3 && deno test ./test --ignore=test/runtimes/ --fail-fast --doc --coverage=coverage --parallel --allow-read",
+    "cov": "deno coverage ./coverage --lcov --exclude='test'",
+    "bench": "deno task sync:sha3 && deno bench",
+    "dnt": "deno task dnt:webpqc-fndsa",
+    "dnt:webpqc-fndsa": "deno task sync:sha3 && deno run -A dnt.ts @webpqc/fndsa"
+  }
+}
