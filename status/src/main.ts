@@ -3,9 +3,9 @@
  * Cryptography API, and probes the runtimes which are installed for it.
  *
  * The probe (probe.ts) is bundled with `@webpqc/*` (repository sources), and
- * run on Node.js, Deno, Bun, LLRT, Cloudflare Workers (workerd) and the
- * browsers of Playwright. The results are written to results.json, and the
- * page which shows them to dist/site.
+ * run on Node.js, Deno, Bun, LLRT, Cloudflare Workers (workerd), the browsers
+ * of Playwright, Servo and Ladybird. The results are written to results.json,
+ * and the page which shows them to dist/site.
  */
 
 import { execFileSync } from "node:child_process";
@@ -24,7 +24,8 @@ const USAGE = `Usage: node src/main.ts [options]
 Options:
   --only <id>     Only probe the given runtime; repeatable
                   (node | deno | bun | llrt | workerd | chromium | firefox |
-                  webkit). The results of the others are kept.
+                  webkit | servo | ladybird). The results of the others are
+                  kept.
   --build-only    Build the page with the results which exist, without probing
   -h, --help      Show this help
 

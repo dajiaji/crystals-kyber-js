@@ -7,27 +7,15 @@
 // build.ts).
 import { GROUPS, runProbe } from "./runner.ts";
 import type { WorkerMessage } from "./probe-worker.ts";
-import type {
-  Feature,
-  ProbeResult,
-  Runtime,
-  Status,
-  WebpqcResult,
-} from "./probe.ts";
+import type { Feature, ProbeResult, Status, WebpqcResult } from "./probe.ts";
 
-/** A runtime which is not probed: public/reported.json. */
-interface Reported {
-  runtime: Runtime;
-  reported: { asOf: string; url: string; note?: string };
-  features: Record<string, Status>;
-}
+/**
+ * Who probed the runtime of a column: the page, for the browser which opens
+ * it, or the tool.
+ */
+type Kind = "you" | "probed";
 
-/** How the status of a column is known. */
-type Kind = "you" | "probed" | "reported";
-
-type Column =
-  | [id: string, data: ProbeResult | undefined, kind: "you" | "probed"]
-  | [id: string, data: Reported, kind: "reported"];
+type Column = [id: string, data: ProbeResult | undefined, kind: Kind];
 
 interface Columns {
   browsers: Column[];
@@ -53,7 +41,6 @@ const TEXT = {
     thisBrowser: "this browser",
     yourBrowser: "Your browser",
     probing: "probing…",
-    asOf: (date: string) => `as of ${date}`,
     withFlag: "with the flag †",
     probeDate: "The date of the probe",
     browsers: "Browsers",
@@ -62,8 +49,6 @@ const TEXT = {
     algorithm: "Algorithm",
     on: (feature: string, runtime: string, flags: string | undefined) =>
       `${feature} on ${runtime}${flags ? ` with ${flags}` : ""}`,
-    reported: (date: string) => `Reported as of ${date}, not probed. `,
-    source: "Source",
     supports: (value: boolean, feature: string) =>
       `! SubtleCrypto.supports() says ${value} for ${feature}.`,
     notRun: "not run ‡",
@@ -81,7 +66,6 @@ const TEXT = {
     thisBrowser: "このブラウザ",
     yourBrowser: "このブラウザ",
     probing: "調査中…",
-    asOf: (date: string) => `${date} 時点`,
     withFlag: "フラグ付き †",
     probeDate: "調査日",
     browsers: "ブラウザ",
@@ -90,8 +74,6 @@ const TEXT = {
     algorithm: "アルゴリズム",
     on: (feature: string, runtime: string, flags: string | undefined) =>
       `${runtime}${flags ? `（${flags}）` : ""} での ${feature}`,
-    reported: (date: string) => `${date} 時点の報告で、調査はしていません。`,
-    source: "出典",
     supports: (value: boolean, feature: string) =>
       `! SubtleCrypto.supports() は ${feature} に ${value} を返しました。`,
     notRun: "not run ‡",
@@ -115,7 +97,14 @@ function lang(): Lang {
 function t(): typeof TEXT.en {
   return TEXT[lang()];
 }
-const BROWSER_IDS = ["you", "chromium", "firefox", "webkit"];
+const BROWSER_IDS = [
+  "you",
+  "chromium",
+  "firefox",
+  "webkit",
+  "servo",
+  "ladybird",
+];
 const SERVER_ORDER = ["node", "deno", "bun", "workerd", "llrt"];
 const WEBPQC: [group: string, names: string[]][] = [
   ["ML-KEM", ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]],
@@ -169,6 +158,9 @@ async function load<T>(path: string): Promise<T | undefined> {
 }
 
 function browserName(ua = ""): string {
+  // Servo and Ladybird also name Firefox and Chrome.
+  const own = /(Servo|Ladybird)\/([\d.]+)/.exec(ua);
+  if (own) return `${own[1]} ${own[2]}`;
   const m = /(Firefox|Edg|OPR|Chrome|Version)\/(\d+)/.exec(
     ua.replace(/Chrome\/(\d+)(?=.*(Edg|OPR)\/)/, ""),
   );
@@ -184,15 +176,11 @@ function browserName(ua = ""): string {
 /** The columns, in the order in which they are shown. */
 function columns(
   probed: Record<string, ProbeResult>,
-  quoted: Record<string, Reported>,
   you: ProbeResult | undefined,
 ): Columns {
   const browsers: Column[] = [["you", you, "you"]];
   for (const id of BROWSER_IDS) {
     if (probed[id]) browsers.push([id, probed[id], "probed"]);
-  }
-  for (const [id, data] of Object.entries(quoted)) {
-    browsers.push([id, data, "reported"]);
   }
   const ids = Object.keys(probed).filter((id) => !BROWSER_IDS.includes(id));
   const rank = (id: string) => {
@@ -235,9 +223,6 @@ function headerCell(column: Column, index: number): HTMLElement {
   if (kind === "you") {
     name = t().yourBrowser;
     sub = data ? browserName(r?.userAgent) : t().probing;
-  } else if (kind === "reported") {
-    name += "\u00a0*";
-    sub = t().asOf(data.reported.asOf);
   }
   const small = el("small", {}, sub);
   if (r?.flags) {
@@ -303,12 +288,9 @@ function eachColumn(
 
 /** The status of the features of a row, on a runtime. */
 function status(column: Column, features: string[]): Status | undefined {
-  const [, data, kind] = column;
+  const data = column[1];
   if (!data) return undefined;
-  const values = features.map((f): Status | undefined =>
-    kind === "reported" ? data.features[f] : data.features[f]?.native ?? "no"
-  );
-  if (values.some((v) => v === undefined)) return undefined;
+  const values = features.map((f): Status => data.features[f]?.native ?? "no");
   if (values.every((v) => v === "yes")) return "yes";
   if (values.every((v) => v === "no")) return "no";
   return "partial";
@@ -327,44 +309,32 @@ function showDetail(row: Row, column: Column, button: HTMLElement): void {
     : `${r.name} ${r.version}`.trim();
   const title = t().on(row.label, name, r.flags?.join(", "));
   const list = el("ul");
-  if (kind === "reported") {
-    list.append(
-      el(
-        "li",
-        {},
-        t().reported(data.reported.asOf),
-        el("a", { href: data.reported.url }, t().source),
-        data.reported.note ? ` ${data.reported.note}` : undefined,
-      ),
-    );
-  } else {
-    for (const f of row.features) {
-      const feature: Feature | undefined = data.features[f];
-      for (const [check, result] of Object.entries(feature?.checks ?? {})) {
-        const prefix = row.features.length > 1 ? `${f}: ` : "";
-        list.append(
-          el(
-            "li",
-            {},
-            `${result === true ? "✓" : "✕"} ${prefix}${check}`,
-            typeof result === "string"
-              ? el("span", { class: "error" }, ` — ${result}`)
-              : undefined,
-          ),
-        );
-      }
-      if (
-        feature?.supports !== undefined &&
-        feature.supports !== (feature.native !== "no")
-      ) {
-        list.append(
-          el(
-            "li",
-            {},
-            t().supports(feature.supports, f),
-          ),
-        );
-      }
+  for (const f of row.features) {
+    const feature: Feature | undefined = data.features[f];
+    for (const [check, result] of Object.entries(feature?.checks ?? {})) {
+      const prefix = row.features.length > 1 ? `${f}: ` : "";
+      list.append(
+        el(
+          "li",
+          {},
+          `${result === true ? "✓" : "✕"} ${prefix}${check}`,
+          typeof result === "string"
+            ? el("span", { class: "error" }, ` — ${result}`)
+            : undefined,
+        ),
+      );
+    }
+    if (
+      feature?.supports !== undefined &&
+      feature.supports !== (feature.native !== "no")
+    ) {
+      list.append(
+        el(
+          "li",
+          {},
+          t().supports(feature.supports, f),
+        ),
+      );
     }
   }
   byId("detail").replaceChildren(el("h3", {}, title), list);
@@ -386,16 +356,12 @@ function groupRow(name: string, width: number): HTMLElement {
 function nativeCell(row: Row, column: Column): HTMLElement {
   const value = status(column, row.features);
   if (value === undefined) {
-    return el("span", { class: "cell unknown" }, column[1] ? "?" : "…");
+    return el("span", { class: "cell unknown" }, "…");
   }
   const button = el(
     "button",
     { type: "button", "aria-pressed": "false" },
-    el(
-      "span",
-      { class: `cell ${value}` },
-      t()[value] + (column[2] === "reported" ? " *" : ""),
-    ),
+    el("span", { class: `cell ${value}` }, t()[value]),
   );
   button.addEventListener("click", () => showDetail(row, column, button));
   return button;
@@ -451,24 +417,19 @@ function webpqcCell(r: WebpqcResult): HTMLElement {
 }
 
 function renderWebpqc(cols: Columns): void {
-  // Only the runtimes on which webpqc was run.
-  const ran: Columns = {
-    browsers: cols.browsers.filter(([, , kind]) => kind !== "reported"),
-    servers: cols.servers,
-  };
   const table = byId("webpqc");
   table.replaceChildren();
-  header(table, ran, t().algorithm);
+  header(table, cols, t().algorithm);
   const body = el("tbody");
-  const width = 1 + ran.browsers.length + ran.servers.length;
+  const width = 1 + cols.browsers.length + cols.servers.length;
   for (const [group, names] of WEBPQC) {
     body.append(groupRow(group, width));
     for (const name of names) {
       const tr = el("tr", {}, el("th", { scope: "row" }, name));
-      eachColumn(ran, (column, classes) => {
+      eachColumn(cols, (column, classes) => {
         const content = () => {
-          const [, data, kind] = column;
-          const r = kind === "reported" ? undefined : data?.webpqc[name];
+          const data = column[1];
+          const r = data?.webpqc[name];
           return r === undefined
             ? el("span", { class: "cell unknown" }, data ? "?" : "…")
             : webpqcCell(r);
@@ -485,17 +446,10 @@ function renderWebpqc(cols: Columns): void {
   table.append(body);
 }
 
-const [results, reported] = await Promise.all([
-  load<{ runtimes: Record<string, ProbeResult> }>(
-    "./results.json",
-  ),
-  load<{ runtimes: Record<string, Reported> }>("./reported.json"),
-]);
-const cols = columns(
-  results?.runtimes ?? {},
-  reported?.runtimes ?? {},
-  undefined,
+const results = await load<{ runtimes: Record<string, ProbeResult> }>(
+  "./results.json",
 );
+const cols = columns(results?.runtimes ?? {}, undefined);
 renderWebpqc(cols);
 renderNative(cols);
 

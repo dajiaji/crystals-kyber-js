@@ -698,14 +698,12 @@
         <span><span class="cell partial">◐ partial</span> available, but a
           check failed</span>
         <span><span class="cell no">✕ no</span> not available</span>
-        <span>* reported by the implementer, not probed</span>
         <span>Select a cell for the details.</span>
       </p>
       <p class="legend" data-l="ja">
         <span><span class="cell yes">✓ yes</span> すべてのチェックに合格</span>
         <span><span class="cell partial">◐ partial</span> 使えるが、不合格のチェックあり</span>
         <span><span class="cell no">✕ no</span> 使えない</span>
-        <span>* 実装者による報告（未調査）</span>
         <span>セルを選ぶと詳細を表示します。</span>
       </p>
       <div class="scroll">
@@ -717,20 +715,15 @@
         <span class="meta" data-l="ja">セルを選ぶと、その根拠となったチェックを表示します。</span>
       </div>
       <p class="meta note" data-l="en">
-        The browsers are the builds which Playwright installs, and all the
-        runtimes run with their default settings, except † Cloudflare Workers
-        with the compatibility flag <code>webcrypto_modern_algorithms</code>.
-        The columns with * quote the
-        <a href="https://github.com/WICG/webcrypto-modern-algos/issues/25"
-        >implementation status issue</a>
-        of the specification, where a status is given per algorithm family.
+        Chromium, Firefox and WebKit are the builds which Playwright installs,
+        and Servo and Ladybird are their latest releases. All the runtimes run
+        with their default settings, except † Cloudflare Workers with the
+        compatibility flag <code>webcrypto_modern_algorithms</code>.
       </p>
       <p class="meta note" data-l="ja">
-        ブラウザは Playwright がインストールするビルドで、どのランタイムもデフォルト設定で動かしています。ただし
-        † の Cloudflare Workers は互換性フラグ
-        <code>webcrypto_modern_algorithms</code> を付けています。* の列は仕様の<a
-          href="https://github.com/WICG/webcrypto-modern-algos/issues/25"
-        >実装状況の issue</a>からの引用で、対応状況はアルゴリズムのファミリーごとに示されています。
+        Chromium・Firefox・WebKit は Playwright がインストールするビルド、Servo と Ladybird
+        は最新のリリースで、どのランタイムもデフォルト設定で動かしています。ただし † の Cloudflare Workers
+        は互換性フラグ <code>webcrypto_modern_algorithms</code> を付けています。
       </p>
 
       <h2>
