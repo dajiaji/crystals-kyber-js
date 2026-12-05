@@ -59,6 +59,12 @@ export interface SlhDsaVerifyOptions {
  * this interface.
  */
 export interface SlhDsaSignerInterface {
+  /**
+   * The name of the algorithm, which is the one of the parameter set: e.g.
+   * "SLH-DSA-SHAKE-128s". It is the name of the algorithm in the Web
+   * Cryptography API.
+   */
+  readonly alg: string;
   /** Signs a message: returns signature. */
   sign(msg: Uint8Array, opts?: SlhDsaSignOptions): Promise<Uint8Array>;
   /**
@@ -78,6 +84,12 @@ export interface SlhDsaSignerInterface {
  * bundle the code for signing.
  */
 export interface SlhDsaVerifierInterface {
+  /**
+   * The name of the algorithm, which is the one of the parameter set: e.g.
+   * "SLH-DSA-SHAKE-128s". It is the name of the algorithm in the Web
+   * Cryptography API.
+   */
+  readonly alg: string;
   /** Verifies a signature: resolves to true if the signature is valid. */
   verify(
     sig: Uint8Array,

@@ -76,6 +76,32 @@ export const ALGORITHMS: AlgorithmCase[] = [
   },
 ];
 
+/** An algorithm which signs, for the tests of JWS. */
+export interface SignatureAlgorithmCase {
+  /** The name of the algorithm, which is the value of "alg". */
+  name: string;
+  /** The size of the signature in octets. */
+  sigSize: number;
+}
+
+/**
+ * The algorithms of the package which sign: the ones whose signers and
+ * verifiers `@webpqc/mldsa` and `@webpqc/slhdsa` create. The package does
+ * not know the sizes of their signatures, which are the ones of FIPS 204 and
+ * FIPS 205: the tests give them to what signs in place of the algorithms.
+ */
+export const SIGNATURE_ALGORITHMS: SignatureAlgorithmCase[] = [
+  { name: "ML-DSA-44", sigSize: 2420 },
+  { name: "ML-DSA-65", sigSize: 3309 },
+  { name: "ML-DSA-87", sigSize: 4627 },
+  { name: "SLH-DSA-SHAKE-128s", sigSize: 7856 },
+  { name: "SLH-DSA-SHAKE-128f", sigSize: 17088 },
+  { name: "SLH-DSA-SHAKE-192s", sigSize: 16224 },
+  { name: "SLH-DSA-SHAKE-192f", sigSize: 35664 },
+  { name: "SLH-DSA-SHAKE-256s", sigSize: 29792 },
+  { name: "SLH-DSA-SHAKE-256f", sigSize: 49856 },
+];
+
 export function hexToBytes(v: string): Uint8Array {
   if (v.length % 2 !== 0 || /[^\da-f]/i.test(v)) {
     throw new Error("Not hex string.");

@@ -83,6 +83,11 @@ export class MlDsaBase {
       this._omega + this._k;
   }
 
+  /** The name of the algorithm: the one of the parameter set. */
+  get alg(): string {
+    return this._name;
+  }
+
   /**
    * Computes mu = H(tr || 0 || |ctx| || ctx || M, 64), the message
    * representative for the pure ML-DSA (FIPS 204, Algorithm 2 and 7).

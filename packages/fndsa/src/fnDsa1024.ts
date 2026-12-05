@@ -1,10 +1,11 @@
-import { createSignerHandle, FnDsaSigner } from "./fnDsaSigner.ts";
+import { createSignerHandle } from "./fnDsaSigner.ts";
 import { FnDsaVerifier } from "./fnDsaVerifier.ts";
 import type {
   FnDsaCreateOptions,
   FnDsaSignerInterface,
   FnDsaVerifierInterface,
 } from "./interfaces.ts";
+import { deriveKeyPair, generateKeyPair } from "./fnDsaKeyGen.ts";
 import { FN_DSA_1024 } from "./params.ts";
 
 /**
@@ -36,7 +37,7 @@ import { FN_DSA_1024 } from "./params.ts";
  * ```
  */
 export function generateFnDsa1024KeyPair(): Promise<[Uint8Array, Uint8Array]> {
-  return FnDsaSigner._generateKeyPair(FN_DSA_1024);
+  return generateKeyPair(FN_DSA_1024);
 }
 
 /**
@@ -52,7 +53,7 @@ export function generateFnDsa1024KeyPair(): Promise<[Uint8Array, Uint8Array]> {
 export function deriveFnDsa1024KeyPair(
   seed: Uint8Array,
 ): Promise<[Uint8Array, Uint8Array]> {
-  return FnDsaSigner._deriveKeyPair(FN_DSA_1024, seed);
+  return deriveKeyPair(FN_DSA_1024, seed);
 }
 
 /**

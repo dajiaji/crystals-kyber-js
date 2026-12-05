@@ -1,3 +1,4 @@
+import { checkAlg } from "../alg.ts";
 import { decodeBase64Url } from "../base64url/decode.ts";
 import { encodedLength } from "../base64url/length.ts";
 import { JoseError } from "../errors.ts";
@@ -15,18 +16,10 @@ function akpOf(alg: AkpAlgorithm, jwk: unknown): Record<string, unknown> {
   if (params.kty !== "AKP") {
     throw new JoseError('"kty" must be "AKP"');
   }
-  // "alg" is required for the key type (RFC 9964, Section 3), so a JWK
-  // without it is rejected whatever the algorithm is given as: an algorithm
-  // which has no name, from a caller without the types, would be equal to it.
-  const name = params.alg;
-  if (typeof name !== "string") {
-    throw new JoseError('"alg" must be a string');
-  }
-  // It tells what "pub" and "priv" are, so a key for another algorithm is not
-  // taken for this one.
-  if (name !== alg.alg) {
-    throw new JoseError(`"alg" must be "${alg.alg}"`);
-  }
+  // "alg" is required for the key type (RFC 9964, Section 3). It tells what
+  // "pub" and "priv" are, so a key for another algorithm is not taken for
+  // this one.
+  checkAlg(params, alg.alg);
   return params;
 }
 

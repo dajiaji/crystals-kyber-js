@@ -138,6 +138,11 @@ export class SlhDsaBase {
     this._pair = new Uint8Array(2 * n);
   }
 
+  /** The name of the algorithm: the one of the parameter set. */
+  get alg(): string {
+    return this._name;
+  }
+
   protected _checkContext(ctx?: Uint8Array): Uint8Array {
     if (ctx === undefined) {
       return EMPTY;

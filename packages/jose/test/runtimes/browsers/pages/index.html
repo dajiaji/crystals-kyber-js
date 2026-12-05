@@ -1,10 +1,12 @@
 <html>
   <head>
+    <meta charset="utf-8" />
     <title>jose test</title>
   </head>
   <body>
     <script type="module">
     import {
+      decodeJwsHeader,
       JoseError,
       jwkThumbprint,
       keyPairToJwk,
@@ -17,12 +19,14 @@
       privateKeyFromJwk,
       publicKeyFromJwk,
       publicKeyToJwk,
+      signJws,
       SLH_DSA_SHAKE_128F,
       SLH_DSA_SHAKE_128S,
       SLH_DSA_SHAKE_192F,
       SLH_DSA_SHAKE_192S,
       SLH_DSA_SHAKE_256F,
       SLH_DSA_SHAKE_256S,
+      verifyJws,
     } from "./src/jose.js";
 
     const ALGORITHMS = [
@@ -181,6 +185,199 @@
       );
     }
 
+    // What signs the JWSs of the tests: the names of four of the algorithms
+    // which sign, and the sizes of their signatures, which the package does
+    // not know.
+    const JWS_ALGORITHMS = [
+      { alg: "ML-DSA-44", sigSize: 2420 },
+      { alg: "ML-DSA-65", sigSize: 3309 },
+      { alg: "ML-DSA-87", sigSize: 4627 },
+      { alg: "SLH-DSA-SHAKE-128s", sigSize: 7856 },
+    ];
+
+    // SHA-256 of the JWS of the payload 00 01 02 ... ff with "kid" of "鍵" and the
+    // signature of toySignature() below, computed with another implementation.
+    const JWS_DIGESTS = {
+      "ML-DSA-44": "A3WH9e4uhom0FAZ7RCTHF_CvT66iJPEH-JlcwIXG4EM",
+      "ML-DSA-65": "BtmguZyEgxkaqPAvRjeFrTKQG99mVxZESQFUS8DXszk",
+      "ML-DSA-87": "lZxTsXPHbqODToQ4F6NJY1anewrGtr10IKhH-mzirzs",
+      "SLH-DSA-SHAKE-128s": "LqoeoeoGS1w2KJdoJjOLXFdpmO9NSQ3Nj96NQbDIstA",
+    };
+
+    const utf8 = (text) => new TextEncoder().encode(text);
+
+    async function sha256(octets) {
+      return new Uint8Array(
+        await globalThis.crypto.subtle.digest(
+          "SHA-256",
+          octets,
+        ),
+      );
+    }
+
+    // A signature of no algorithm, which the functions for JWS do not need: the
+    // hash of the message, repeated to the size of a signature of the algorithm.
+    async function toySignature(
+      msg,
+      size,
+    ) {
+      const digest = await sha256(msg);
+      const sig = new Uint8Array(size);
+      for (let i = 0; i < size; i++) {
+        sig[i] = digest[i % 32] ^ (i & 0xff);
+      }
+      return sig;
+    }
+
+    async function mustReject(
+      fn,
+      what,
+    ) {
+      try {
+        await fn();
+      } catch (e) {
+        if (e instanceof JoseError && e.name === "JoseError") {
+          return;
+        }
+        throw new Error(`${what} was rejected with another error.`);
+      }
+      throw new Error(`${what} was accepted.`);
+    }
+
+    async function testJws(
+      alg,
+    ) {
+      const signer = {
+        alg: alg.alg,
+        sign: (msg) => toySignature(msg, alg.sigSize),
+      };
+      const verifier = {
+        alg: alg.alg,
+        verify: async (sig, msg) =>
+          isEqual(sig, await toySignature(msg, alg.sigSize)),
+      };
+      const payload = new Uint8Array(256);
+      for (let i = 0; i < payload.length; i++) {
+        payload[i] = i;
+      }
+
+      // signJws
+      const jws = await signJws(signer, payload, { header: { kid: "鍵" } });
+      if (base64url(await sha256(utf8(jws))) !== JWS_DIGESTS[alg.alg]) {
+        throw new Error("The JWS is wrong.");
+      }
+
+      // decodeJwsHeader
+      const unverified = decodeJwsHeader(jws);
+      if (unverified.alg !== alg.alg || unverified.kid !== "鍵") {
+        throw new Error("The header of the JWS is wrong.");
+      }
+
+      // verifyJws
+      const verified = await verifyJws(verifier, jws);
+      if (
+        verified.header.alg !== alg.alg || verified.header.kid !== "鍵" ||
+        !(verified.payload instanceof Uint8Array) ||
+        !isEqual(verified.payload, payload)
+      ) {
+        throw new Error("The JWS which is verified is wrong.");
+      }
+
+      // A JWS of the payload and the signature above for another header, so that
+      // nothing but the header is wrong with it.
+      const [header, body, sig] = jws.split(".");
+      const jwsOf = async (octets) => {
+        const input = `${base64url(octets)}.${body}`;
+        const s = await toySignature(utf8(input), alg.sigSize);
+        return `${input}.${base64url(s)}`;
+      };
+      const json = `{"alg":"${alg.alg}"}`;
+      for (const text of [json, ` {\r\n "alg" : "${alg.alg}" }\n`]) {
+        const other = await verifyJws(verifier, await jwsOf(utf8(text)));
+        if (other.header.alg !== alg.alg || !isEqual(other.payload, payload)) {
+          throw new Error("The JWS of another header is wrong.");
+        }
+      }
+
+      // what is not a JWS of the algorithm
+      const withKid = utf8(`{"alg":"${alg.alg}","kid":"k"}`);
+      const notUtf8 = withKid.slice();
+      notUtf8[notUtf8.length - 3] = 0xff;
+      const withBom = new Uint8Array(3 + withKid.length);
+      withBom.set([0xef, 0xbb, 0xbf]);
+      withBom.set(withKid, 3);
+      const rejected = [
+        ["A JWS of another payload", `${header}.B${body.slice(1)}.${sig}`],
+        ["A JWS of two parts", `${header}.${body}`],
+        ["A JWS of four parts", `${jws}.`],
+        ["A JWS of another algorithm", await jwsOf(utf8('{"alg":"none"}'))],
+        ["A JWS without an algorithm", await jwsOf(utf8('{"kid":"k"}'))],
+        [
+          "A JWS with crit",
+          await jwsOf(utf8(`{"alg":"${alg.alg}","crit":["exp"],"exp":1}`)),
+        ],
+        [
+          "A JWS of a payload which is not encoded",
+          await jwsOf(utf8(`{"alg":"${alg.alg}","b64":false}`)),
+        ],
+        ["A header which is not UTF-8", await jwsOf(notUtf8)],
+        ["A header with a byte order mark", await jwsOf(withBom)],
+        ["A header which is not an object", await jwsOf(utf8(`[${json}]`))],
+        ["A header which is not JSON", await jwsOf(utf8(json.slice(1)))],
+        ["A header which is not encoded", `${json}.${body}.${sig}`],
+        ["A signature with padding", `${jws}=`],
+        ["A signature of another size", jws.slice(0, -4)],
+        ["A payload in base64", `${header}.+${body.slice(1)}.${sig}`],
+      ];
+      for (const [what, value] of rejected) {
+        await mustReject(() => verifyJws(verifier, value), what);
+      }
+      await mustReject(
+        () => verifyJws({ alg: alg.alg, verify: () => false }, jws),
+        "A signature which is not valid",
+      );
+      // The algorithm is the one of the verifier, and of the signer.
+      await mustReject(
+        () => verifyJws({ alg: "none", verify: () => true }, jws),
+        "A JWS for a verifier of another algorithm",
+      );
+      await mustReject(
+        () => verifyJws({ verify: () => true }, jws),
+        "A JWS for a verifier without an algorithm",
+      );
+      await mustReject(
+        () => signJws({ sign: signer.sign }, payload),
+        "A payload for a signer without an algorithm",
+      );
+      await mustReject(
+        () =>
+          signJws(
+            {
+              alg: alg.alg,
+              sign: async (msg) => (await toySignature(msg, alg.sigSize)).buffer,
+            },
+            payload,
+          ),
+        "A signature which is an ArrayBuffer",
+      );
+      await mustReject(
+        () => signJws(signer, payload.buffer),
+        "A payload which is an ArrayBuffer",
+      );
+      await mustReject(
+        () => signJws(signer, payload, { header: { b64: false } }),
+        "A header of a payload which is not encoded",
+      );
+      try {
+        decodeJwsHeader(`${header}.${body}`);
+      } catch (e) {
+        if (e instanceof JoseError) {
+          return;
+        }
+      }
+      throw new Error("The header of what is not a JWS was decoded.");
+    }
+
     globalThis.run = async () => {
       let pass = 0;
       let fail = 0;
@@ -191,6 +388,15 @@
           pass++;
         } catch (e) {
           console.error(alg.alg, e);
+          fail++;
+        }
+      }
+      for (const alg of JWS_ALGORITHMS) {
+        try {
+          await testJws(alg);
+          pass++;
+        } catch (e) {
+          console.error("JWS", alg.alg, e);
           fail++;
         }
       }

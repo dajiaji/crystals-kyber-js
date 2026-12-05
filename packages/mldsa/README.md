@@ -94,6 +94,11 @@ const ok = await verifier.verify(sig, msg);
 // ok === true
 ```
 
+A signer and a verifier have the name of their algorithm as `alg`, e.g.
+`"ML-DSA-65"`: it is the name of the algorithm in the Web Cryptography API, and
+the value of "alg" in JOSE
+([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)).
+
 ### Signing options
 
 A signature can be bound to a context string of at most 255 octets, which the

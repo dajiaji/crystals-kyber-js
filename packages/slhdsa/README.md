@@ -235,11 +235,15 @@ There are four functions for each parameter set, e.g. for SLH-DSA-SHAKE-128s:
 The signer is separated from the verifier, so that a bundler includes only the
 code of the role which an application uses.
 
-| Interface                 | Method                    | Description                                                 |
+| Interface                 | Member                    | Description                                                 |
 | ------------------------- | ------------------------- | ----------------------------------------------------------- |
+| `SlhDsaSignerInterface`   | `alg`                     | The name of the parameter set, e.g. `"SLH-DSA-SHAKE-128s"`. |
 | `SlhDsaSignerInterface`   | `sign(msg, opts?)`        | Signs a message and resolves to the signature.              |
 | `SlhDsaSignerInterface`   | `destroy()`               | Erases the private key which the signer holds.              |
+| `SlhDsaVerifierInterface` | `alg`                     | The name of the parameter set, e.g. `"SLH-DSA-SHAKE-128s"`. |
 | `SlhDsaVerifierInterface` | `verify(sig, msg, opts?)` | Verifies a signature and resolves to `true` if it is valid. |
+
+`alg` is the name of the algorithm in the Web Cryptography API. It is read-only.
 
 The seed of `deriveSlhDsaShake*KeyPair` is `SK.seed || SK.prf || PK.seed` of
 FIPS 205, each of which has n octets. The private key is

@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+  assertThrows,
+} from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 import * as vm from "node:vm";
 
@@ -138,6 +143,25 @@ PARAMS.forEach((p) =>
     });
 
     describe("createSigner", () => {
+      it("should create a signer which has the name of the algorithm", async () => {
+        const alg = `SLH-DSA-SHAKE-${p.set}`;
+        for (const useWebCrypto of [true, false]) {
+          const signer = await p.createSigner(new Uint8Array(4 * p.n), {
+            useWebCrypto,
+          });
+          assertEquals(signer.alg, alg);
+          // it cannot be changed
+          assertThrows(
+            () => (signer as { alg: string }).alg = "SLH-DSA",
+            TypeError,
+          );
+          assertEquals(signer.alg, alg);
+          // it is not a secret: it is there also after destroy()
+          signer.destroy();
+          assertEquals(signer.alg, alg);
+        }
+      });
+
       it("should throw SlhDsaError if the private key is not 4n octets", async () => {
         for (const size of [0, 2 * p.n, 4 * p.n - 1, 4 * p.n + 1]) {
           await assertRejects(
@@ -165,6 +189,22 @@ PARAMS.forEach((p) =>
     });
 
     describe("createVerifier", () => {
+      it("should create a verifier which has the name of the algorithm", async () => {
+        const alg = `SLH-DSA-SHAKE-${p.set}`;
+        for (const useWebCrypto of [true, false]) {
+          const verifier = await p.createVerifier(new Uint8Array(2 * p.n), {
+            useWebCrypto,
+          });
+          assertEquals(verifier.alg, alg);
+          // it cannot be changed
+          assertThrows(
+            () => (verifier as { alg: string }).alg = "SLH-DSA",
+            TypeError,
+          );
+          assertEquals(verifier.alg, alg);
+        }
+      });
+
       it("should throw SlhDsaError if the public key is not 2n octets", async () => {
         for (const size of [0, 2 * p.n - 1, 2 * p.n + 1, 4 * p.n]) {
           await assertRejects(
@@ -432,14 +472,14 @@ DETAILED_PARAMS.forEach((p) =>
     });
 
     describe("destroy", () => {
-      it("should give access to nothing but sign and destroy", async () => {
+      it("should give access to nothing but alg, sign and destroy", async () => {
         const ctx = p.create();
         const [_pk, sk] = await ctx.generateKeyPair();
         const signer = await p.createSigner(sk);
         assertEquals(Reflect.ownKeys(signer), []);
         assertEquals(
           Reflect.ownKeys(Object.getPrototypeOf(signer)).sort(),
-          ["constructor", "destroy", "sign"],
+          ["alg", "constructor", "destroy", "sign"],
         );
         signer.destroy();
       });

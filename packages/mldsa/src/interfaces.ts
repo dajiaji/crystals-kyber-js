@@ -49,6 +49,12 @@ export interface MlDsaVerifyOptions {
  * instances that implement this interface.
  */
 export interface MlDsaSignerInterface {
+  /**
+   * The name of the algorithm, which is the one of the parameter set: e.g.
+   * "ML-DSA-65". It is the name of the algorithm in the Web Cryptography API,
+   * and the value of "alg" in JOSE (RFC 9964).
+   */
+  readonly alg: string;
   /** Signs a message: returns signature. */
   sign(msg: Uint8Array, opts?: MlDsaSignOptions): Promise<Uint8Array>;
   /**
@@ -68,6 +74,12 @@ export interface MlDsaSignerInterface {
  * verifies signatures does not bundle the code for signing.
  */
 export interface MlDsaVerifierInterface {
+  /**
+   * The name of the algorithm, which is the one of the parameter set: e.g.
+   * "ML-DSA-65". It is the name of the algorithm in the Web Cryptography API,
+   * and the value of "alg" in JOSE (RFC 9964).
+   */
+  readonly alg: string;
   /** Verifies a signature: resolves to true if the signature is valid. */
   verify(
     sig: Uint8Array,
