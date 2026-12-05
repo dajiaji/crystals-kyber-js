@@ -122,7 +122,7 @@
     "npm-publish:webpqc-hqc:dry": "cd npm/webpqc-hqc && npm publish --dry-run",
     "npm-publish:webpqc-slhdsa:dry": "cd npm/webpqc-slhdsa && npm publish --dry-run",
     "npm-publish:webpqc-fndsa:dry": "cd npm/webpqc-fndsa && npm publish --dry-run",
-    "npm-publish": "deno task npm-publish:crystals-kyber-js && deno task npm-publish:mlkem && deno task npm-publish:webpqc-mlkem && deno task npm-publish:webpqc-mldsa && deno task npm-publish:webpqc-hqc && deno task npm-publish:webpqc-slhdsa",
+    "npm-publish": "deno task npm-publish:crystals-kyber-js && deno task npm-publish:mlkem && deno task npm-publish:webpqc-mlkem && deno task npm-publish:webpqc-mldsa && deno task npm-publish:webpqc-hqc && deno task npm-publish:webpqc-slhdsa && deno task npm-publish:webpqc-fndsa",
     "npm-publish:crystals-kyber-js": "cd npm/crystals-kyber-js && npm publish",
     "npm-publish:mlkem": "cd npm/mlkem && npm publish",
     "npm-publish:webpqc-mlkem": "cd npm/webpqc-mlkem && npm publish",
