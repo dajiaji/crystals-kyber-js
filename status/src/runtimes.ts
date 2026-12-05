@@ -3,10 +3,13 @@
  */
 
 import { execFile, spawn } from "node:child_process";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import type { ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import type { Server } from "node:http";
+import type { IncomingMessage, Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 
 import { CLI, WORKER } from "./build.ts";
@@ -26,6 +29,47 @@ const BROWSERS = {
   webkit: "WebKit",
 } as const;
 
+/**
+ * The browsers which Playwright does not drive. Each is started without a
+ * window on a page which posts the result to the server (public/post.html),
+ * with a directory of its own for its settings and data, so that it runs
+ * with its defaults.
+ */
+const POSTING_BROWSERS = {
+  servo: {
+    name: "Servo",
+    command: "servoshell",
+    args: (dir: string) => [
+      "--headless",
+      "--temporary-storage",
+      `--config-dir=${dir}`,
+    ],
+  },
+  ladybird: {
+    name: "Ladybird",
+    command: "ladybird",
+    // "manual": it neither takes a screenshot nor exits by itself.
+    args: (dir: string) => ["--headless=manual", `--profile-path=${dir}`],
+  },
+} as const;
+
+/** What post.html posts: the result, or the message of an error. */
+interface Posted {
+  result?: ProbeResult;
+  error?: string;
+}
+
+/**
+ * Those who wait for a browser to post, by the query of the URL which it
+ * was started on.
+ */
+type Waiting = Map<string, (posted: Posted) => void>;
+
+/** How long a runtime may take. */
+const TIMEOUT_MS = 600_000;
+/** How long a result may be, in bytes. */
+const MAX_RESULT = 1 << 24;
+
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -38,7 +82,7 @@ function runCli(command: string, args: string[]): Promise<ProbeResult> {
     execFile(
       command,
       [...args, CLI],
-      { timeout: 600_000, maxBuffer: 1 << 24 },
+      { timeout: TIMEOUT_MS, maxBuffer: MAX_RESULT },
       (error, stdout) => {
         if (error) return reject(error);
         try {
@@ -51,12 +95,45 @@ function runCli(command: string, args: string[]): Promise<ProbeResult> {
   });
 }
 
-/** Serves the page, for the browsers. */
-function serve(): Promise<Server> {
+/** Reads what a browser posted. */
+async function readPosted(req: IncomingMessage): Promise<Posted> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_RESULT) throw new Error("The result is too long.");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString()) as Posted;
+}
+
+/**
+ * Serves the page, for the browsers, and takes what the ones in `waiting`
+ * post.
+ */
+function serve(waiting: Waiting): Promise<Server> {
   const server = createServer((req, res) => {
-    const path = normalize(
-      new URL(req.url ?? "/", "http://localhost").pathname,
-    );
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (req.method === "POST") {
+      // The path of the URL as it is: `normalize` is for the files, and
+      // gives the separators of the system.
+      const resolve = url.pathname === "/posted"
+        ? waiting.get(url.search)
+        : undefined;
+      if (typeof resolve !== "function") {
+        res.writeHead(404).end();
+        return;
+      }
+      readPosted(req).then((posted) => {
+        res.writeHead(204).end();
+        return posted;
+      }, (e: unknown): Posted => {
+        res.writeHead(400).end();
+        return { error: e instanceof Error ? e.message : String(e) };
+      }).then(resolve);
+      return;
+    }
+    const path = normalize(url.pathname);
     const file = join(SITE, path === "/" ? "index.html" : path);
     if (!file.startsWith(SITE)) {
       res.writeHead(404).end();
@@ -96,6 +173,76 @@ async function runBrowser(
     return result;
   } finally {
     await browser.close();
+  }
+}
+
+/** Ends a browser, with the processes which it started. */
+function end(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  try {
+    // Its process group.
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    child.kill("SIGKILL");
+  }
+}
+
+/** Probes a browser which posts the result to the server. */
+async function runPosting(
+  id: keyof typeof POSTING_BROWSERS,
+  origin: string,
+  waiting: Waiting,
+): Promise<ProbeResult> {
+  const { name, command, args } = POSTING_BROWSERS[id];
+  const dir = await mkdtemp(join(tmpdir(), `webpqc-status-${id}-`));
+  const query = `?${randomUUID()}`;
+  // In a process group of its own, as a browser starts other processes.
+  const child = spawn(
+    command,
+    [...args(dir), `${origin}/post.html${query}`],
+    { detached: true, stdio: ["ignore", "ignore", "pipe"] },
+  );
+  // The end of what it says, which is shown only if it fails.
+  let said = "";
+  child.stderr!.on("data", (chunk: Buffer) => {
+    said = (said + chunk.toString()).slice(-4096);
+  });
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const posted = await new Promise<Posted>((resolve, reject) => {
+      waiting.set(query, resolve);
+      child.on("error", reject);
+      child.on("exit", (code, signal) => {
+        reject(new Error(`${command} exited: ${code ?? signal}`));
+      });
+      timer = setTimeout(() => {
+        reject(new Error(`${command} did not post a result in time`));
+      }, TIMEOUT_MS);
+    });
+    const result = posted.result;
+    if (result === undefined) {
+      throw new Error(posted.error ?? `${command} posted no result`);
+    }
+    // The version is in the user agent, e.g. "Servo/0.8.0".
+    const version = new RegExp(`${name}/(\\S+)`).exec(
+      result.runtime.userAgent ?? "",
+    );
+    result.runtime = { name, version: version?.[1] ?? "" };
+    return result;
+  } catch (e: unknown) {
+    process.stderr.write(said);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    waiting.delete(query);
+    end(child);
+    // The processes may still write to it while they end.
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   }
 }
 
@@ -164,8 +311,9 @@ const worker :Workerd.Worker = (
  */
 export function targets(): { targets: Target[]; close(): void } {
   let server: Promise<Server> | undefined;
+  const waiting: Waiting = new Map();
   const origin = async () => {
-    server ??= serve();
+    server ??= serve(waiting);
     const { port } = (await server).address() as AddressInfo;
     return `http://127.0.0.1:${port}`;
   };
@@ -187,6 +335,11 @@ export function targets(): { targets: Target[]; close(): void } {
         id: name,
         run: async () => runBrowser(name, await origin()),
       })),
+      ...(Object.keys(POSTING_BROWSERS) as (keyof typeof POSTING_BROWSERS)[])
+        .map((id) => ({
+          id,
+          run: async () => runPosting(id, await origin(), waiting),
+        })),
     ],
     close: () => void server?.then((s) => s.close()),
   };

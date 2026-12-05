@@ -34,13 +34,13 @@ The probe is run on:
   `node_modules`: with its default settings, and with the compatibility flag
   `webcrypto_modern_algorithms`.
 - Chromium, Firefox and WebKit, with [Playwright](https://playwright.dev/).
+- [Servo](https://servo.org/) and [Ladybird](https://ladybird.org/), which are
+  taken from `PATH` as `servoshell` and `ladybird`. Playwright does not drive
+  them: each is started without a window on a page which runs the probe and
+  posts the result to the tool ([`public/post.html`](./public/post.html)).
 - The browser which opens the page.
 
-A runtime which is not installed is skipped. The runtimes which are not probed
-(Servo and Ladybird) are quoted from the
-[implementation status issue](https://github.com/WICG/webcrypto-modern-algos/issues/25)
-of the specification, in [`public/reported.json`](./public/reported.json), and
-are marked as such on the page.
+A runtime which is not installed is skipped.
 
 ## Usage
 
@@ -71,8 +71,7 @@ The same can be done with `deno task` from the root of the repository:
 
 `deno task status` builds the page with the results which exist, without
 probing, so the page is ready in a few seconds. Without `results.json`, it shows
-no saved results: only those of the browser which opens it, and the statuses
-quoted from `public/reported.json`.
+no saved results: only those of the browser which opens it.
 
 Each run first updates the copies of [packages/sha3](../packages/sha3/) in the
 packages, which Git does not track, with Deno (`scripts/sync_sha3.ts`), so that
@@ -111,7 +110,7 @@ minified). `@webpqc/*` packages are bundled with it, directly from
 | `src/runner.ts`       | `dist/site/probe.js`        | The browsers, and the page                     |
 | `src/page.ts`         | `dist/site/page.js`         | The page: it imports `probe.js`                |
 | `src/probe-worker.ts` | `dist/site/probe-worker.js` | A worker of the page, which probes the browser |
-| `public/`             | `dist/site/` (copied)       | The page, and the statuses to be quoted        |
+| `public/`             | `dist/site/` (copied)       | The page, and those which the tool probes on   |
 
 `public/webpqc-logo.png` is [the logo](../assets/webpqc-logo.png) scaled down to
 192 px high, for the header and the top of the page.
@@ -120,5 +119,6 @@ minified). `@webpqc/*` packages are bundled with it, directly from
 
 The `pages` job of [ci_browsers.yml](../.github/workflows/ci_browsers.yml) runs
 the tool with Node.js 24 and 26, and publishes `dist/site` to GitHub Pages, on
-every push to `main` and every week. LLRT is the latest release there, and Deno,
-Bun and the browsers are the latest ones which their installers give.
+every push to `main` and every week. LLRT, Servo and Ladybird are the latest
+releases there, and Deno, Bun and the browsers of Playwright are the latest ones
+which their installers give.

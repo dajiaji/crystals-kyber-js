@@ -136,16 +136,20 @@ jobs:
       - uses: oven-sh/setup-bun@ecf28ddc73e819eb6fa29df6b34ef8921c743461 # v2.1.3
         with:
           bun-version: latest
+      - name: Find the latest LLRT
+        # A step of its own, so that only it has the token: what the next
+        # step downloads and runs does not get it.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/awslabs/llrt/releases/latest > "${RUNNER_TEMP}/llrt.json"
       - name: Install the latest LLRT
         # Not a pinned version as in ci_llrt.yml, so that the status page
         # follows the releases, like the other runtimes here. The download is
         # checked against the digest which GitHub records for the asset. LLRT
         # is left out of the page if this fails.
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/awslabs/llrt/releases/latest > "${RUNNER_TEMP}/llrt.json"
           jq -r '.tag_name' "${RUNNER_TEMP}/llrt.json"
           url=$(jq -er '.assets[] | select(.name == "llrt-linux-x64.zip") | .browser_download_url' "${RUNNER_TEMP}/llrt.json")
           digest=$(jq -er '.assets[] | select(.name == "llrt-linux-x64.zip") | .digest' "${RUNNER_TEMP}/llrt.json")
@@ -155,6 +159,58 @@ jobs:
           unzip -q "${RUNNER_TEMP}/llrt.zip" -d "${RUNNER_TEMP}/llrt"
           "${RUNNER_TEMP}/llrt/llrt" --version
           echo "${RUNNER_TEMP}/llrt" >> "$GITHUB_PATH"
+      - name: Find the latest Servo
+        # A step of its own with the token, as the one of LLRT.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/servo/servo/releases/latest > "${RUNNER_TEMP}/servo.json"
+      - name: Install the latest Servo
+        # The latest release, checked against the digest which GitHub records
+        # for the asset, as LLRT is. Servo is left out of the page if this
+        # fails.
+        continue-on-error: true
+        run: |
+          jq -r '.tag_name' "${RUNNER_TEMP}/servo.json"
+          url=$(jq -er '.assets[] | select(.name == "servo-x86_64-linux-gnu.tar.gz") | .browser_download_url' "${RUNNER_TEMP}/servo.json")
+          digest=$(jq -er '.assets[] | select(.name == "servo-x86_64-linux-gnu.tar.gz") | .digest' "${RUNNER_TEMP}/servo.json")
+          curl -fsSL -o "${RUNNER_TEMP}/servo.tar.gz" "${url}"
+          echo "${digest#sha256:}  ${RUNNER_TEMP}/servo.tar.gz" | sha256sum --check
+          # The archive has servo/servoshell, and the files which it reads.
+          tar -xzf "${RUNNER_TEMP}/servo.tar.gz" -C "${RUNNER_TEMP}"
+          # The libraries which servoshell is linked to.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig1 libglib2.0-0t64 libgstreamer1.0-0 \
+            libgstreamer-plugins-base1.0-0 libgstreamer-gl1.0-0 \
+            libgstreamer-plugins-bad1.0-0
+          "${RUNNER_TEMP}/servo/servoshell" --version
+          echo "${RUNNER_TEMP}/servo" >> "$GITHUB_PATH"
+      - name: Install the latest Ladybird
+        # The latest release in the manifest of the downloads of Ladybird,
+        # checked against the digest which the manifest has for it. The
+        # AppImage is unpacked, so that FUSE is not needed to run it. Ladybird
+        # is left out of the page if this fails.
+        continue-on-error: true
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/ladybird.json" https://download.ladybird.org/releases.json
+          asset='.releases | max_by(.published) | .downloads[] | select(.platform == "Linux" and .architecture == "x86_64" and (.name | endswith(".AppImage")))'
+          jq -r '.releases | max_by(.published) | .version' "${RUNNER_TEMP}/ladybird.json"
+          url=$(jq -er "${asset} | .url" "${RUNNER_TEMP}/ladybird.json")
+          digest=$(jq -er "${asset} | .sha256" "${RUNNER_TEMP}/ladybird.json")
+          curl -fsSL -o "${RUNNER_TEMP}/ladybird.AppImage" "${url}"
+          echo "${digest}  ${RUNNER_TEMP}/ladybird.AppImage" | sha256sum --check
+          chmod +x "${RUNNER_TEMP}/ladybird.AppImage"
+          (cd "${RUNNER_TEMP}" && ./ladybird.AppImage --appimage-extract > /dev/null)
+          # The libraries which the AppImage does not have, and a monospace
+          # font, without which Ladybird does not start.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libglx0 libopengl0 libx11-6 libx11-xcb1 libxcb1 \
+            libwayland-client0 libpipewire-0.3-0t64 fontconfig fonts-dejavu-core
+          # Without a display, as the probe is run.
+          QT_QPA_PLATFORM=offscreen "${RUNNER_TEMP}/squashfs-root/usr/bin/ladybird" --version
+          echo "${RUNNER_TEMP}/squashfs-root/usr/bin" >> "$GITHUB_PATH"
       # The tool is TypeScript which Node.js (>= 24) runs directly. It bundles
       # the packages from the sources, and probes the Node.js which runs it.
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
@@ -192,7 +248,7 @@ jobs:
       - name: Build the status page
         run: |
           # The parts of the page, without which it shows nothing.
-          for f in index.html page.js probe.js probe-worker.js reported.json results.json; do
+          for f in index.html page.js probe.js probe-worker.js results.json; do
             test -s "status/dist/site/$f"
           done
           cp -r status/dist/site pages/status
