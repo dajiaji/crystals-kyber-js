@@ -2,7 +2,7 @@
   "runtimes": {
     "node-24": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:56:45.813Z",
+      "probedAt": "2026-12-05T02:18:50.161Z",
       "runtime": {
         "name": "Node.js",
         "version": "24.22.3"
@@ -306,7 +306,7 @@
     },
     "deno": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:57:48.246Z",
+      "probedAt": "2026-12-05T02:19:52.645Z",
       "runtime": {
         "name": "Deno",
         "version": "2.9.8"
@@ -658,7 +658,7 @@
     },
     "bun": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:58:20.133Z",
+      "probedAt": "2026-12-05T02:20:24.568Z",
       "runtime": {
         "name": "Bun",
         "version": "1.4.5"
@@ -955,7 +955,7 @@
     },
     "llrt": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:58:22.253Z",
+      "probedAt": "2026-12-05T02:20:26.642Z",
       "runtime": {
         "name": "LLRT",
         "version": "0.10.0-beta"
@@ -1259,7 +1259,7 @@
     },
     "workerd": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:59:56.805Z",
+      "probedAt": "2026-12-05T02:22:01.105Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1"
@@ -1508,7 +1508,7 @@
     },
     "workerd-flag": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:59:58.072Z",
+      "probedAt": "2026-12-05T02:22:02.375Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1",
@@ -1809,7 +1809,7 @@
     },
     "chromium": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T01:59:59.736Z",
+      "probedAt": "2026-12-05T02:22:04.075Z",
       "runtime": {
         "name": "Chromium",
         "version": "159.0.8154.6"
@@ -2107,7 +2107,7 @@
     },
     "firefox": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:00:02.135Z",
+      "probedAt": "2026-12-05T02:22:06.622Z",
       "runtime": {
         "name": "Firefox",
         "version": "159.0"
@@ -2356,7 +2356,7 @@
     },
     "webkit": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:00:05.895Z",
+      "probedAt": "2026-12-05T02:22:10.346Z",
       "runtime": {
         "name": "WebKit",
         "version": "27.2"
@@ -2605,7 +2605,7 @@
     },
     "node-26": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:00:08.207Z",
+      "probedAt": "2026-12-05T02:22:12.964Z",
       "runtime": {
         "name": "Node.js",
         "version": "26.13.1"
