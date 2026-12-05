@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 0.1.0
+
+Released 2026-12-05
 
 - Reduce the size of the code which an application bundles. The keys and the
   signatures do not change.
