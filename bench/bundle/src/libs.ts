@@ -19,7 +19,11 @@ import type { Role, Suite } from "./suites.ts";
 export { ROLES };
 export type { Role };
 
-export type LibId = "@webpqc" | "@noble/post-quantum" | "@oqs/liboqs-js";
+export type LibId =
+  | "@webpqc"
+  | "@noble/post-quantum"
+  | "@oqs/liboqs-js"
+  | "webcrypto";
 
 export interface Lib {
   readonly id: LibId;
@@ -28,6 +32,12 @@ export interface Lib {
    * given. Otherwise it generates a random one.
    */
   readonly derivesKeys: boolean;
+  /**
+   * Whether the private key of the key pair which the keygen application
+   * derives is the seed, which its decap and sign applications then take,
+   * and not the private key which the others derive from it.
+   */
+  readonly privateKeyIsSeed?: boolean;
   /** Whether the library implements the algorithm of the suite. */
   supports(suite: Suite): boolean;
   /** Generates the ESM source of the application entry point. */
@@ -162,7 +172,58 @@ ${body[role]}
   },
 };
 
-export const LIBS: readonly Lib[] = [webpqc, noble, liboqs];
+/**
+ * The Web Cryptography API of the runtime, without a library: see
+ * `Suite.webcrypto`. A private key is imported from the seed (`raw-seed`),
+ * which is the form that the API has for ML-KEM and ML-DSA, and the public
+ * key is the one of the private key (`getPublicKey()`).
+ */
+const webcrypto: Lib = {
+  id: "webcrypto",
+  derivesKeys: true,
+  privateKeyIsSeed: true,
+  supports: (suite) => suite.webcrypto !== undefined,
+  packages: () => [],
+  entry(suite, role) {
+    if (suite.webcrypto === undefined) {
+      throw new Error(
+        `${suite.id}: not measured with the Web Cryptography API`,
+      );
+    }
+    const alg = JSON.stringify({ name: suite.webcrypto });
+    const kem = suite.kind === "kem";
+    const priv = JSON.stringify(kem ? ["decapsulateBits"] : ["sign"]);
+    const pub = JSON.stringify(kem ? ["encapsulateBits"] : ["verify"]);
+    const body: Record<Role, string> = {
+      keygen: `export async function keygen(seed) {
+  const sk = await crypto.subtle.importKey("raw-seed", seed, ${alg}, false, ${priv});
+  const pk = await crypto.subtle.getPublicKey(sk, ${pub});
+  return { pk: new Uint8Array(await crypto.subtle.exportKey("raw-public", pk)), sk: seed };
+}`,
+      encap: `export async function encap(pk) {
+  const key = await crypto.subtle.importKey("raw-public", pk, ${alg}, false, ${pub});
+  const { ciphertext, sharedKey } = await crypto.subtle.encapsulateBits(${alg}, key);
+  return { ct: new Uint8Array(ciphertext), ss: new Uint8Array(sharedKey) };
+}`,
+      decap: `export async function decap(ct, sk) {
+  const key = await crypto.subtle.importKey("raw-seed", sk, ${alg}, false, ${priv});
+  return new Uint8Array(await crypto.subtle.decapsulateBits(${alg}, key, ct));
+}`,
+      sign: `export async function sign(sk, msg) {
+  const key = await crypto.subtle.importKey("raw-seed", sk, ${alg}, false, ${priv});
+  return new Uint8Array(await crypto.subtle.sign(${alg}, key, msg));
+}`,
+      verify: `export async function verify(pk, sig, msg) {
+  const key = await crypto.subtle.importKey("raw-public", pk, ${alg}, false, ${pub});
+  return await crypto.subtle.verify(${alg}, key, sig, msg);
+}`,
+    };
+    return `${body[role]}
+`;
+  },
+};
+
+export const LIBS: readonly Lib[] = [webpqc, noble, liboqs, webcrypto];
 
 /** The libraries which implement the algorithm of the suite. */
 export function libsOf(suite: Suite): readonly Lib[] {

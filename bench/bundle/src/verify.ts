@@ -20,6 +20,14 @@
  * the key pairs above are expanded from for the other libraries. Its decap
  * (sign) bundle is therefore run with the seed as well: it delegates to the
  * Web Cryptography API only then, where the runtime has the algorithm.
+ *
+ * The applications of the Web Cryptography API alone (`webcrypto`) take the
+ * seed as the private key, which is the form the API imports: their key pair
+ * must have the public key which the others derive, and they decapsulate and
+ * sign with the seed. They cannot use the private key of a key pair which
+ * another library generated, so they only encapsulate to it and verify its
+ * signatures. They need a runtime which has the algorithm in its Web
+ * Cryptography API.
  */
 
 import { pathToFileURL } from "node:url";
@@ -81,11 +89,18 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
   // the libraries as well.
   let derived: KeyPair | undefined;
   const generated: [Lib, KeyPair][] = [];
+  // The public keys of the key pairs whose private key is the seed.
+  const seeded: [Lib, Uint8Array][] = [];
   for (const lib of libs) {
     const keygen = await importBundle<KeygenFn>(files, lib.id, "keygen");
     const keys = await keygen(seed);
     if (!lib.derivesKeys) {
       generated.push([lib, keys]);
+    } else if (lib.privateKeyIsSeed) {
+      if (!equal(keys.sk, seed)) {
+        throw new Error(`${suite.id}: ${lib.id}: private key is not the seed`);
+      }
+      seeded.push([lib, keys.pk]);
     } else if (derived === undefined) {
       derived = keys;
     } else if (!equal(derived.pk, keys.pk) || !equal(derived.sk, keys.sk)) {
@@ -95,6 +110,14 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
   if (derived === undefined) {
     throw new Error(`${suite.id}: no library derives a key pair`);
   }
+  for (const [lib, pk] of seeded) {
+    if (!equal(derived.pk, pk)) {
+      throw new Error(`${suite.id}: ${lib.id}: public key mismatch`);
+    }
+  }
+  /** The private key with which `lib` uses the derived key pair. */
+  const derivedSk = (lib: Lib): Uint8Array =>
+    lib.privateKeyIsSeed ? seed : derived.sk;
 
   if (suite.kind === "kem") {
     for (const [owner, keys] of [[undefined, derived], ...generated] as const) {
@@ -102,6 +125,9 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
         const encap = await importBundle<EncapFn>(files, sender.id, "encap");
         const { ct, ss } = await encap(keys.pk);
         for (const recipient of libs) {
+          // It cannot use a private key which is not the seed.
+          if (owner !== undefined && recipient.privateKeyIsSeed) continue;
+          const sk = owner === undefined ? derivedSk(recipient) : keys.sk;
           const decap = await importBundle<DecapFn>(
             files,
             recipient.id,
@@ -110,7 +136,7 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
           const label = `${suite.id}: ${sender.id} -> ${recipient.id}${
             owner === undefined ? "" : ` (key pair of ${owner.id})`
           }`;
-          if (!equal(await decap(ct, keys.sk), ss)) {
+          if (!equal(await decap(ct, sk), ss)) {
             throw new Error(`${label}: shared secret mismatch`);
           }
           // The derived key pair, with the seed as the private key.
@@ -131,7 +157,11 @@ export async function verify(suite: Suite, files: BundleFiles): Promise<void> {
   const msg = new TextEncoder().encode("hello bundle size bench");
   const other = new TextEncoder().encode("hello bundle size bench?");
   const cases: [Lib, KeyPair, string][] = [
-    ...libs.map((lib): [Lib, KeyPair, string] => [lib, derived, ""]),
+    ...libs.map((lib): [Lib, KeyPair, string] => [
+      lib,
+      { pk: derived.pk, sk: derivedSk(lib) },
+      "",
+    ]),
     // The derived key pair, with the seed as the private key.
     ...libs.filter((lib) => seedIsPrivateKey(suite, lib)).map((
       lib,

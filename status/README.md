@@ -29,7 +29,12 @@ imports the private key to the runtime with its default options.
 The probe is run on:
 
 - Node.js, Deno, Bun and [LLRT](https://github.com/awslabs/llrt), which are
-  taken from `PATH`. Node.js is the one which runs the tool.
+  taken from `PATH`. Node.js is the one which runs the tool, and the ones whose
+  paths are given with `--node`.
+- [Electron](https://www.electronjs.org/), which is taken from `PATH` as
+  `electron`, and run as Node.js (`ELECTRON_RUN_AS_NODE`), without a window: it
+  is the Node.js of its main process which is probed, which is built with
+  BoringSSL in place of OpenSSL. Its windows are Chromium.
 - Cloudflare Workers, with [workerd](https://github.com/cloudflare/workerd) from
   `node_modules`: with its default settings, and with the compatibility flag
   `webcrypto_modern_algorithms`.
@@ -49,6 +54,15 @@ The probe is run on:
 
 A runtime which is not installed is skipped.
 
+The page also shows the sizes of the bundles of `@webpqc/*`, next to those of
+[`@oqs/liboqs-js`](https://github.com/open-quantum-safe/liboqs-js) (liboqs
+compiled to WebAssembly). They are not measured by this tool, but taken from the
+results of the [bundle size benchmark](../bench/bundle/), which is run with
+esbuild only (`--bundler esbuild`): the tool reads its `results.json`, and
+writes the sizes of esbuild to `bundle.json` of the page. Without the results,
+the page shows no sizes. The page does not show the sizes of
+`@noble/post-quantum`, which the benchmark also measures.
+
 ## Usage
 
 Requires Node.js >= 24, npm and Deno. The sources are TypeScript, which Node.js
@@ -63,8 +77,11 @@ npm run preview
 ```
 
 `npm run collect` probes the runtimes, writes the results to `results.json`, and
-builds the page in `dist/site`. `npm run preview` serves it at
-<http://127.0.0.1:8080/>. Both `results.json` and `dist` are ignored by Git.
+builds the page in `dist/site`. For the sizes of the bundles, run the benchmark
+first (`npm ci` and `npm start -- --bundler esbuild --json results.json` in
+`bench/bundle`), or give the path of its results with `--bundle <path>`.
+`npm run preview` serves it at <http://127.0.0.1:8080/>. Both `results.json` and
+`dist` are ignored by Git.
 
 The same can be done with `deno task` from the root of the repository:
 
@@ -93,8 +110,18 @@ npm run collect -- --only deno --only chromium
 npm run build
 ```
 
-`--only node` probes the Node.js which runs the tool, so running it with several
-versions of Node.js adds a column for each of them.
+There is a column for each major version of Node.js. `--only node` probes the
+Node.js which runs the tool, so running it with Node.js of several major
+versions adds a column for each of them. A Node.js which does not run the tool,
+such as Node.js 22, is probed by giving its path:
+
+```sh
+npm run collect -- --only node --node /path/to/node
+```
+
+It has to be of another major version than the one which runs the tool, and than
+the others which are given: the tool stops otherwise, as it does if it cannot
+run the Node.js at the path. The paths are looked at only if Node.js is probed.
 
 `npm run collect` exits with 2 if it built the page but could not probe a
 runtime, whose last result the page then has, and with 1 on any other failure,
@@ -110,14 +137,15 @@ TypeScript, so esbuild bundles it for them (`bundle`, ESM, `target=es2022`,
 minified). `@webpqc/*` packages are bundled with it, directly from
 `packages/<name>/mod.ts`.
 
-| Source                | Output                      | Runs on                                        |
-| --------------------- | --------------------------- | ---------------------------------------------- |
-| `src/cli.ts`          | `dist/cli.js`               | Node.js, Deno, Bun and LLRT                    |
-| `src/worker.ts`       | `dist/worker.js`            | Cloudflare Workers (workerd)                   |
-| `src/runner.ts`       | `dist/site/probe.js`        | The browsers, and the page                     |
-| `src/page.ts`         | `dist/site/page.js`         | The page: it imports `probe.js`                |
-| `src/probe-worker.ts` | `dist/site/probe-worker.js` | A worker of the page, which probes the browser |
-| `public/`             | `dist/site/` (copied)       | The page, and those which the tool probes on   |
+| Source                         | Output                      | Runs on                                        |
+| ------------------------------ | --------------------------- | ---------------------------------------------- |
+| `src/cli.ts`                   | `dist/cli.js`               | Node.js, Electron, Deno, Bun and LLRT          |
+| `src/worker.ts`                | `dist/worker.js`            | Cloudflare Workers (workerd)                   |
+| `src/runner.ts`                | `dist/site/probe.js`        | The browsers, and the page                     |
+| `src/page.ts`                  | `dist/site/page.js`         | The page: it imports `probe.js`                |
+| `src/probe-worker.ts`          | `dist/site/probe-worker.js` | A worker of the page, which probes the browser |
+| `public/`                      | `dist/site/` (copied)       | The page, and those which the tool probes on   |
+| `../bench/bundle/results.json` | `dist/site/bundle.json`     | The page: the sizes of the bundles             |
 
 `public/webpqc-logo.png` is [the logo](../assets/webpqc-logo.png) scaled down to
 192 px high, for the header and the top of the page.
@@ -125,12 +153,13 @@ minified). `@webpqc/*` packages are bundled with it, directly from
 ## Publication
 
 The `pages` job of [ci_browsers.yml](../.github/workflows/ci_browsers.yml) runs
-the tool with Node.js 24 and 26, and publishes `dist/site` to GitHub Pages, on
-every push to `main` and every week. LLRT, Servo and Ladybird are the latest
-releases there, and Deno, Bun and the browsers of Playwright are the latest ones
-which their installers give. So are Chrome and Edge, which Playwright installs
-in place of the ones of the runner: if one of them cannot be installed, the one
-of the runner is probed, or the browser is left out if there is none any more.
+the tool with Node.js 24 and 26, giving it the path of Node.js 22 to probe as
+well, and publishes `dist/site` to GitHub Pages, on every push to `main` and
+every week. LLRT, Electron, Servo and Ladybird are the latest releases there,
+and Deno, Bun and the browsers of Playwright are the latest ones which their
+installers give. So are Chrome and Edge, which Playwright installs in place of
+the ones of the runner: if one of them cannot be installed, the one of the
+runner is probed, or the browser is left out if there is none any more.
 
 Safari is probed by the `status-safari` job, on macOS: it is the Safari which
 the runner has. The job hands its `results.json` to the `pages` job, where the

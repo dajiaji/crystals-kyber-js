@@ -34,6 +34,21 @@ the signature format of `@webpqc/fndsa`, which has a fixed size (666 and 1280
 octets). The FN-DSA suites are measured against those, and their key pairs and
 signatures interoperate as the others do.
 
+### The Web Cryptography API alone (`webcrypto`)
+
+For ML-KEM and ML-DSA, an application which only calls the Web Cryptography API
+of the runtime, without a library, is measured as well: what an application
+which needs no fallback bundles, so that the difference to `@webpqc` is what its
+TypeScript implementation costs. Its private key is the seed, which the API
+imports (`raw-seed`), and the public key is the one of the private key
+(`getPublicKey()`). Its key pairs must have the public keys which the others
+derive, and it decapsulates and signs with the seed; it cannot use the private
+key of a key pair which `@oqs/liboqs-js` generated, so it only encapsulates to
+it and verifies its signatures. The bundles are therefore verified only on a
+runtime which has ML-KEM and ML-DSA in its Web Cryptography API, such as
+Node.js 24. SLH-DSA is in the API as well, but not in Node.js, and is not
+measured.
+
 ### WebAssembly (`@oqs/liboqs-js`)
 
 `@oqs/liboqs-js` has a module for each algorithm (`dist/<algorithm>.min.js`),
@@ -178,10 +193,12 @@ the form of the round 3 submission.
 `@webpqc/mlkem` and `@webpqc/hqc` separate key generation, encapsulation and
 decapsulation, so that an application which only encapsulates does not bundle
 the code for decapsulation. `@webpqc/mldsa`, `@webpqc/slhdsa` and
-`@webpqc/fndsa` separate the verifier from the signer, so that an application
-which only verifies signatures does not bundle the code for key generation and
-signing. The verifier of `@webpqc/fndsa` uses only integers: it does not bundle
-the floating-point arithmetic of signing.
+`@webpqc/fndsa` separate key generation, the signer and the verifier, so that an
+application which only verifies signatures does not bundle the code for key
+generation and signing, and one which only generates key pairs does not bundle
+the code for signing. A signer of `@webpqc/mldsa` expands a private key which is
+a seed, so it has the code for key generation. The verifier of `@webpqc/fndsa`
+uses only integers: it does not bundle the floating-point arithmetic of signing.
 
 The applications of `@webpqc/mlkem` and `@webpqc/mldsa` use the default options,
 with which an encapsulator, a decapsulator, a signer and a verifier delegate to

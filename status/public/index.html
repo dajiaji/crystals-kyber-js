@@ -339,15 +339,107 @@
       text-wrap: balance;
     }
     h2 {
-      border-top: 1px solid var(--line-soft);
-      font-size: clamp(20px, 2.4vw, 26px);
+      font-size: clamp(18px, 2vw, 22px);
       font-weight: 700;
       letter-spacing: -0.02em;
-      margin: 64px 0 12px;
-      padding-top: 40px;
+      margin: 40px 0 0;
     }
-    .hero + h2 {
-      margin-top: 0;
+    /* The tabs which switch between the two sets of tables. */
+    .tabs {
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      gap: 4px;
+      margin: 0 0 28px;
+      overflow-x: auto;
+    }
+    .tabs [role="tab"] {
+      background: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      flex: none;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: -1px;
+      padding: 10px 16px 12px;
+      transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .tabs [role="tab"]:hover {
+      color: var(--fg);
+    }
+    .tabs [role="tab"]:focus-visible {
+      border-radius: 6px 6px 0 0;
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .tabs [role="tab"][aria-selected="true"] {
+      border-bottom-color: var(--accent);
+      color: var(--fg);
+    }
+    [role="tabpanel"][hidden],
+    [data-bundle][hidden],
+    [data-bundle-verified][hidden] {
+      display: none;
+    }
+    /* The choice of the compression of the sizes. */
+    .switch {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      display: inline-flex;
+      gap: 2px;
+      margin: 8px 0 0;
+      padding: 3px;
+    }
+    .switch button {
+      background: none;
+      border: 0;
+      border-radius: 999px;
+      color: var(--muted);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 14px;
+    }
+    .switch button:hover {
+      color: var(--fg);
+    }
+    .switch button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .switch button[aria-pressed="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .sizes td,
+    .sizes th[scope="rowgroup"] {
+      padding: 6px 14px;
+    }
+    .sizes th[scope="rowgroup"] {
+      background: var(--bg-elev);
+      text-align: left;
+      vertical-align: top;
+    }
+    .sizes .num {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .sizes .role {
+      color: var(--muted);
+      text-align: left;
+    }
+    .sizes .strong {
+      font-weight: 600;
+    }
+    .sizes .muted {
+      color: var(--muted);
+    }
+    .sizes thead th {
+      padding: 8px 14px;
     }
     p {
       margin: 0 0 12px;
@@ -421,6 +513,11 @@
       vertical-align: bottom;
       white-space: normal;
     }
+    /* The tables of the browsers and of the servers have their columns of
+       the same width, at least, so that they line up. */
+    thead th[scope="col"]:not(:first-child) {
+      min-width: 92px;
+    }
     thead th small {
       display: block;
       color: var(--muted);
@@ -429,14 +526,6 @@
     }
     .nowrap {
       white-space: nowrap;
-    }
-    thead .kind {
-      border-left: 1px solid var(--line);
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
     }
     th[scope="row"],
     thead tr:first-child th:first-child {
@@ -526,7 +615,7 @@
       margin: 0 0 8px;
       max-width: none;
     }
-    #detail {
+    .detail {
       background: var(--bg-elev);
       border: 1px solid var(--line);
       border-radius: var(--radius);
@@ -535,19 +624,19 @@
       min-height: 48px;
       padding: 12px 16px;
     }
-    #detail h3 {
+    .detail h3 {
       font-size: 14px;
       margin: 0 0 6px;
     }
-    #detail ul {
+    .detail ul {
       list-style: none;
       margin: 0;
       padding: 0;
     }
-    #detail li {
+    .detail li {
       margin: 3px 0;
     }
-    #detail .error {
+    .detail .error {
       color: var(--muted);
     }
     footer {
@@ -689,110 +778,286 @@
         </p>
       </section>
 
-      <h2>
-        <span data-l="en">Native support in the Web Cryptography API</span>
-        <span data-l="ja">Web Cryptography API のネイティブ対応</span>
-      </h2>
-      <p class="legend" data-l="en">
-        <span><span class="cell yes">✓ yes</span> every check passed</span>
-        <span><span class="cell partial">◐ partial</span> available, but a
-          check failed</span>
-        <span><span class="cell no">✕ no</span> not available</span>
-        <span>Select a cell for the details.</span>
-      </p>
-      <p class="legend" data-l="ja">
-        <span><span class="cell yes">✓ yes</span> すべてのチェックに合格</span>
-        <span><span class="cell partial">◐ partial</span> 使えるが、不合格のチェックあり</span>
-        <span><span class="cell no">✕ no</span> 使えない</span>
-        <span>セルを選ぶと詳細を表示します。</span>
-      </p>
-      <div class="scroll">
-        <table id="native"></table>
+      <div class="tabs" role="tablist" aria-label="Status">
+        <button
+          type="button"
+          role="tab"
+          id="tab-webcrypto"
+          aria-controls="webcrypto"
+          aria-selected="true"
+        >
+          <span data-l="en">Web Crypto support</span>
+          <span data-l="ja">Web Crypto サポート状況</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-webpqc"
+          aria-controls="webpqc"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          <span data-l="en">webpqc support</span>
+          <span data-l="ja">webpqc サポート状況</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-bundle"
+          aria-controls="bundle"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          <span data-l="en">Bundle size</span>
+          <span data-l="ja">バンドルサイズ</span>
+        </button>
       </div>
-      <div id="detail" aria-live="polite">
-        <span class="meta" data-l="en">Select a cell to see the checks behind
-          it.</span>
-        <span class="meta" data-l="ja">セルを選ぶと、その根拠となったチェックを表示します。</span>
-      </div>
-      <p class="meta note" data-l="en">
-        Chrome and Edge are their stable releases, Safari is the one of the
-        macOS runner of GitHub Actions, and Chromium, Firefox and WebKit are
-        the builds for Linux which Playwright installs. Servo and Ladybird are
-        their latest releases. All the runtimes run with their default
-        settings, except † Cloudflare Workers with the compatibility flag
-        <code>webcrypto_modern_algorithms</code>.
-      </p>
-      <p class="meta note" data-l="ja">
-        Chrome と Edge は安定版、Safari は GitHub Actions の macOS
-        ランナーに入っているもの、Chromium・Firefox・WebKit は Playwright がインストールする Linux
-        用のビルド、Servo と Ladybird
-        は最新のリリースです。どのランタイムもデフォルト設定で動かしています。ただし † の Cloudflare Workers
-        は互換性フラグ <code>webcrypto_modern_algorithms</code> を付けています。
-      </p>
 
-      <h2>
-        <span data-l="en">webpqc on each runtime</span>
-        <span data-l="ja">各ランタイムでの webpqc</span>
-      </h2>
-      <p data-l="en">
-        webpqc works on every runtime below. It uses the native implementation
-        of the runtime where there is one which it can use, and its own
-        TypeScript implementation otherwise, with the same API and the same
-        results.
-      </p>
-      <p data-l="ja">
-        webpqc は下のすべてのランタイムで動きます。使えるネイティブ実装があればそれを使い、なければ自前の
-        TypeScript 実装を使います。どちらでも API と結果は同じです。
-      </p>
-      <p class="legend" data-l="en">
-        <span><span class="cell yes">native</span> both operations in Web
-          Crypto</span>
-        <span><span class="cell partial">partly native</span> one of the
-          two</span>
-        <span><span class="cell ts">TypeScript</span> own implementation</span>
-        <span><span class="cell fail">failed</span> did not work</span>
-        <span><span class="cell unknown">not run ‡</span> see below</span>
-      </p>
-      <p class="legend" data-l="ja">
-        <span><span class="cell yes">native</span> 両方の操作を Web Crypto で実行</span>
-        <span><span class="cell partial">partly native</span> 片方だけ</span>
-        <span><span class="cell ts">TypeScript</span> 自前の実装</span>
-        <span><span class="cell fail">failed</span> 動作せず</span>
-        <span><span class="cell unknown">not run ‡</span> 下記参照</span>
-      </p>
-      <div class="scroll">
-        <table id="webpqc"></table>
-      </div>
-      <p class="meta" data-l="en">
-        The two operations are the encapsulation and the decapsulation
-        (ML-KEM), and the signing and the verification (ML-DSA and SLH-DSA),
-        with the default options of webpqc. Observed by watching the calls of
-        <code>crypto.subtle</code> which
-        webpqc makes: a call counts only if it gives a result which webpqc
-        takes, as webpqc falls back to TypeScript otherwise. The key generation
-        is not in the table: webpqc always does it in TypeScript. HQC
-        (<code>@webpqc/hqc</code>) always runs in TypeScript, as it is not in
-        the Web Cryptography API. A runtime with a native implementation can
-        still show TypeScript, as webpqc does not use a native implementation
-        which prints a warning. ‡ webpqc was not run: signing with the
-        parameter sets of SLH-DSA for small signatures (<code>s</code>) takes
-        long in TypeScript, so they are run only on a runtime to which webpqc delegates the signing.
-      </p>
-      <p class="meta" data-l="ja">
-        二つの操作とは、カプセル化と脱カプセル化（ML-KEM）、署名と検証（ML-DSA と
-        SLH-DSA）のことで、webpqc のデフォルトのオプションで調べています。webpqc
-        が行う <code>crypto.subtle</code>
-        の呼び出しを監視して判定しており、webpqc
-        が受け入れる結果を返した呼び出しだけを数えます（それ以外では webpqc は
-        TypeScript にフォールバックするため）。鍵生成は表にありません。webpqc
-        は常に TypeScript で行います。HQC（<code>@webpqc/hqc</code>）は Web
-        Cryptography API にないため、常に TypeScript で動きます。ネイティブ実装のあるランタイムでも
-        TypeScript と表示されることがあります。webpqc
-        は警告を出すネイティブ実装を使わないためです。‡ webpqc
-        を実行していません。小さい署名向けの SLH-DSA のパラメータセット（<code>s</code>）は
-        TypeScript での署名に時間がかかるため、webpqc
-        が署名をネイティブに委譲するランタイムでだけ実行しています。
-      </p>
+      <section id="webcrypto" role="tabpanel" aria-labelledby="tab-webcrypto">
+        <p data-l="en">
+          Whether each runtime has ML-KEM, ML-DSA and SLH-DSA natively in its
+          Web Cryptography API, and whether they pass the checks of the probe.
+        </p>
+        <p data-l="ja">
+          各ランタイムの Web Cryptography API が ML-KEM・ML-DSA・SLH-DSA
+          をネイティブに備えているか、またプローブのチェックに合格するかを示します。
+        </p>
+        <p class="legend" data-l="en">
+          <span><span class="cell yes">✓ yes</span> every check passed</span>
+          <span><span class="cell partial">◐ partial</span> available, but a
+            check failed</span>
+          <span><span class="cell no">✕ no</span> not available</span>
+          <span>Select a cell for the details.</span>
+        </p>
+        <p class="legend" data-l="ja">
+          <span><span class="cell yes">✓ yes</span> すべてのチェックに合格</span>
+          <span><span class="cell partial">◐ partial</span> 使えるが、不合格のチェックあり</span>
+          <span><span class="cell no">✕ no</span> 使えない</span>
+          <span>セルを選ぶと詳細を表示します。</span>
+        </p>
+
+        <h2>Browsers</h2>
+        <div class="scroll">
+          <table id="native-browsers"></table>
+        </div>
+        <div id="detail-browsers" class="detail" aria-live="polite">
+          <span class="meta" data-l="en">Select a cell to see the checks behind
+            it.</span>
+          <span class="meta" data-l="ja">セルを選ぶと、その根拠となったチェックを表示します。</span>
+        </div>
+        <p class="meta note" data-l="en">
+          Chrome and Edge are their stable releases, Safari is the one of the
+          macOS runner of GitHub Actions, and Chromium, Firefox and WebKit are
+          the builds for Linux which Playwright installs. Servo and Ladybird
+          are their latest releases. All of them run with their default
+          settings.
+        </p>
+        <p class="meta note" data-l="ja">
+          Chrome と Edge は安定版、Safari は GitHub Actions の macOS
+          ランナーに入っているもの、Chromium・Firefox・WebKit は Playwright
+          がインストールする Linux 用のビルド、Servo と Ladybird
+          は最新のリリースです。どれもデフォルト設定で動かしています。
+        </p>
+
+        <h2>Server Runtimes</h2>
+        <div class="scroll">
+          <table id="native-servers"></table>
+        </div>
+        <div id="detail-servers" class="detail" aria-live="polite">
+          <span class="meta" data-l="en">Select a cell to see the checks behind
+            it.</span>
+          <span class="meta" data-l="ja">セルを選ぶと、その根拠となったチェックを表示します。</span>
+        </div>
+        <p class="meta note" data-l="en">
+          Electron is the Node.js of its main process, not its windows, which
+          are Chromium. All the runtimes run with their default settings,
+          except † Cloudflare Workers with the compatibility flag
+          <code>webcrypto_modern_algorithms</code>.
+        </p>
+        <p class="meta note" data-l="ja">
+          Electron はメインプロセスの Node.js
+          を調査したもので、ウィンドウ側（Chromium）ではありません。どのランタイムもデフォルト設定で動かしています。ただし
+          † の Cloudflare Workers は互換性フラグ
+          <code>webcrypto_modern_algorithms</code> を付けています。
+        </p>
+      </section>
+
+      <section
+        id="webpqc"
+        role="tabpanel"
+        aria-labelledby="tab-webpqc"
+        hidden
+      >
+        <p data-l="en">
+          webpqc works on every runtime below. It uses the native implementation
+          of the runtime where there is one which it can use, and its own
+          TypeScript implementation otherwise, with the same API and the same
+          results.
+        </p>
+        <p data-l="ja">
+          webpqc は下のすべてのランタイムで動きます。使えるネイティブ実装があればそれを使い、なければ自前の
+          TypeScript 実装を使います。どちらでも API と結果は同じです。
+        </p>
+        <p class="legend" data-l="en">
+          <span><span class="cell yes">native</span> both operations in Web
+            Crypto</span>
+          <span><span class="cell partial">partly native</span> one of the
+            two</span>
+          <span><span class="cell ts">TypeScript</span> own implementation</span>
+          <span><span class="cell fail">failed</span> did not work</span>
+          <span><span class="cell unknown">not run ‡</span> see below</span>
+        </p>
+        <p class="legend" data-l="ja">
+          <span><span class="cell yes">native</span> 両方の操作を Web Crypto で実行</span>
+          <span><span class="cell partial">partly native</span> 片方だけ</span>
+          <span><span class="cell ts">TypeScript</span> 自前の実装</span>
+          <span><span class="cell fail">failed</span> 動作せず</span>
+          <span><span class="cell unknown">not run ‡</span> 下記参照</span>
+        </p>
+
+        <h2>Browsers</h2>
+        <div class="scroll">
+          <table id="webpqc-browsers"></table>
+        </div>
+
+        <h2>Server Runtimes</h2>
+        <div class="scroll">
+          <table id="webpqc-servers"></table>
+        </div>
+        <p class="meta note" data-l="en">
+          The two operations are the encapsulation and the decapsulation
+          (ML-KEM), and the signing and the verification (ML-DSA and SLH-DSA),
+          with the default options of webpqc. Observed by watching the calls of
+          <code>crypto.subtle</code> which
+          webpqc makes: a call counts only if it gives a result which webpqc
+          takes, as webpqc falls back to TypeScript otherwise. The key generation
+          is not in the table: webpqc always does it in TypeScript. HQC
+          (<code>@webpqc/hqc</code>) always runs in TypeScript, as it is not in
+          the Web Cryptography API. A runtime with a native implementation can
+          still show TypeScript, as webpqc does not use a native implementation
+          which prints a warning. ‡ webpqc was not run: signing with the
+          parameter sets of SLH-DSA for small signatures (<code>s</code>) takes
+          long in TypeScript, so they are run only on a runtime to which webpqc delegates the signing.
+        </p>
+        <p class="meta note" data-l="ja">
+          二つの操作とは、カプセル化と脱カプセル化（ML-KEM）、署名と検証（ML-DSA と
+          SLH-DSA）のことで、webpqc のデフォルトのオプションで調べています。webpqc
+          が行う <code>crypto.subtle</code>
+          の呼び出しを監視して判定しており、webpqc
+          が受け入れる結果を返した呼び出しだけを数えます（それ以外では webpqc は
+          TypeScript にフォールバックするため）。鍵生成は表にありません。webpqc
+          は常に TypeScript で行います。HQC（<code>@webpqc/hqc</code>）は Web
+          Cryptography API にないため、常に TypeScript で動きます。ネイティブ実装のあるランタイムでも
+          TypeScript と表示されることがあります。webpqc
+          は警告を出すネイティブ実装を使わないためです。‡ webpqc
+          を実行していません。小さい署名向けの SLH-DSA のパラメータセット（<code>s</code>）は
+          TypeScript での署名に時間がかかるため、webpqc
+          が署名をネイティブに委譲するランタイムでだけ実行しています。
+        </p>
+      </section>
+
+      <section
+        id="bundle"
+        role="tabpanel"
+        aria-labelledby="tab-bundle"
+        hidden
+      >
+        <p data-l="en">
+          The size of a minimal application which does one operation with one
+          parameter set, with webpqc, with the Web Cryptography API alone, and
+          with
+          <a href="https://github.com/open-quantum-safe/liboqs-js"
+          ><code>@oqs/liboqs-js</code></a>
+          (<a href="https://github.com/open-quantum-safe/liboqs">liboqs</a>
+          compiled to WebAssembly), bundled and minified with esbuild. The
+          bundle of liboqs embeds its WebAssembly binary, so each size is what
+          a browser downloads for the application.
+        </p>
+        <p data-l="en">
+          An application with the Web Cryptography API alone runs only where
+          the runtime has the algorithm. What webpqc adds to it is what it
+          takes to run everywhere else: its TypeScript implementation.
+        </p>
+        <p data-l="ja">
+          一つのパラメータセットで一つの操作だけを行う最小のアプリケーションを、webpqc、Web
+          Cryptography API のみ、
+          <a href="https://github.com/open-quantum-safe/liboqs-js"
+          ><code>@oqs/liboqs-js</code></a>（<a
+            href="https://github.com/open-quantum-safe/liboqs"
+          >liboqs</a> を WebAssembly にコンパイルしたもの）で作り、esbuild
+          でバンドル・minify したサイズです。liboqs のバンドルは WebAssembly
+          のバイナリを埋め込んでいるため、いずれもブラウザがそのアプリケーションのためにダウンロードするサイズです。
+        </p>
+        <p data-l="ja">
+          Web Cryptography API のみのアプリケーションは、そのアルゴリズムを持つランタイムでしか動きません。webpqc
+          がそれに加えるサイズは、それ以外のランタイムでも動かすためのもの、つまり TypeScript
+          実装の分です。
+        </p>
+        <div class="switch" role="group" aria-label="Compression">
+          <button type="button" data-compression="min">
+            minified
+          </button>
+          <button type="button" data-compression="gzip">
+            gzip
+          </button>
+          <button type="button" data-compression="brotli">
+            brotli
+          </button>
+        </div>
+        <div class="scroll">
+          <table id="bundle-sizes" class="sizes"></table>
+        </div>
+        <p class="meta note" data-l="en">
+          A bundle of webpqc has only the code of its operation: an application
+          which only verifies signatures does not have the code for signing.
+          Those of the encapsulation, the decapsulation, the signing and the
+          verification also have the code which delegates to the Web
+          Cryptography API. The application with the Web Cryptography API alone
+          imports the private key from the seed, which is the form that the API
+          imports, and is measured for ML-KEM and ML-DSA only: SLH-DSA is in
+          the API, but not in Node.js, which checks the bundles. The ratio is
+          the size of webpqc divided by that of liboqs. liboqs cannot derive a key pair from a seed, so its bundle of
+          the key generation generates a random one. FN-DSA is compared with
+          the padded Falcon of liboqs, whose signatures have the format of
+          webpqc. HQC is not compared, as liboqs implements an earlier version
+          of it, whose keys and ciphertexts differ.
+          <span data-bundle>Measured on
+            <span data-bundle-field="measuredAt"></span> at
+            <code data-bundle-field="revision"></code>, with
+            <code>@oqs/liboqs-js</code>
+            <span data-bundle-field="liboqsVersion"></span>.</span>
+          <span data-bundle-verified="true">The bundles are checked by running
+            them against each other.</span>
+          <span data-bundle-verified="false">These bundles were not checked
+            by running them (<code>--no-verify</code>).</span>
+          See
+          <a
+            href="https://github.com/dajiaji/webpqc/tree/main/bench/bundle"
+          ><code>bench/bundle</code></a>.
+        </p>
+        <p class="meta note" data-l="ja">
+          webpqc のバンドルには、その操作のコードだけが入ります。署名を検証するだけのアプリケーションには署名のコードが入りません。カプセル化・脱カプセル化・署名・検証のバンドルには、Web
+          Cryptography API に委譲するコードも入っています。Web Cryptography API
+          のみのアプリケーションは、API が受け付ける形式であるシードから秘密鍵をインポートします。測定しているのは
+          ML-KEM と ML-DSA だけです。SLH-DSA も API にはありますが、バンドルを検証する
+          Node.js にはないためです。比は webpqc
+          のサイズを liboqs のサイズで割ったものです。liboqs はシードから鍵ペアを導出できないため、その鍵生成のバンドルはランダムな鍵ペアを生成します。FN-DSA
+          は、署名の形式が webpqc と同じ liboqs の padded Falcon と比べています。HQC
+          は比べていません。liboqs が実装しているのは以前の版で、鍵と暗号文が異なるためです。
+          <span data-bundle>測定日は
+            <span data-bundle-field="measuredAt"></span> です（<code
+              data-bundle-field="revision"
+            ></code>、<code>@oqs/liboqs-js</code>
+            <span data-bundle-field="liboqsVersion"></span>）。</span>
+          <span data-bundle-verified="true">バンドルは互いに組み合わせて実行し、検証しています。</span>
+          <span data-bundle-verified="false">これらのバンドルは実行による検証をしていません（<code
+            >--no-verify</code>）。</span>
+          詳しくは
+          <a
+            href="https://github.com/dajiaji/webpqc/tree/main/bench/bundle"
+          ><code>bench/bundle</code></a> を参照してください。
+        </p>
+      </section>
 
       <footer>
         <p data-l="en">
@@ -827,12 +1092,16 @@
             light: "Switch to the light theme",
             dark: "Switch to the dark theme",
             lang: "Language",
+            tabs: "Status",
+            compression: "Compression",
           },
           ja: {
             title: "Web ランタイムの耐量子暗号(PQC)対応状況 | webpqc",
             light: "ライトテーマに切り替え",
             dark: "ダークテーマに切り替え",
             lang: "言語",
+            tabs: "対応状況",
+            compression: "圧縮",
           },
         };
         const save = (key, value) => {
@@ -863,6 +1132,8 @@
           theme.title = t[next];
           lang.setAttribute("aria-label", t.lang);
           lang.title = t.lang;
+          document.querySelector("[role=tablist]").setAttribute("aria-label", t.tabs);
+          document.querySelector(".switch").setAttribute("aria-label", t.compression);
           const current = chosen() ?? "auto";
           for (const item of items) {
             item.setAttribute("aria-checked", String(item.dataset.value === current));
@@ -947,6 +1218,45 @@
         }
         document.addEventListener("click", (e) => {
           if (!e.target.closest(".lang-menu")) close(false);
+        });
+        // The tabs. The one which is shown is kept in the fragment of the URL,
+        // so that a link can point at it.
+        const tabs = [...document.querySelectorAll("[role=tab]")];
+        const select = (tab, focus) => {
+          for (const other of tabs) {
+            const selected = other === tab;
+            other.setAttribute("aria-selected", String(selected));
+            other.tabIndex = selected ? 0 : -1;
+            document.getElementById(other.getAttribute("aria-controls"))
+              .hidden = !selected;
+          }
+          if (focus) tab.focus();
+        };
+        const fromHash = () => {
+          // The ids are ASCII: an unknown or malformed fragment matches none.
+          const id = location.hash.slice(1);
+          const tab = tabs.find((t) => t.getAttribute("aria-controls") === id);
+          if (tab) select(tab, false);
+        };
+        fromHash();
+        addEventListener("hashchange", fromHash);
+        tabs.forEach((tab, i) => {
+          tab.addEventListener("click", () => {
+            select(tab, false);
+            history.replaceState(null, "", `#${tab.getAttribute("aria-controls")}`);
+          });
+          tab.addEventListener("keydown", (e) => {
+            let next = null;
+            if (e.key === "ArrowRight") next = tabs[(i + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") {
+              next = tabs[(i - 1 + tabs.length) % tabs.length];
+            } else if (e.key === "Home") next = tabs[0];
+            else if (e.key === "End") next = tabs[tabs.length - 1];
+            if (next === null) return;
+            e.preventDefault();
+            select(next, true);
+            history.replaceState(null, "", `#${next.getAttribute("aria-controls")}`);
+          });
         });
         // Follow the browser until a language is chosen on the page.
         addEventListener("languagechange", () => {
