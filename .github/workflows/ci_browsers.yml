@@ -78,6 +78,14 @@ jobs:
           npm ci
           npx playwright install
           npx playwright test
+      - name: Build the test page for jose
+        run: deno task minify:webpqc-jose > packages/jose/test/runtimes/browsers/pages/src/jose.js
+      - name: Run Playwright tests against the local test page for jose
+        working-directory: ./packages/jose/test/runtimes/browsers
+        run: |
+          npm ci
+          npx playwright install
+          npx playwright test
 
   pages:
     needs: playwright-test
@@ -132,6 +140,12 @@ jobs:
           deno task minify:webpqc-fndsa > packages/fndsa/test/runtimes/browsers/pages/src/fndsa.js
           mkdir pages/tests/fndsa
           cp -rf packages/fndsa/test/runtimes/browsers/pages/* pages/tests/fndsa
+      - name: Build docs for jose
+        run: |
+          (cd packages/jose && typedoc --name "API reference for jose/main" --out ../../pages/docs/jose/main mod.ts)
+          deno task minify:webpqc-jose > packages/jose/test/runtimes/browsers/pages/src/jose.js
+          mkdir pages/tests/jose
+          cp -rf packages/jose/test/runtimes/browsers/pages/* pages/tests/jose
       # The status page: probes the Web Cryptography API of the runtimes.
       - uses: oven-sh/setup-bun@ecf28ddc73e819eb6fa29df6b34ef8921c743461 # v2.1.3
         with:

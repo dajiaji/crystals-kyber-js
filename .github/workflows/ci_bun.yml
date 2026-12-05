@@ -81,3 +81,11 @@ jobs:
           nohup bun src/index.js &
           sleep 3
           deno test --import-map=../../../../../npm/import_map.json fndsa.spec.ts --allow-net --config=../../../../../deno.json
+      - name: Build test bundle for jose
+        run: deno task minify:webpqc-jose > packages/jose/test/runtimes/jose.js
+      - name: Run test for jose
+        working-directory: ./packages/jose/test/runtimes/bun
+        run: |
+          nohup bun src/index.js &
+          sleep 3
+          deno test --import-map=../../../../../npm/import_map.json jose.spec.ts --allow-net --config=../../../../../deno.json
