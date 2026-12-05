@@ -31,11 +31,11 @@ import type { JwsSigner, JwsSignOptions } from "./types.ts";
  * @example
  *
  * ```ts
- * import { ML_DSA_65, privateKeyFromJwk, signJws } from "@webpqc/jose";
+ * import { ML_DSA_65, importPrivateJwk, signJws } from "@webpqc/jose";
  * import { createMlDsa65Signer } from "@webpqc/mldsa";
  *
  * async function sign(jwk: unknown, kid: string, payload: Uint8Array) {
- *   const sk = privateKeyFromJwk(ML_DSA_65, jwk);
+ *   const sk = importPrivateJwk(ML_DSA_65, jwk);
  *   const signer = await createMlDsa65Signer(sk);
  *   sk.fill(0);
  *   const jws = await signJws(signer, payload, { header: { kid } });

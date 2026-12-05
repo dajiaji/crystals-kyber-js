@@ -6,21 +6,21 @@
  *
  * ```ts
  * import {
- *   keyPairToJwk,
+ *   exportPrivateJwk,
  *   ML_DSA_65,
- *   privateKeyFromJwk,
- *   publicKeyFromJwk,
- *   publicKeyToJwk,
+ *   importPrivateJwk,
+ *   importPublicJwk,
+ *   exportPublicJwk,
  * } from "@webpqc/jose/jwk";
  * import { generateMlDsa65KeyPair } from "@webpqc/mldsa";
  *
  * const [pk, sk] = await generateMlDsa65KeyPair();
  *
- * const publicJwk = publicKeyToJwk(ML_DSA_65, pk);
- * const privateJwk = keyPairToJwk(ML_DSA_65, pk, sk);
+ * const publicJwk = exportPublicJwk(ML_DSA_65, pk);
+ * const privateJwk = exportPrivateJwk(ML_DSA_65, pk, sk);
  *
- * const pk2 = publicKeyFromJwk(ML_DSA_65, publicJwk);
- * const sk2 = privateKeyFromJwk(ML_DSA_65, privateJwk);
+ * const pk2 = importPublicJwk(ML_DSA_65, publicJwk);
+ * const sk2 = importPrivateJwk(ML_DSA_65, privateJwk);
  * ```
  *
  * @module
@@ -33,9 +33,9 @@ export type {
   AkpPublicJwk,
   JwkCommonParameters,
 } from "./src/jwk/types.ts";
-export { keyPairToJwk, publicKeyToJwk } from "./src/jwk/encode.ts";
-export { privateKeyFromJwk, publicKeyFromJwk } from "./src/jwk/decode.ts";
-export { jwkThumbprint } from "./src/jwk/thumbprint.ts";
+export { exportPrivateJwk, exportPublicJwk } from "./src/jwk/encode.ts";
+export { importPrivateJwk, importPublicJwk } from "./src/jwk/decode.ts";
+export { calculateJwkThumbprint } from "./src/jwk/thumbprint.ts";
 export type { JwkThumbprintOptions } from "./src/jwk/thumbprint.ts";
 export { ML_DSA_44, ML_DSA_65, ML_DSA_87 } from "./src/jwk/mlDsa.ts";
 export { ML_KEM_1024, ML_KEM_512, ML_KEM_768 } from "./src/jwk/mlKem.ts";

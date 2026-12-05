@@ -45,7 +45,7 @@ function decodeKey(value: unknown, size: number, name: string): Uint8Array {
  * It checks "kty", "alg", and that "pub" is the base64url encoding, with no
  * padding and no other character, of as many octets as the public key of the
  * algorithm has. A JWK with "priv" is rejected, as it is not a public key:
- * use {@link privateKeyFromJwk} for it. The other parameters, such as "use" and
+ * use {@link importPrivateJwk} for it. The other parameters, such as "use" and
  * "key_ops", are not checked, and neither is the public key itself, which is
  * left to the one which uses it, e.g. `createMlDsa65Verifier`.
  *
@@ -58,18 +58,21 @@ function decodeKey(value: unknown, size: number, name: string): Uint8Array {
  * @example
  *
  * ```ts
- * import { ML_DSA_65, publicKeyFromJwk } from "@webpqc/jose";
+ * import { ML_DSA_65, importPublicJwk } from "@webpqc/jose";
  * import { createMlDsa65Verifier } from "@webpqc/mldsa";
  *
  * async function verify(jwk: unknown, sig: Uint8Array, msg: Uint8Array) {
  *   const verifier = await createMlDsa65Verifier(
- *     publicKeyFromJwk(ML_DSA_65, jwk),
+ *     importPublicJwk(ML_DSA_65, jwk),
  *   );
  *   return await verifier.verify(sig, msg);
  * }
  * ```
  */
-export function publicKeyFromJwk(alg: AkpAlgorithm, jwk: unknown): Uint8Array {
+export function importPublicJwk(
+  alg: AkpAlgorithm,
+  jwk: unknown,
+): Uint8Array {
   const params = akpOf(alg, jwk);
   if (params.priv !== undefined) {
     throw new JoseError('"priv" must not be present in a public key');
@@ -101,11 +104,11 @@ export function publicKeyFromJwk(alg: AkpAlgorithm, jwk: unknown): Uint8Array {
  * @example
  *
  * ```ts
- * import { ML_DSA_65, privateKeyFromJwk } from "@webpqc/jose";
+ * import { ML_DSA_65, importPrivateJwk } from "@webpqc/jose";
  * import { createMlDsa65Signer } from "@webpqc/mldsa";
  *
  * async function sign(jwk: unknown, msg: Uint8Array) {
- *   const sk = privateKeyFromJwk(ML_DSA_65, jwk);
+ *   const sk = importPrivateJwk(ML_DSA_65, jwk);
  *   const signer = await createMlDsa65Signer(sk);
  *   sk.fill(0);
  *   const sig = await signer.sign(msg);
@@ -114,7 +117,10 @@ export function publicKeyFromJwk(alg: AkpAlgorithm, jwk: unknown): Uint8Array {
  * }
  * ```
  */
-export function privateKeyFromJwk(alg: AkpAlgorithm, jwk: unknown): Uint8Array {
+export function importPrivateJwk(
+  alg: AkpAlgorithm,
+  jwk: unknown,
+): Uint8Array {
   const params = akpOf(alg, jwk);
   decodeKey(params.pub, alg.pubSize, "pub");
   return decodeKey(params.priv, alg.privSize, "priv");

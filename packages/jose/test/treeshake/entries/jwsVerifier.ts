@@ -3,9 +3,9 @@
 // application makes of it.
 import {
   decodeJwsHeader,
+  importPublicJwk,
   type JwsVerifier,
   ML_DSA_65,
-  publicKeyFromJwk,
   verifyJws,
 } from "../../../mod.ts";
 
@@ -15,6 +15,6 @@ export async function accept(
   jws: string,
 ): Promise<Uint8Array> {
   const jwk = jwks.get(decodeJwsHeader(jws).kid);
-  const verifier = await create(publicKeyFromJwk(ML_DSA_65, jwk));
+  const verifier = await create(importPublicJwk(ML_DSA_65, jwk));
   return (await verifyJws(verifier, jws)).payload;
 }

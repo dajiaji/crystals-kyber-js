@@ -1,17 +1,17 @@
 import {
   decodeJwsHeader,
   JoseError,
-  jwkThumbprint,
-  keyPairToJwk,
+  calculateJwkThumbprint,
+  exportPrivateJwk,
   ML_DSA_44,
   ML_DSA_65,
   ML_DSA_87,
   ML_KEM_1024,
   ML_KEM_512,
   ML_KEM_768,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
+  importPrivateJwk,
+  importPublicJwk,
+  exportPublicJwk,
   signJws,
   SLH_DSA_SHAKE_128F,
   SLH_DSA_SHAKE_128S,
@@ -96,39 +96,39 @@ async function testAlgorithm(alg) {
   const sk = new Uint8Array(alg.privSize);
   globalThis.crypto.getRandomValues(sk);
 
-  // publicKeyToJwk/publicKeyFromJwk
-  const publicJwk = publicKeyToJwk(alg, pk);
+  // exportPublicJwk/importPublicJwk
+  const publicJwk = exportPublicJwk(alg, pk);
   if (
     publicJwk.kty !== "AKP" || publicJwk.alg !== alg.alg ||
     publicJwk.pub !== base64url(pk) || "priv" in publicJwk
   ) {
     throw new Error("The JWK of the public key is wrong.");
   }
-  const pk2 = publicKeyFromJwk(alg, JSON.parse(JSON.stringify(publicJwk)));
+  const pk2 = importPublicJwk(alg, JSON.parse(JSON.stringify(publicJwk)));
   if (!isEqual(pk2, pk)) {
     throw new Error("The public key of the JWK mismatches.");
   }
 
-  // keyPairToJwk/privateKeyFromJwk
-  const privateJwk = keyPairToJwk(alg, pk, sk);
+  // exportPrivateJwk/importPrivateJwk
+  const privateJwk = exportPrivateJwk(alg, pk, sk);
   if (
     privateJwk.kty !== "AKP" || privateJwk.alg !== alg.alg ||
     privateJwk.pub !== base64url(pk) || privateJwk.priv !== base64url(sk)
   ) {
     throw new Error("The JWK of the key pair is wrong.");
   }
-  const sk2 = privateKeyFromJwk(alg, JSON.parse(JSON.stringify(privateJwk)));
+  const sk2 = importPrivateJwk(alg, JSON.parse(JSON.stringify(privateJwk)));
   if (!(sk2 instanceof Uint8Array) || !isEqual(sk2, sk)) {
     throw new Error("The private key of the JWK mismatches.");
   }
 
-  // jwkThumbprint
-  if (await jwkThumbprint(alg, pk) !== THUMBPRINTS[alg.alg]) {
+  // calculateJwkThumbprint
+  if (await calculateJwkThumbprint(alg, pk) !== THUMBPRINTS[alg.alg]) {
     throw new Error("The JWK Thumbprint mismatches.");
   }
   let rejected = false;
   try {
-    await jwkThumbprint(alg, pk, { hash: "SHA-1" });
+    await calculateJwkThumbprint(alg, pk, { hash: "SHA-1" });
   } catch (e) {
     rejected = e instanceof JoseError;
   }
@@ -138,37 +138,37 @@ async function testAlgorithm(alg) {
 
   // what is not a key or a JWK of the algorithm
   mustThrow(
-    () => publicKeyToJwk(alg, pk.subarray(1)),
+    () => exportPublicJwk(alg, pk.subarray(1)),
     "A public key of another size",
   );
-  mustThrow(() => publicKeyToJwk(alg, pk.buffer), "An ArrayBuffer");
+  mustThrow(() => exportPublicJwk(alg, pk.buffer), "An ArrayBuffer");
   mustThrow(
-    () => publicKeyFromJwk(alg, privateJwk),
+    () => importPublicJwk(alg, privateJwk),
     "A key pair as a public key",
   );
   mustThrow(
-    () => privateKeyFromJwk(alg, publicJwk),
+    () => importPrivateJwk(alg, publicJwk),
     "A public key as a private key",
   );
   mustThrow(
-    () => publicKeyFromJwk(alg, { ...publicJwk, alg: "ML-DSA-0" }),
+    () => importPublicJwk(alg, { ...publicJwk, alg: "ML-DSA-0" }),
     "A JWK of another algorithm",
   );
   mustThrow(
-    () => publicKeyFromJwk(alg, { kty: publicJwk.kty, pub: publicJwk.pub }),
+    () => importPublicJwk(alg, { kty: publicJwk.kty, pub: publicJwk.pub }),
     "A JWK without an algorithm",
   );
   mustThrow(
-    () => publicKeyFromJwk(alg, { ...publicJwk, kty: "OKP" }),
+    () => importPublicJwk(alg, { ...publicJwk, kty: "OKP" }),
     "A JWK of another key type",
   );
   mustThrow(
-    () => publicKeyFromJwk(alg, { ...publicJwk, pub: publicJwk.pub + "=" }),
+    () => importPublicJwk(alg, { ...publicJwk, pub: publicJwk.pub + "=" }),
     "A public key with padding",
   );
   mustThrow(
     () =>
-      publicKeyFromJwk(alg, {
+      importPublicJwk(alg, {
         ...publicJwk,
         pub: "+" + publicJwk.pub.slice(1),
       }),

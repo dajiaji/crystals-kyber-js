@@ -12,14 +12,14 @@ import {
   type AkpAlgorithm,
   type AkpPrivateJwk,
   type AkpPublicJwk,
+  calculateJwkThumbprint,
+  exportPrivateJwk,
+  exportPublicJwk,
+  importPrivateJwk,
+  importPublicJwk,
   JoseError,
-  jwkThumbprint,
-  keyPairToJwk,
   ML_DSA_44,
   ML_DSA_65,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
   SLH_DSA_SHAKE_128F,
   SLH_DSA_SHAKE_128S,
 } from "../mod.ts";
@@ -90,11 +90,11 @@ describe("JWK", () => {
           "SLH_DSA_SHAKE_192S",
           "SLH_DSA_SHAKE_256F",
           "SLH_DSA_SHAKE_256S",
-          "jwkThumbprint",
-          "keyPairToJwk",
-          "privateKeyFromJwk",
-          "publicKeyFromJwk",
-          "publicKeyToJwk",
+          "calculateJwkThumbprint",
+          "exportPrivateJwk",
+          "exportPublicJwk",
+          "importPrivateJwk",
+          "importPublicJwk",
         ],
       );
       for (const name of Object.keys(jwkModule)) {
@@ -122,10 +122,10 @@ describe("JWK", () => {
         assertEquals(alg, { alg: name, pubSize, privSize });
       });
 
-      describe("publicKeyToJwk", () => {
+      describe("exportPublicJwk", () => {
         it("should give a JWK of kty, alg and pub", () => {
           const pk = randomBytes(pubSize);
-          const jwk = publicKeyToJwk(alg, pk);
+          const jwk = exportPublicJwk(alg, pk);
           assertEquals(Object.keys(jwk), ["kty", "alg", "pub"]);
           assertEquals(jwk.kty, "AKP");
           assertEquals(jwk.alg, name);
@@ -135,7 +135,7 @@ describe("JWK", () => {
         it("should throw for what is not a public key", () => {
           for (const pk of invalidKeys(pubSize)) {
             assertThrows(
-              () => publicKeyToJwk(alg, pk as Uint8Array),
+              () => exportPublicJwk(alg, pk as Uint8Array),
               JoseError,
               `publicKey must be a Uint8Array of ${pubSize} octets`,
             );
@@ -143,11 +143,11 @@ describe("JWK", () => {
         });
       });
 
-      describe("keyPairToJwk", () => {
+      describe("exportPrivateJwk", () => {
         it("should give a JWK of kty, alg, pub and priv", () => {
           const pk = randomBytes(pubSize);
           const sk = randomBytes(privSize);
-          const jwk = keyPairToJwk(alg, pk, sk);
+          const jwk = exportPrivateJwk(alg, pk, sk);
           assertEquals(Object.keys(jwk), ["kty", "alg", "pub", "priv"]);
           assertEquals(jwk.kty, "AKP");
           assertEquals(jwk.alg, name);
@@ -159,7 +159,7 @@ describe("JWK", () => {
           const sk = randomBytes(privSize);
           for (const pk of invalidKeys(pubSize)) {
             assertThrows(
-              () => keyPairToJwk(alg, pk as Uint8Array, sk),
+              () => exportPrivateJwk(alg, pk as Uint8Array, sk),
               JoseError,
               `publicKey must be a Uint8Array of ${pubSize} octets`,
             );
@@ -170,7 +170,7 @@ describe("JWK", () => {
           const pk = randomBytes(pubSize);
           for (const sk of invalidKeys(privSize)) {
             assertThrows(
-              () => keyPairToJwk(alg, pk, sk as Uint8Array),
+              () => exportPrivateJwk(alg, pk, sk as Uint8Array),
               JoseError,
               `privateKey must be a Uint8Array of ${privSize} octets`,
             );
@@ -180,27 +180,27 @@ describe("JWK", () => {
         it("should throw for the keys in the other order", () => {
           const pk = randomBytes(pubSize);
           const sk = randomBytes(privSize);
-          assertThrows(() => keyPairToJwk(alg, sk, pk), JoseError);
+          assertThrows(() => exportPrivateJwk(alg, sk, pk), JoseError);
         });
       });
 
-      describe("publicKeyFromJwk", () => {
+      describe("importPublicJwk", () => {
         it("should give the public key of the JWK", () => {
           const pk = randomBytes(pubSize);
-          const jwk = publicKeyToJwk(alg, pk);
-          assertEquals(publicKeyFromJwk(alg, jwk), pk);
+          const jwk = exportPublicJwk(alg, pk);
+          assertEquals(importPublicJwk(alg, jwk), pk);
           // As it is transferred.
           assertEquals(
-            publicKeyFromJwk(alg, JSON.parse(JSON.stringify(jwk))),
+            importPublicJwk(alg, JSON.parse(JSON.stringify(jwk))),
             pk,
           );
         });
 
         it("should give a Uint8Array of its own", () => {
           const pk = randomBytes(pubSize);
-          const jwk = publicKeyToJwk(alg, pk);
-          const pk1 = publicKeyFromJwk(alg, jwk);
-          const pk2 = publicKeyFromJwk(alg, jwk);
+          const jwk = exportPublicJwk(alg, pk);
+          const pk1 = importPublicJwk(alg, jwk);
+          const pk2 = importPublicJwk(alg, jwk);
           assertEquals(pk1 instanceof Uint8Array, true);
           assertEquals(pk1.byteOffset, 0);
           assertEquals(pk1.buffer.byteLength, pubSize);
@@ -211,7 +211,7 @@ describe("JWK", () => {
         it("should ignore the other parameters", () => {
           const pk = randomBytes(pubSize);
           const jwk = {
-            ...publicKeyToJwk(alg, pk),
+            ...exportPublicJwk(alg, pk),
             kid: "key-1",
             use: "enc",
             key_ops: ["wrapKey"],
@@ -220,21 +220,25 @@ describe("JWK", () => {
             unknown: { a: 1 },
             priv: undefined,
           };
-          assertEquals(publicKeyFromJwk(alg, jwk), pk);
+          assertEquals(importPublicJwk(alg, jwk), pk);
         });
 
         it("should throw for a JWK with a private key", () => {
           const pk = randomBytes(pubSize);
-          const jwk = keyPairToJwk(alg, pk, randomBytes(privSize));
+          const jwk = exportPrivateJwk(alg, pk, randomBytes(privSize));
           assertThrows(
-            () => publicKeyFromJwk(alg, jwk),
+            () => importPublicJwk(alg, jwk),
             JoseError,
             '"priv" must not be present in a public key',
           );
           // Whatever it is.
           for (const priv of [null, "", 0, false, {}, jwk.priv + "A"]) {
             assertThrows(
-              () => publicKeyFromJwk(alg, { ...publicKeyToJwk(alg, pk), priv }),
+              () =>
+                importPublicJwk(alg, {
+                  ...exportPublicJwk(alg, pk),
+                  priv,
+                }),
               JoseError,
               '"priv" must not be present in a public key',
             );
@@ -242,27 +246,27 @@ describe("JWK", () => {
         });
       });
 
-      describe("privateKeyFromJwk", () => {
+      describe("importPrivateJwk", () => {
         it("should give the private key of the JWK", () => {
           const pk = randomBytes(pubSize);
           const sk = randomBytes(privSize);
-          const jwk = keyPairToJwk(alg, pk, sk);
-          assertEquals(privateKeyFromJwk(alg, jwk), sk);
+          const jwk = exportPrivateJwk(alg, pk, sk);
+          assertEquals(importPrivateJwk(alg, jwk), sk);
           // As it is stored.
           assertEquals(
-            privateKeyFromJwk(alg, JSON.parse(JSON.stringify(jwk))),
+            importPrivateJwk(alg, JSON.parse(JSON.stringify(jwk))),
             sk,
           );
         });
 
         it("should give a Uint8Array of its own", () => {
-          const jwk = keyPairToJwk(
+          const jwk = exportPrivateJwk(
             alg,
             randomBytes(pubSize),
             randomBytes(privSize),
           );
-          const sk1 = privateKeyFromJwk(alg, jwk);
-          const sk2 = privateKeyFromJwk(alg, jwk);
+          const sk1 = importPrivateJwk(alg, jwk);
+          const sk2 = importPrivateJwk(alg, jwk);
           assertEquals(sk1 instanceof Uint8Array, true);
           assertEquals(sk1.byteOffset, 0);
           assertEquals(sk1.buffer.byteLength, privSize);
@@ -274,8 +278,8 @@ describe("JWK", () => {
           // tell, so nothing of "pub" is returned to be taken for the public
           // key of the private key.
           const sk = randomBytes(privSize);
-          const jwk = keyPairToJwk(alg, randomBytes(pubSize), sk);
-          const key: unknown = privateKeyFromJwk(alg, jwk);
+          const jwk = exportPrivateJwk(alg, randomBytes(pubSize), sk);
+          const key: unknown = importPrivateJwk(alg, jwk);
           assertEquals(Array.isArray(key), false);
           assertEquals(key instanceof Uint8Array, true);
           assertEquals(key, sk);
@@ -285,26 +289,26 @@ describe("JWK", () => {
           const pk = randomBytes(pubSize);
           const sk = randomBytes(privSize);
           const jwk = {
-            ...keyPairToJwk(alg, pk, sk),
+            ...exportPrivateJwk(alg, pk, sk),
             kid: "key-1",
             use: "sig",
             key_ops: ["sign"],
             ext: true,
           };
-          assertEquals(privateKeyFromJwk(alg, jwk), sk);
+          assertEquals(importPrivateJwk(alg, jwk), sk);
         });
 
         it("should throw for a JWK without a private key", () => {
-          const jwk = publicKeyToJwk(alg, randomBytes(pubSize));
+          const jwk = exportPublicJwk(alg, randomBytes(pubSize));
           assertThrows(
-            () => privateKeyFromJwk(alg, jwk),
+            () => importPrivateJwk(alg, jwk),
             JoseError,
             `"priv" must be ${privSize} octets in base64url`,
           );
         });
 
         it("should throw for a private key which is not the one of the algorithm", () => {
-          const jwk = keyPairToJwk(
+          const jwk = exportPrivateJwk(
             alg,
             randomBytes(pubSize),
             randomBytes(privSize),
@@ -336,7 +340,7 @@ describe("JWK", () => {
             ]
           ) {
             assertThrows(
-              () => privateKeyFromJwk(alg, { ...jwk, priv }),
+              () => importPrivateJwk(alg, { ...jwk, priv }),
               JoseError,
               `"priv" must be ${privSize} octets in base64url`,
             );
@@ -348,15 +352,19 @@ describe("JWK", () => {
       for (
         const [fn, fromJwk, valid] of [
           [
-            "publicKeyFromJwk",
-            publicKeyFromJwk,
-            () => publicKeyToJwk(alg, randomBytes(pubSize)),
+            "importPublicJwk",
+            importPublicJwk,
+            () => exportPublicJwk(alg, randomBytes(pubSize)),
           ],
           [
-            "privateKeyFromJwk",
-            privateKeyFromJwk,
+            "importPrivateJwk",
+            importPrivateJwk,
             () =>
-              keyPairToJwk(alg, randomBytes(pubSize), randomBytes(privSize)),
+              exportPrivateJwk(
+                alg,
+                randomBytes(pubSize),
+                randomBytes(privSize),
+              ),
           ],
         ] as const
       ) {
@@ -525,10 +533,10 @@ describe("JWK", () => {
         });
       }
 
-      describe("jwkThumbprint", () => {
+      describe("calculateJwkThumbprint", () => {
         it("should give the hash of alg, kty and pub with SHA-256", async () => {
           const pk = randomBytes(pubSize);
-          const thumbprint = await jwkThumbprint(alg, pk);
+          const thumbprint = await calculateJwkThumbprint(alg, pk);
           assertEquals(thumbprint, await referenceThumbprint(name, pk));
           assertEquals(thumbprint.length, 43);
         });
@@ -537,7 +545,7 @@ describe("JWK", () => {
           for (const pk of invalidKeys(pubSize)) {
             let error: unknown;
             try {
-              await jwkThumbprint(alg, pk as Uint8Array);
+              await calculateJwkThumbprint(alg, pk as Uint8Array);
             } catch (e: unknown) {
               error = e;
             }
@@ -556,14 +564,14 @@ describe("JWK", () => {
     const { alg, pubSize, privSize } = ALGORITHMS[0];
     const pk = randomBytes(pubSize);
     const sk = randomBytes(privSize);
-    const expected = { ...keyPairToJwk(alg, pk, sk) };
+    const expected = { ...exportPrivateJwk(alg, pk, sk) };
 
     it("should be encoded if it is a view of a part of a buffer", () => {
       const buffer = new Uint8Array(pubSize + privSize + 20);
       buffer.set(pk, 7);
       buffer.set(sk, 7 + pubSize + 5);
       assertEquals(
-        keyPairToJwk(
+        exportPrivateJwk(
           alg,
           buffer.subarray(7, 7 + pubSize),
           buffer.subarray(7 + pubSize + 5, 7 + pubSize + 5 + privSize),
@@ -574,7 +582,7 @@ describe("JWK", () => {
 
     it("should be encoded if it is a Buffer of Node.js", () => {
       assertEquals(
-        keyPairToJwk(
+        exportPrivateJwk(
           alg,
           Buffer.from(pk) as unknown as Uint8Array,
           Buffer.from(sk) as unknown as Uint8Array,
@@ -594,7 +602,10 @@ describe("JWK", () => {
         assertEquals(copy instanceof Uint8Array, false);
         return copy;
       };
-      assertEquals(keyPairToJwk(alg, foreign(pk), foreign(sk)), expected);
+      assertEquals(
+        exportPrivateJwk(alg, foreign(pk), foreign(sk)),
+        expected,
+      );
     });
 
     it("should be encoded if it reports another length than it has", () => {
@@ -603,14 +614,14 @@ describe("JWK", () => {
         copy.set(bytes);
         return copy;
       };
-      assertEquals(keyPairToJwk(alg, lying(pk), lying(sk)), expected);
+      assertEquals(exportPrivateJwk(alg, lying(pk), lying(sk)), expected);
     });
 
     it("should not be changed", () => {
       const pkCopy = pk.slice();
       const skCopy = sk.slice();
-      keyPairToJwk(alg, pk, sk);
-      publicKeyToJwk(alg, pk);
+      exportPrivateJwk(alg, pk, sk);
+      exportPublicJwk(alg, pk);
       assertEquals(pk, pkCopy);
       assertEquals(sk, skCopy);
     });
@@ -624,12 +635,12 @@ describe("JWK", () => {
       const context = vm.createContext({});
       const foreign = vm.runInContext(
         `JSON.parse(${
-          JSON.stringify(JSON.stringify(keyPairToJwk(alg, pk, sk)))
+          JSON.stringify(JSON.stringify(exportPrivateJwk(alg, pk, sk)))
         })`,
         context,
       );
       assertEquals(foreign instanceof Object, false);
-      assertEquals(privateKeyFromJwk(alg, foreign), sk);
+      assertEquals(importPrivateJwk(alg, foreign), sk);
     });
   });
 
@@ -637,10 +648,10 @@ describe("JWK", () => {
     it("should not take the keys of each other, which have the same sizes", () => {
       const pk = randomBytes(32);
       const sk = randomBytes(64);
-      const jwk = keyPairToJwk(SLH_DSA_SHAKE_128S, pk, sk);
-      assertEquals(privateKeyFromJwk(SLH_DSA_SHAKE_128S, jwk), sk);
+      const jwk = exportPrivateJwk(SLH_DSA_SHAKE_128S, pk, sk);
+      assertEquals(importPrivateJwk(SLH_DSA_SHAKE_128S, jwk), sk);
       assertThrows(
-        () => privateKeyFromJwk(SLH_DSA_SHAKE_128F, jwk),
+        () => importPrivateJwk(SLH_DSA_SHAKE_128F, jwk),
         JoseError,
         '"alg" must be "SLH-DSA-SHAKE-128f"',
       );
@@ -657,23 +668,23 @@ describe("JWK", () => {
     it("should work as the ones of the package", async () => {
       const pk = randomBytes(32);
       const sk = randomBytes(64);
-      const jwk = keyPairToJwk(SLH_DSA_SHA2_128S, pk, sk);
+      const jwk = exportPrivateJwk(SLH_DSA_SHA2_128S, pk, sk);
       assertEquals(jwk, {
         kty: "AKP",
         alg: "SLH-DSA-SHA2-128s",
         pub: referenceEncode(pk),
         priv: referenceEncode(sk),
       });
-      assertEquals(privateKeyFromJwk(SLH_DSA_SHA2_128S, jwk), sk);
+      assertEquals(importPrivateJwk(SLH_DSA_SHA2_128S, jwk), sk);
       assertEquals(
-        publicKeyFromJwk(
+        importPublicJwk(
           SLH_DSA_SHA2_128S,
-          publicKeyToJwk(SLH_DSA_SHA2_128S, pk),
+          exportPublicJwk(SLH_DSA_SHA2_128S, pk),
         ),
         pk,
       );
       assertEquals(
-        await jwkThumbprint(SLH_DSA_SHA2_128S, pk),
+        await calculateJwkThumbprint(SLH_DSA_SHA2_128S, pk),
         await referenceThumbprint("SLH-DSA-SHA2-128s", pk),
       );
     });
@@ -681,28 +692,28 @@ describe("JWK", () => {
     it("should work with keys of no octets", () => {
       const EMPTY: AkpAlgorithm = { alg: "EMPTY", pubSize: 0, privSize: 0 };
       const empty = new Uint8Array(0);
-      const jwk = keyPairToJwk(EMPTY, empty, empty);
+      const jwk = exportPrivateJwk(EMPTY, empty, empty);
       assertEquals(jwk, { kty: "AKP", alg: "EMPTY", pub: "", priv: "" });
-      assertEquals(privateKeyFromJwk(EMPTY, jwk), empty);
+      assertEquals(importPrivateJwk(EMPTY, jwk), empty);
     });
 
     it("should work with another name of the algorithm of the same keys", () => {
       const pk = randomBytes(ML_DSA_65.pubSize);
       const renamed = { ...ML_DSA_65, alg: "X-ML-DSA-65" };
-      const jwk = publicKeyToJwk(renamed, pk);
+      const jwk = exportPublicJwk(renamed, pk);
       assertEquals(jwk.alg, "X-ML-DSA-65");
-      assertEquals(publicKeyFromJwk(renamed, jwk), pk);
-      assertThrows(() => publicKeyFromJwk(ML_DSA_65, jwk), JoseError);
+      assertEquals(importPublicJwk(renamed, jwk), pk);
+      assertThrows(() => importPublicJwk(ML_DSA_65, jwk), JoseError);
     });
   });
 
-  describe("jwkThumbprint", () => {
+  describe("calculateJwkThumbprint", () => {
     const pk = randomBytes(ML_DSA_65.pubSize);
 
     it("should give the same for the same public key", async () => {
       assertEquals(
-        await jwkThumbprint(ML_DSA_65, pk),
-        await jwkThumbprint(ML_DSA_65, pk.slice()),
+        await calculateJwkThumbprint(ML_DSA_65, pk),
+        await calculateJwkThumbprint(ML_DSA_65, pk.slice()),
       );
     });
 
@@ -710,8 +721,8 @@ describe("JWK", () => {
       const other = pk.slice();
       other[other.length - 1] ^= 1;
       assertEquals(
-        await jwkThumbprint(ML_DSA_65, pk) ===
-          await jwkThumbprint(ML_DSA_65, other),
+        await calculateJwkThumbprint(ML_DSA_65, pk) ===
+          await calculateJwkThumbprint(ML_DSA_65, other),
         false,
       );
     });
@@ -719,8 +730,8 @@ describe("JWK", () => {
     it("should give another for another algorithm", async () => {
       const key = randomBytes(32);
       assertEquals(
-        await jwkThumbprint(SLH_DSA_SHAKE_128S, key) ===
-          await jwkThumbprint(SLH_DSA_SHAKE_128F, key),
+        await calculateJwkThumbprint(SLH_DSA_SHAKE_128S, key) ===
+          await calculateJwkThumbprint(SLH_DSA_SHAKE_128F, key),
         false,
       );
     });
@@ -734,7 +745,9 @@ describe("JWK", () => {
           ["SHA-512", 86],
         ] as const
       ) {
-        const thumbprint = await jwkThumbprint(ML_DSA_65, pk, { hash });
+        const thumbprint = await calculateJwkThumbprint(ML_DSA_65, pk, {
+          hash,
+        });
         assertEquals(thumbprint.length, length);
         assertEquals(
           thumbprint,
@@ -742,8 +755,8 @@ describe("JWK", () => {
         );
       }
       assertEquals(
-        await jwkThumbprint(ML_DSA_65, pk, {}),
-        await jwkThumbprint(ML_DSA_65, pk),
+        await calculateJwkThumbprint(ML_DSA_65, pk, {}),
+        await calculateJwkThumbprint(ML_DSA_65, pk),
       );
     });
 
@@ -767,7 +780,7 @@ describe("JWK", () => {
       ) {
         await assertRejects(
           // deno-lint-ignore no-explicit-any
-          () => jwkThumbprint(ML_DSA_65, pk, { hash: hash as any }),
+          () => calculateJwkThumbprint(ML_DSA_65, pk, { hash: hash as any }),
           JoseError,
           'hash must be "SHA-256", "SHA-384" or "SHA-512"',
         );
@@ -804,7 +817,7 @@ describe("JWK", () => {
       ) {
         await assertRejects(
           () =>
-            jwkThumbprint(
+            calculateJwkThumbprint(
               // deno-lint-ignore no-explicit-any
               { alg: name as any, pubSize: 1, privSize: 1 },
               key,
@@ -835,7 +848,10 @@ describe("JWK", () => {
           new TextEncoder().encode(`{"alg":"${name}","kty":"AKP","pub":"_w"}`),
         );
         assertEquals(
-          await jwkThumbprint({ alg: name, pubSize: 1, privSize: 1 }, key),
+          await calculateJwkThumbprint(
+            { alg: name, pubSize: 1, privSize: 1 },
+            key,
+          ),
           referenceEncode(new Uint8Array(digest)),
           JSON.stringify(name),
         );
@@ -854,16 +870,16 @@ describe("JWK", () => {
 
     it("should not have the value which was rejected in its message", () => {
       const sk = randomBytes(32);
-      const jwk = keyPairToJwk(ML_DSA_44, randomBytes(1312), sk);
+      const jwk = exportPrivateJwk(ML_DSA_44, randomBytes(1312), sk);
       let message = "";
       try {
-        publicKeyFromJwk(ML_DSA_44, jwk);
+        importPublicJwk(ML_DSA_44, jwk);
       } catch (e: unknown) {
         message = (e as Error).message;
       }
       assertEquals(message.includes(jwk.priv), false);
       try {
-        privateKeyFromJwk(ML_DSA_44, { ...jwk, priv: jwk.priv + "A" });
+        importPrivateJwk(ML_DSA_44, { ...jwk, priv: jwk.priv + "A" });
       } catch (e: unknown) {
         message = (e as Error).message;
       }
@@ -874,11 +890,11 @@ describe("JWK", () => {
   describe("the types", () => {
     it("should keep the name of the algorithm", () => {
       const pk = randomBytes(ML_DSA_65.pubSize);
-      const publicJwk: AkpPublicJwk<"ML-DSA-65"> = publicKeyToJwk(
+      const publicJwk: AkpPublicJwk<"ML-DSA-65"> = exportPublicJwk(
         ML_DSA_65,
         pk,
       );
-      const privateJwk: AkpPrivateJwk<"ML-DSA-65"> = keyPairToJwk(
+      const privateJwk: AkpPrivateJwk<"ML-DSA-65"> = exportPrivateJwk(
         ML_DSA_65,
         pk,
         randomBytes(32),
@@ -891,22 +907,25 @@ describe("JWK", () => {
 
     it("should not take a key pair for a public key", () => {
       const pk = randomBytes(ML_DSA_65.pubSize);
-      const privateJwk = keyPairToJwk(ML_DSA_65, pk, randomBytes(32));
+      const privateJwk = exportPrivateJwk(ML_DSA_65, pk, randomBytes(32));
       // @ts-expect-error A JWK with "priv" is not a public key.
       const publicJwk: AkpPublicJwk = privateJwk;
-      assertThrows(() => publicKeyFromJwk(ML_DSA_65, publicJwk), JoseError);
+      assertThrows(
+        () => importPublicJwk(ML_DSA_65, publicJwk),
+        JoseError,
+      );
     });
 
     it("should take the parameters which do not depend on the key type", () => {
       const pk = randomBytes(ML_DSA_65.pubSize);
       const jwk: AkpPublicJwk = {
-        ...publicKeyToJwk(ML_DSA_65, pk),
+        ...exportPublicJwk(ML_DSA_65, pk),
         kid: "key-1",
         use: "sig",
         key_ops: ["verify"],
         ext: true,
       };
-      assertEquals(publicKeyFromJwk(ML_DSA_65, jwk), pk);
+      assertEquals(importPublicJwk(ML_DSA_65, jwk), pk);
     });
   });
 });

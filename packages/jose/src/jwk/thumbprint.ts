@@ -4,7 +4,7 @@ import { encodeKey } from "./key.ts";
 import type { AkpAlgorithm } from "./types.ts";
 
 /**
- * Options for {@link jwkThumbprint}.
+ * Options for {@link calculateJwkThumbprint}.
  */
 export interface JwkThumbprintOptions {
   /**
@@ -16,7 +16,7 @@ export interface JwkThumbprintOptions {
 
 /**
  * Computes the JWK Thumbprint (RFC 7638) of a public key, as the JWK of the
- * key type "AKP" which {@link publicKeyToJwk} gives for it.
+ * key type "AKP" which {@link exportPublicJwk} gives for it.
  *
  * The hash is taken over the parameters "alg", "kty" and "pub" (RFC 9964,
  * Section 6), with the Web Cryptography API, so a key pair has the
@@ -34,17 +34,17 @@ export interface JwkThumbprintOptions {
  * @example
  *
  * ```ts
- * import { jwkThumbprint, ML_DSA_65, publicKeyToJwk } from "@webpqc/jose";
+ * import { calculateJwkThumbprint, ML_DSA_65, exportPublicJwk } from "@webpqc/jose";
  * import { generateMlDsa65KeyPair } from "@webpqc/mldsa";
  *
  * const [pk, _sk] = await generateMlDsa65KeyPair();
  * const jwk = {
- *   ...publicKeyToJwk(ML_DSA_65, pk),
- *   kid: await jwkThumbprint(ML_DSA_65, pk),
+ *   ...exportPublicJwk(ML_DSA_65, pk),
+ *   kid: await calculateJwkThumbprint(ML_DSA_65, pk),
  * };
  * ```
  */
-export async function jwkThumbprint(
+export async function calculateJwkThumbprint(
   alg: AkpAlgorithm,
   publicKey: Uint8Array,
   opts?: JwkThumbprintOptions,
