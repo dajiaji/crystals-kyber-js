@@ -5,6 +5,8 @@
 <h1 align="center">@webpqc/jose</h1>
 
 <div align="center">
+<a href="https://jsr.io/@webpqc/jose"><img src="https://jsr.io/badges/@webpqc/jose" alt="JSR"/></a>
+<a href="https://www.npmjs.com/package/@webpqc/jose"><img src="https://img.shields.io/npm/v/@webpqc/jose?color=%23EE3214" alt="NPM"/></a>
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_browsers.yml/badge.svg" alt="Browser CI" />
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_node.yml/badge.svg" alt="Node.js CI" />
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_deno.yml/badge.svg" alt="Deno CI" />
@@ -17,6 +19,12 @@
 JOSE (JSON Object Signing and Encryption) for post-quantum cryptography, written in TypeScript.<br>
 </div>
 <p></p>
+
+<div align="center">
+
+[Documentation for main](https://dajiaji.github.io/webpqc/docs/jose/main/)
+
+</div>
 
 - ✅ JWK: the keys of ML-DSA, ML-KEM and SLH-DSA as JWKs of the key type "AKP"
   ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), and their JWK
@@ -43,9 +51,24 @@ JOSE (JSON Object Signing and Encryption) for post-quantum cryptography, written
   and their JWSs, octet for octet.
 
 > [!WARNING]
-> This package is at an early stage, and is not published yet. The API may
-> change, and the implementation has not been audited. Only JWK and JWS are
-> implemented so far: see [Limitations](#limitations).
+> This package is at an early stage. The API may change, and the implementation
+> has not been audited. Only JWK and JWS are implemented so far: see
+> [Limitations](#limitations).
+
+## Installation
+
+`@webpqc/jose` is published on [JSR](https://jsr.io/@webpqc/jose) and
+[npm](https://www.npmjs.com/package/@webpqc/jose). It is an ESM-only package,
+and requires Node.js 20 or later.
+
+```sh
+# Node.js, Cloudflare Workers and Bun, using npm:
+npm install @webpqc/jose
+# Node.js, Cloudflare Workers and Bun, using jsr:
+npx jsr add @webpqc/jose
+# Deno:
+deno add jsr:@webpqc/jose
+```
 
 ## Usage
 
