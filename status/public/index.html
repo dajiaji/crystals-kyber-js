@@ -635,6 +635,24 @@
       text-align: left;
       text-transform: uppercase;
     }
+    /* The label of a group stays at the left, as the headers of the rows
+       do, when the table is scrolled sideways. */
+    tr.group th .label {
+      display: inline-block;
+      left: 14px;
+      position: sticky;
+    }
+    /* The algorithms of webpqc which are not in the Web Cryptography API
+       yet. */
+    tr.group.unspecified small {
+      font-weight: 400;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    th[scope="row"].unspecified {
+      color: var(--muted);
+      font-weight: 400;
+    }
     .first {
       border-left: 1px solid var(--line);
     }
@@ -687,6 +705,9 @@
     .unknown {
       background: var(--no-bg);
       color: var(--no-fg);
+    }
+    .none {
+      color: var(--muted);
     }
     .fail {
       background: var(--fail-bg);
@@ -928,12 +949,15 @@
           <span><span class="cell partial">◐ partial</span> available, but a
             check failed</span>
           <span><span class="cell no">✕ no</span> not available</span>
+          <span><span class="cell none">—</span> not in the API yet (the
+            names in gray)</span>
           <span>Select a cell for the details.</span>
         </p>
         <p class="legend" data-l="ja">
           <span><span class="cell yes">✓ yes</span> すべてのチェックに合格</span>
           <span><span class="cell partial">◐ partial</span> 使えるが、不合格のチェックあり</span>
           <span><span class="cell no">✕ no</span> 使えない</span>
+          <span><span class="cell none">—</span> まだ API にない（名前が灰色のもの）</span>
           <span>セルを選ぶと詳細を表示します。</span>
         </p>
 
@@ -1006,6 +1030,8 @@
             two</span>
           <span><span class="cell ts">TypeScript</span> own implementation</span>
           <span><span class="cell fail">failed</span> did not work</span>
+          <span><span class="cell none">not supported</span> not in
+            webpqc</span>
           <span><span class="cell unknown">not run ‡</span> see below</span>
         </p>
         <p class="legend" data-l="ja">
@@ -1013,6 +1039,7 @@
           <span><span class="cell partial">partly native</span> 片方だけ</span>
           <span><span class="cell ts">TypeScript</span> 自前の実装</span>
           <span><span class="cell fail">failed</span> 動作せず</span>
+          <span><span class="cell none">not supported</span> webpqc にない</span>
           <span><span class="cell unknown">not run ‡</span> 下記参照</span>
         </p>
 
@@ -1032,13 +1059,17 @@
           <code>crypto.subtle</code> which
           webpqc makes: a call counts only if it gives a result which webpqc
           takes, as webpqc falls back to TypeScript otherwise. The key generation
-          is not in the table: webpqc always does it in TypeScript. HQC
-          (<code>@webpqc/hqc</code>) always runs in TypeScript, as it is not in
-          the Web Cryptography API. A runtime with a native implementation can
-          still show TypeScript, as webpqc does not use a native implementation
-          which prints a warning. ‡ webpqc was not run: signing with the
-          parameter sets of SLH-DSA for small signatures (<code>s</code>) takes
-          long in TypeScript, so they are run only on a runtime to which webpqc delegates the signing.
+          is not in the table: webpqc always does it in TypeScript. FN-DSA
+          (<code>@webpqc/fndsa</code>) and HQC (<code>@webpqc/hqc</code>),
+          whose names are in gray, always run in TypeScript, as they are not in
+          the Web Cryptography API yet. webpqc does not implement the hybrid
+          KEMs. A runtime with a native implementation
+          can still show TypeScript, as webpqc does not use a native
+          implementation which prints a warning. ‡ webpqc was not run with the
+          parameter sets of SLH-DSA for small signatures (<code>s</code>), as
+          signing with them takes seconds in TypeScript: in your browser if it
+          cannot probe in a worker, where it would stop the page, and in an
+          earlier probe of the runtime.
         </p>
         <p class="meta note" data-l="ja">
           二つの操作とは、カプセル化と脱カプセル化（ML-KEM）、署名と検証（ML-DSA と
@@ -1047,13 +1078,14 @@
           の呼び出しを監視して判定しており、webpqc
           が受け入れる結果を返した呼び出しだけを数えます（それ以外では webpqc は
           TypeScript にフォールバックするため）。鍵生成は表にありません。webpqc
-          は常に TypeScript で行います。HQC（<code>@webpqc/hqc</code>）は Web
-          Cryptography API にないため、常に TypeScript で動きます。ネイティブ実装のあるランタイムでも
+          は常に TypeScript で行います。名前が灰色の FN-DSA（<code>@webpqc/fndsa</code>）と
+          HQC（<code>@webpqc/hqc</code>）は、まだ Web Cryptography API
+          にないため、常に TypeScript で動きます。ハイブリッド KEM は webpqc
+          にはありません。ネイティブ実装のあるランタイムでも
           TypeScript と表示されることがあります。webpqc
-          は警告を出すネイティブ実装を使わないためです。‡ webpqc
-          を実行していません。小さい署名向けの SLH-DSA のパラメータセット（<code>s</code>）は
-          TypeScript での署名に時間がかかるため、webpqc
-          が署名をネイティブに委譲するランタイムでだけ実行しています。
+          は警告を出すネイティブ実装を使わないためです。‡ 小さい署名向けの
+          SLH-DSA のパラメータセット（<code>s</code>）では webpqc
+          を実行していません。TypeScript での署名に数秒かかるためで、ワーカーで調査できないブラウザ（ページが止まってしまうため）と、そのランタイムの以前の調査結果がこれに当たります。
         </p>
       </section>
 

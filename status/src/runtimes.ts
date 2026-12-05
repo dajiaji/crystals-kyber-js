@@ -86,8 +86,12 @@ interface Posted {
  */
 type Waiting = Map<string, (posted: Posted) => void>;
 
-/** How long a runtime may take. */
-const TIMEOUT_MS = 600_000;
+/**
+ * How long a runtime may take: on one without a JIT compiler, such as LLRT,
+ * signing with the parameter sets of SLH-DSA for small signatures in
+ * TypeScript takes minutes each.
+ */
+const TIMEOUT_MS = 7_200_000;
 /** How long a result may be, in bytes. */
 const MAX_RESULT = 1 << 24;
 

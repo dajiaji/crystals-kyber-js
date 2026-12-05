@@ -18,13 +18,19 @@ probe checks a result on the conditions of the package, and compares a
 ciphertext and a signature which the package gave with the ones which the native
 implementation gave.
 
-`@webpqc/slhdsa` is not run with the parameter sets for small signatures (`s`)
-on a runtime to which it does not delegate the signing: signing with them takes
-seconds in TypeScript, and minutes on a runtime without a JIT compiler. The page
-shows them as not run. Before a parameter set is run, the probe checks, with a
-fixed test key pair, that the runtime imports the private key and signs with it,
-that the TypeScript implementation accepts the signature, and that the package
-imports the private key to the runtime with its default options.
+`@webpqc/slhdsa` is run with every parameter set. Signing with the ones for
+small signatures (`s`) takes seconds in TypeScript, and minutes on a runtime
+without a JIT compiler: they are signed with fixed test key pairs, as generating
+one takes as long, and may take up to 30 minutes each.
+
+The page probes the browser which opens it in a worker. If it cannot, it probes
+it in its main thread, but without the parameter sets for small signatures,
+which would stop the page for seconds: it shows them as not run, as it does for
+the results of an earlier probe which did not run them.
+
+The page also lists FN-DSA (`@webpqc/fndsa`) and HQC (`@webpqc/hqc`), in gray:
+they are not in the Web Cryptography API yet, so no runtime is asked for them,
+and `@webpqc/*` always runs them in TypeScript, which the probe checks.
 
 The probe is run on:
 
