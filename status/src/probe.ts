@@ -856,7 +856,9 @@ function detectRuntime(): Runtime {
   const g = globalThis as {
     Deno?: { version?: { deno: string } };
     Bun?: { version?: string };
-    process?: { versions?: { node?: string; llrt?: string } };
+    process?: {
+      versions?: { node?: string; llrt?: string; electron?: string };
+    };
     navigator?: { userAgent?: unknown };
     document?: unknown;
   };
@@ -869,6 +871,10 @@ function detectRuntime(): Runtime {
   if (versions?.llrt) return { name: "LLRT", version: versions.llrt };
   if (ua === "Cloudflare-Workers") {
     return { name: "Cloudflare Workers", version: "" };
+  }
+  // Electron which is run as Node.js names both.
+  if (versions?.electron && !g.document) {
+    return { name: "Electron", version: versions.electron };
   }
   if (versions?.node && !g.document) {
     return { name: "Node.js", version: versions.node };

@@ -2,7 +2,7 @@
  * The runtimes which are probed, and how the probe is run on each of them.
  */
 
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -91,17 +91,32 @@ const CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json",
 };
 
-/** Runs the bundle of cli.ts with a command-line runtime. */
-function runCli(command: string, args: string[]): Promise<ProbeResult> {
+/**
+ * Runs the bundle of cli.ts with a command-line runtime, with `env` added to
+ * its environment.
+ */
+function runCli(
+  command: string,
+  args: string[],
+  env: Record<string, string> = {},
+): Promise<ProbeResult> {
   return new Promise((resolve, reject) => {
     execFile(
       command,
       [...args, CLI],
-      { timeout: TIMEOUT_MS, maxBuffer: MAX_RESULT },
+      {
+        timeout: TIMEOUT_MS,
+        maxBuffer: MAX_RESULT,
+        env: { ...process.env, ...env },
+      },
       (error, stdout) => {
         if (error) return reject(error);
         try {
-          resolve(JSON.parse(stdout) as ProbeResult);
+          // The last line: the command of the npm package of Electron says
+          // that it downloads Electron first, when it is run for the first
+          // time.
+          const line = stdout.trimEnd().split("\n").pop() ?? "";
+          resolve(JSON.parse(line) as ProbeResult);
         } catch (e: unknown) {
           reject(e);
         }
@@ -446,11 +461,53 @@ const worker :Workerd.Worker = (
   }
 }
 
+/** The major version of the Node.js at `path`, which its result is named by. */
+function nodeMajor(path: string): string {
+  let version: string;
+  try {
+    version = execFileSync(path, ["--version"], {
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+  } catch (e: unknown) {
+    throw new Error(`Cannot run the Node.js at ${path}`, { cause: e });
+  }
+  const major = /^v(\d+)\./.exec(version)?.[1];
+  if (major === undefined) throw new Error(`${path} is not Node.js`);
+  return major;
+}
+
 /**
- * The runtimes, in the order in which they are probed. `close` stops the
- * server for the browsers, if a browser was probed.
+ * The Node.js to probe, by their major versions, which their results are
+ * named by: the one which runs this tool, and the ones at `paths`. Each has
+ * to be of a major version of its own, as there is one result for each.
  */
-export function targets(): { targets: Target[]; close(): void } {
+function nodesByMajor(paths: string[]): Map<string, string> {
+  const nodes = new Map([
+    [process.versions.node.split(".")[0], process.execPath],
+  ]);
+  for (const path of paths) {
+    const major = nodeMajor(path);
+    const other = nodes.get(major);
+    if (other !== undefined) {
+      throw new Error(
+        `Both ${other} and ${path} are Node.js ${major}: only one Node.js ` +
+          "of a major version is probed.",
+      );
+    }
+    nodes.set(major, path);
+  }
+  return nodes;
+}
+
+/**
+ * The runtimes, in the order in which they are probed. `nodes` are the paths
+ * of the Node.js to probe besides the one which runs this tool. `close` stops
+ * the server for the browsers, if a browser was probed.
+ */
+export function targets(
+  nodes: string[] = [],
+): { targets: Target[]; close(): void } {
   let server: Promise<Server> | undefined;
   const waiting: Waiting = new Map();
   const origin = async () => {
@@ -458,11 +515,17 @@ export function targets(): { targets: Target[]; close(): void } {
     const { port } = (await server).address() as AddressInfo;
     return `http://127.0.0.1:${port}`;
   };
-  const major = process.versions.node.split(".")[0];
   return {
     targets: [
-      // The Node.js which runs this tool.
-      { id: `node-${major}`, run: () => runCli(process.execPath, []) },
+      ...[...nodesByMajor(nodes)].map(([major, path]) => ({
+        id: `node-${major}`,
+        run: () => runCli(path, []),
+      })),
+      // As Node.js, which its main process is, and so without a window.
+      {
+        id: "electron",
+        run: () => runCli("electron", [], { ELECTRON_RUN_AS_NODE: "1" }),
+      },
       { id: "deno", run: () => runCli("deno", ["run"]) },
       { id: "bun", run: () => runCli("bun", []) },
       { id: "llrt", run: () => runCli("llrt", []) },

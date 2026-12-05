@@ -15,3 +15,13 @@ export const SITE: string = join(DIST, "site");
  * only some of the runtimes keeps the results of the others.
  */
 export const RESULTS: string = join(TOOL_ROOT, "results.json");
+/**
+ * The results of the bundle size benchmark (bench/bundle), whose sizes the
+ * page shows.
+ */
+export const BUNDLE_RESULTS: string = join(
+  REPO_ROOT,
+  "bench",
+  "bundle",
+  "results.json",
+);

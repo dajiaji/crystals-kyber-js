@@ -6,6 +6,7 @@
 // Resolved to ./probe.js, the bundle which the browsers are probed with (see
 // build.ts).
 import { GROUPS, runProbe } from "./runner.ts";
+import type { BundleData, BundleRow, Sizes } from "./bundle.ts";
 import type { WorkerMessage } from "./probe-worker.ts";
 import type { Feature, ProbeResult, Status, WebpqcResult } from "./probe.ts";
 
@@ -21,6 +22,11 @@ interface Columns {
   browsers: Column[];
   servers: Column[];
 }
+
+/** The tables of the page: one of the browsers and one of the servers. */
+type Kinds = keyof Columns;
+
+const KINDS: Kinds[] = ["browsers", "servers"];
 
 interface Row {
   label: string;
@@ -43,8 +49,6 @@ const TEXT = {
     probing: "probing…",
     withFlag: "with the flag †",
     probeDate: "The date of the probe",
-    browsers: "Browsers",
-    servers: "Server runtimes",
     feature: "Feature",
     algorithm: "Algorithm",
     on: (feature: string, runtime: string, flags: string | undefined) =>
@@ -58,6 +62,27 @@ const TEXT = {
     partlyNative: "partly native",
     works: "works",
     groups: {} as Record<string, string>,
+    parameterSet: "Parameter set",
+    operation: "Operation",
+    wasm: "liboqs (WASM)",
+    ratio: "webpqc / WASM",
+    nativeOnly: "Web Crypto only",
+    added: "webpqc − Web Crypto",
+    bytes: "bytes",
+    roles: {
+      keygen: "key generation",
+      encap: "encapsulation",
+      decap: "decapsulation",
+      sign: "signing",
+      verify: "verification",
+    } as Record<string, string>,
+    notInWasm: "Not compared: liboqs implements an earlier version of HQC",
+    notNative: "Not measured: not in the Web Cryptography API of Node.js, " +
+      "which checks the bundles",
+    notInApi: "Not in the Web Cryptography API",
+    notInResults: "Not measured in these results",
+    noBundle:
+      "No sizes: the bundle size benchmark has not been run for this page.",
   },
   ja: {
     yes: "✓ yes",
@@ -68,8 +93,6 @@ const TEXT = {
     probing: "調査中…",
     withFlag: "フラグ付き †",
     probeDate: "調査日",
-    browsers: "ブラウザ",
-    servers: "サーバーランタイム",
     feature: "機能",
     algorithm: "アルゴリズム",
     on: (feature: string, runtime: string, flags: string | undefined) =>
@@ -86,6 +109,27 @@ const TEXT = {
       "Hybrid KEMs": "ハイブリッド KEM",
       "Methods": "メソッド",
     } as Record<string, string>,
+    parameterSet: "パラメータセット",
+    operation: "操作",
+    wasm: "liboqs (WASM)",
+    ratio: "webpqc / WASM",
+    nativeOnly: "Web Crypto のみ",
+    added: "webpqc − Web Crypto",
+    bytes: "バイト",
+    roles: {
+      keygen: "鍵生成",
+      encap: "カプセル化",
+      decap: "脱カプセル化",
+      sign: "署名",
+      verify: "検証",
+    } as Record<string, string>,
+    notInWasm: "比較なし: liboqs が実装しているのは HQC の以前の版のため",
+    notNative:
+      "測定なし: バンドルを検証する Node.js の Web Cryptography API にないため",
+    notInApi: "Web Cryptography API にありません",
+    notInResults: "この結果では未測定",
+    noBundle:
+      "サイズなし: このページのためにバンドルサイズのベンチマークが実行されていません。",
   },
 };
 
@@ -109,7 +153,7 @@ const BROWSER_IDS = [
   "servo",
   "ladybird",
 ];
-const SERVER_ORDER = ["node", "deno", "bun", "workerd", "llrt"];
+const SERVER_ORDER = ["node", "electron", "deno", "bun", "workerd", "llrt"];
 const WEBPQC: [group: string, names: string[]][] = [
   ["ML-KEM", ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"]],
   ["ML-DSA", ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]],
@@ -254,40 +298,20 @@ function headerCell(column: Column, index: number): HTMLElement {
   );
 }
 
-function header(table: HTMLElement, cols: Columns, first: string): void {
-  const kinds = el("tr", {}, el("th", { rowspan: "2" }, first));
-  const names = el("tr");
-  const groups: [string, Column[]][] = [
-    [t().browsers, cols.browsers],
-    [t().servers, cols.servers],
-  ];
-  for (const [label, list] of groups) {
-    if (list.length === 0) continue;
-    kinds.append(
-      el("th", { class: "kind", colspan: String(list.length) }, label),
-    );
-    list.forEach((column, i) => {
-      let th = headerCell(column, i);
-      names.append(th);
-      if (column[2] === "you") {
-        onYou.push(() => {
-          const next = headerCell(column, i);
-          th.replaceWith(next);
-          th = next;
-        });
-      }
-    });
-  }
-  table.append(el("thead", {}, kinds, names));
-}
-
-function eachColumn(
-  cols: Columns,
-  fn: (column: Column, classes: string) => void,
-): void {
-  for (const list of [cols.browsers, cols.servers]) {
-    list.forEach((column, i) => fn(column, classesOf(i, column[2])));
-  }
+function header(table: HTMLElement, list: Column[], first: string): void {
+  const names = el("tr", {}, el("th", { scope: "col" }, first));
+  list.forEach((column, i) => {
+    let th = headerCell(column, i);
+    names.append(th);
+    if (column[2] === "you") {
+      onYou.push(() => {
+        const next = headerCell(column, i);
+        th.replaceWith(next);
+        th = next;
+      });
+    }
+  });
+  table.append(el("thead", {}, names));
 }
 
 /** The status of the features of a row, on a runtime. */
@@ -300,8 +324,15 @@ function status(column: Column, features: string[]): Status | undefined {
   return "partial";
 }
 
-function showDetail(row: Row, column: Column, button: HTMLElement): void {
-  for (const b of document.querySelectorAll("[aria-pressed=true]")) {
+function showDetail(
+  row: Row,
+  column: Column,
+  button: HTMLElement,
+  detail: HTMLElement,
+): void {
+  // Each table has its own details: only the cells of this one.
+  const table = button.closest("table") ?? document;
+  for (const b of table.querySelectorAll("td [aria-pressed=true]")) {
     b.setAttribute("aria-pressed", "false");
   }
   button.setAttribute("aria-pressed", "true");
@@ -341,7 +372,7 @@ function showDetail(row: Row, column: Column, button: HTMLElement): void {
       );
     }
   }
-  byId("detail").replaceChildren(el("h3", {}, title), list);
+  detail.replaceChildren(el("h3", {}, title), list);
 }
 
 function groupRow(name: string, width: number): HTMLElement {
@@ -357,7 +388,11 @@ function groupRow(name: string, width: number): HTMLElement {
 }
 
 /** The content of a cell of the table of the native support. */
-function nativeCell(row: Row, column: Column): HTMLElement {
+function nativeCell(
+  row: Row,
+  column: Column,
+  detail: HTMLElement,
+): HTMLElement {
   const value = status(column, row.features);
   if (value === undefined) {
     return el("span", { class: "cell unknown" }, "…");
@@ -367,24 +402,29 @@ function nativeCell(row: Row, column: Column): HTMLElement {
     { type: "button", "aria-pressed": "false" },
     el("span", { class: `cell ${value}` }, t()[value]),
   );
-  button.addEventListener("click", () => showDetail(row, column, button));
+  button.addEventListener(
+    "click",
+    () => showDetail(row, column, button, detail),
+  );
   return button;
 }
 
-function renderNative(cols: Columns): void {
-  const table = byId("native");
+function renderNative(kind: Kinds, list: Column[]): void {
+  const table = byId(`native-${kind}`);
+  const detail = byId(`detail-${kind}`);
   table.replaceChildren();
-  header(table, cols, t().feature);
+  header(table, list, t().feature);
   const body = el("tbody");
-  const width = 1 + cols.browsers.length + cols.servers.length;
+  const width = 1 + list.length;
   for (const group of ROWS) {
     body.append(groupRow(group.name, width));
     for (const row of group.rows) {
       const tr = el("tr", {}, el("th", { scope: "row" }, row.label));
-      eachColumn(cols, (column, classes) => {
-        const td = el("td", { class: classes }, nativeCell(row, column));
+      list.forEach((column, i) => {
+        const cell = () => nativeCell(row, column, detail);
+        const td = el("td", { class: classesOf(i, column[2]) }, cell());
         if (column[2] === "you") {
-          onYou.push(() => td.replaceChildren(nativeCell(row, column)));
+          onYou.push(() => td.replaceChildren(cell()));
         }
         tr.append(td);
       });
@@ -420,17 +460,18 @@ function webpqcCell(r: WebpqcResult): HTMLElement {
   return el("span", { class: "cell unknown" }, t().works);
 }
 
-function renderWebpqc(cols: Columns): void {
-  const table = byId("webpqc");
+function renderWebpqc(kind: Kinds, list: Column[]): void {
+  const table = byId(`webpqc-${kind}`);
   table.replaceChildren();
-  header(table, cols, t().algorithm);
+  header(table, list, t().algorithm);
   const body = el("tbody");
-  const width = 1 + cols.browsers.length + cols.servers.length;
+  const width = 1 + list.length;
   for (const [group, names] of WEBPQC) {
     body.append(groupRow(group, width));
     for (const name of names) {
       const tr = el("tr", {}, el("th", { scope: "row" }, name));
-      eachColumn(cols, (column, classes) => {
+      list.forEach((column, i) => {
+        const classes = classesOf(i, column[2]);
         const content = () => {
           const data = column[1];
           const r = data?.webpqc[name];
@@ -450,22 +491,186 @@ function renderWebpqc(cols: Columns): void {
   table.append(body);
 }
 
+/** The groups of the table of the sizes, by the prefix of the suite. */
+const BUNDLE_GROUPS: [prefix: string, name: string][] = [
+  ["mlkem", "ML-KEM"],
+  ["mldsa", "ML-DSA"],
+  ["slhdsa", "SLH-DSA"],
+  ["fndsa", "FN-DSA"],
+  ["hqc", "HQC"],
+];
+
+type Compression = keyof Sizes;
+
+const bytes = (n: number) => n.toLocaleString("en-US");
+
+function renderBundle(data: BundleData | undefined, by: Compression): void {
+  const table = byId("bundle-sizes");
+  if (data === undefined) {
+    table.replaceChildren(
+      el("tbody", {}, el("tr", {}, el("td", { class: "plain" }, t().noBundle))),
+    );
+    return;
+  }
+  table.replaceChildren(
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        el("th", { scope: "col" }, t().parameterSet),
+        el("th", { scope: "col", class: "first role" }, t().operation),
+        el(
+          "th",
+          { scope: "col", class: "num" },
+          "webpqc",
+          el("small", {}, t().bytes),
+        ),
+        el(
+          "th",
+          { scope: "col", class: "num first" },
+          t().nativeOnly,
+          el("small", {}, t().bytes),
+        ),
+        el(
+          "th",
+          { scope: "col", class: "num" },
+          t().added,
+          el("small", {}, t().bytes),
+        ),
+        el(
+          "th",
+          { scope: "col", class: "num first" },
+          t().wasm,
+          el("small", {}, t().bytes),
+        ),
+        el("th", { scope: "col", class: "num" }, t().ratio),
+      ),
+    ),
+  );
+  const body = el("tbody");
+  for (const [prefix, name] of BUNDLE_GROUPS) {
+    const rows = data.rows.filter((r) => r.id.startsWith(prefix));
+    if (rows.length === 0) continue;
+    body.append(groupRow(name, 7));
+    // The rows of a parameter set, in the order of the benchmark.
+    const sets = new Map<string, BundleRow[]>();
+    for (const row of rows) {
+      sets.set(row.label, [...(sets.get(row.label) ?? []), row]);
+    }
+    for (const [label, list] of sets) {
+      list.forEach((row, i) => {
+        const tr = el("tr", { class: i === 0 ? "set" : undefined });
+        if (i === 0) {
+          tr.append(
+            el(
+              "th",
+              { scope: "rowgroup", rowspan: String(list.length) },
+              label,
+            ),
+          );
+        }
+        const webpqc = row.webpqc[by];
+        const wasm = row.wasm?.[by];
+        const native = row.native?.[by];
+        // SLH-DSA is in the API, but not in Node.js. ML-KEM and ML-DSA are
+        // measured, but not in the results of an earlier benchmark.
+        const notNative = prefix === "slhdsa"
+          ? t().notNative
+          : prefix === "mlkem" || prefix === "mldsa"
+          ? t().notInResults
+          : t().notInApi;
+        const none = (title: string, first = false) =>
+          el("td", { class: `num muted${first ? " first" : ""}`, title }, "—");
+        tr.append(
+          el("td", { class: "first role" }, t().roles[row.role] ?? row.role),
+          el("td", { class: "num strong" }, bytes(webpqc)),
+          native === undefined
+            ? none(notNative, true)
+            : el("td", { class: "num first" }, bytes(native)),
+          native === undefined
+            ? none(notNative)
+            : el("td", { class: "num added" }, `+${bytes(webpqc - native)}`),
+          wasm === undefined
+            ? none(t().notInWasm, true)
+            : el("td", { class: "num first" }, bytes(wasm)),
+          wasm === undefined
+            ? none(t().notInWasm)
+            : el("td", { class: "num" }, `${(webpqc / wasm).toFixed(2)}×`),
+        );
+        body.append(tr);
+      });
+    }
+  }
+  table.append(body);
+}
+
+const bundleData = await load<BundleData>("./bundle.json");
+let compression: Compression = "gzip";
+const switches = [
+  ...document.querySelectorAll<HTMLButtonElement>("[data-compression]"),
+];
+function renderBundleTab(): void {
+  for (const button of switches) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.compression === compression),
+    );
+  }
+  renderBundle(bundleData, compression);
+  // What is said of the results, which there may not be.
+  for (const node of document.querySelectorAll<HTMLElement>("[data-bundle]")) {
+    node.hidden = bundleData === undefined;
+  }
+  for (
+    const node of document.querySelectorAll<HTMLElement>(
+      "[data-bundle-verified]",
+    )
+  ) {
+    node.hidden = bundleData === undefined ||
+      String(bundleData.verified) !== node.dataset.bundleVerified;
+  }
+  if (bundleData === undefined) return;
+  for (
+    const node of document.querySelectorAll<HTMLElement>("[data-bundle-field]")
+  ) {
+    const field = node.dataset.bundleField as keyof BundleData;
+    node.textContent = String(bundleData[field]);
+  }
+}
+for (const button of switches) {
+  button.addEventListener("click", () => {
+    compression = button.dataset.compression as Compression;
+    renderBundleTab();
+  });
+}
+renderBundleTab();
+
 const results = await load<{ runtimes: Record<string, ProbeResult> }>(
   "./results.json",
 );
 const cols = columns(results?.runtimes ?? {}, undefined);
-renderWebpqc(cols);
-renderNative(cols);
+
+function render(): void {
+  for (const kind of KINDS) {
+    renderNative(kind, cols[kind]);
+    renderWebpqc(kind, cols[kind]);
+  }
+}
+render();
 
 // The tables again in the other language. The details are cleared, as they
 // were in the previous one.
-const detail = byId("detail");
-const placeholder = [...detail.childNodes];
+const placeholders = KINDS.map((kind) => {
+  const detail = byId(`detail-${kind}`);
+  return [detail, [...detail.childNodes]] as const;
+});
 document.addEventListener("langchange", () => {
   onYou.length = 0;
-  renderWebpqc(cols);
-  renderNative(cols);
-  detail.replaceChildren(...placeholder);
+  render();
+  renderBundleTab();
+  for (const [detail, nodes] of placeholders) detail.replaceChildren(...nodes);
 });
 
 /**

@@ -39,6 +39,7 @@ export interface Meta {
 const OTHERS = [
   { id: "@noble/post-quantum", name: "noble" },
   { id: "@oqs/liboqs-js", name: "liboqs" },
+  { id: "webcrypto", name: "Web Crypto" },
 ] as const satisfies readonly { id: LibId; name: string }[];
 
 /** Shown where a library does not implement the algorithm. */
@@ -119,6 +120,9 @@ export function toMarkdown(
     `- liboqs: \`@oqs/liboqs-js@${meta.liboqsVersion}\` (liboqs compiled to ` +
     "WebAssembly); its sizes include the WebAssembly binary, which the " +
     "module of each algorithm embeds",
+    "- Web Crypto: no library, the Web Cryptography API of the runtime " +
+    "alone (ML-KEM and ML-DSA): what an application which needs no " +
+    "fallback bundles",
     "- `sideEffects: false` is honored for all packages",
     meta.verified
       ? "- bundles verified by cross-library key derivation, encap/decap and " +
@@ -126,10 +130,12 @@ export function toMarkdown(
         "keygen bundle generates one, which all the libraries must be able to use)"
       : "- **bundles NOT verified** (`--no-verify`)",
     "- sizes in bytes (min / gzip -9 / brotli -11); ratios (vs noble, " +
-    "vs liboqs) = @webpqc / the other library",
+    "vs liboqs, vs Web Crypto) = @webpqc / the other",
     ...(missing.length > 0
       ? [
-        `- \`${NONE}\`: not implemented by ${enumerate(missing)}${
+        `- \`${NONE}\`: not implemented by, or not measured with, ${
+          enumerate(missing)
+        }${
           meta.verified && webpqcOnly
             ? "; the bundles of an algorithm which only @webpqc implements " +
               "are verified within @webpqc only"

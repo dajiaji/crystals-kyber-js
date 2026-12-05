@@ -13,6 +13,13 @@
  * - `liboqs`: `@oqs/liboqs-js`, liboqs compiled to WebAssembly, as in
  *   bench/perf. Each algorithm is a module of its own, which has the
  *   WebAssembly binary.
+ * - `webcrypto`: no library, but the Web Cryptography API of the runtime
+ *   only: the name of the algorithm in it. The applications show what an
+ *   application which needs no fallback would bundle, so the difference to
+ *   `@webpqc` is what its TypeScript implementation costs. Only ML-KEM and
+ *   ML-DSA, which `@webpqc` delegates to it on Node.js, and which the runtime
+ *   which verifies the bundles has to have. SLH-DSA is in the API as well,
+ *   but not in Node.js.
  *
  * Neither of the other two implements the version of HQC which `@webpqc/hqc`
  * does (HQC specifications v5.1): `@noble/post-quantum` has no HQC, and
@@ -60,6 +67,8 @@ export interface Suite {
   readonly noble?: Import;
   /** Absent if `@oqs/liboqs-js` does not implement the algorithm. */
   readonly liboqs?: Import;
+  /** The name of the algorithm in the Web Cryptography API, if measured. */
+  readonly webcrypto?: string;
 }
 
 const WEBPQC_ML_KEM = "@webpqc/mlkem";
@@ -179,6 +188,7 @@ export const SUITES: readonly Suite[] = [
     webpqc: mlKem(512),
     noble: [NOBLE_ML_KEM, "ml_kem512"],
     liboqs: [LIBOQS_KEM, "createMLKEM512"],
+    webcrypto: "ML-KEM-512",
   },
   {
     id: "mlkem768",
@@ -189,6 +199,7 @@ export const SUITES: readonly Suite[] = [
     webpqc: mlKem(768),
     noble: [NOBLE_ML_KEM, "ml_kem768"],
     liboqs: [LIBOQS_KEM, "createMLKEM768"],
+    webcrypto: "ML-KEM-768",
   },
   {
     id: "mlkem1024",
@@ -199,6 +210,7 @@ export const SUITES: readonly Suite[] = [
     webpqc: mlKem(1024),
     noble: [NOBLE_ML_KEM, "ml_kem1024"],
     liboqs: [LIBOQS_KEM, "createMLKEM1024"],
+    webcrypto: "ML-KEM-1024",
   },
   {
     id: "mldsa44",
@@ -209,6 +221,7 @@ export const SUITES: readonly Suite[] = [
     webpqc: mlDsa(44),
     noble: [NOBLE_ML_DSA, "ml_dsa44"],
     liboqs: [LIBOQS_SIG, "createMLDSA44"],
+    webcrypto: "ML-DSA-44",
   },
   {
     id: "mldsa65",
@@ -219,6 +232,7 @@ export const SUITES: readonly Suite[] = [
     webpqc: mlDsa(65),
     noble: [NOBLE_ML_DSA, "ml_dsa65"],
     liboqs: [LIBOQS_SIG, "createMLDSA65"],
+    webcrypto: "ML-DSA-65",
   },
   {
     id: "mldsa87",
@@ -229,6 +243,7 @@ export const SUITES: readonly Suite[] = [
     webpqc: mlDsa(87),
     noble: [NOBLE_ML_DSA, "ml_dsa87"],
     liboqs: [LIBOQS_SIG, "createMLDSA87"],
+    webcrypto: "ML-DSA-87",
   },
   {
     id: "hqc1",

@@ -265,11 +265,42 @@ jobs:
           # Without a display, as the probe is run.
           QT_QPA_PLATFORM=offscreen "${RUNNER_TEMP}/squashfs-root/usr/bin/ladybird" --version
           echo "${RUNNER_TEMP}/squashfs-root/usr/bin" >> "$GITHUB_PATH"
+      - name: Install the latest Electron
+        # The latest release of its package of npm, which downloads Electron
+        # when it is run for the first time, and checks it against the digests
+        # which the package has. Electron is left out of the page if this
+        # fails.
+        continue-on-error: true
+        run: |
+          npm install --prefix "${RUNNER_TEMP}/electron" electron
+          # The libraries which Electron is linked with.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+          # As Node.js, as the probe is run: without a display.
+          ELECTRON_RUN_AS_NODE=1 "${RUNNER_TEMP}/electron/node_modules/.bin/electron" -p process.versions.electron
+          # Electron itself, which the command above has downloaded.
+          echo "${RUNNER_TEMP}/electron/node_modules/electron/dist" >> "$GITHUB_PATH"
+      # Node.js 22 does not run the tool, which is given its path to probe it.
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22.x
+      - name: Find Node.js 22
+        run: echo "NODE_22=$(command -v node)" >> "$GITHUB_ENV"
       # The tool is TypeScript which Node.js (>= 24) runs directly. It bundles
       # the packages from the sources, and probes the Node.js which runs it.
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: 24.x
+      # The sizes of the bundles, which the status page shows: webpqc and
+      # liboqs compiled to WebAssembly, with esbuild. The page shows no sizes
+      # if this fails.
+      - name: Measure the sizes of the bundles
+        continue-on-error: true
+        working-directory: ./bench/bundle
+        run: |
+          npm ci
+          node --disable-warning=ExperimentalWarning src/main.ts --bundler esbuild --json results.json
       # The result of Safari, to which the tool adds those of the other
       # runtimes. Safari is left out of the page if there is none.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -294,7 +325,7 @@ jobs:
           done
           npm run typecheck
           status=0
-          node --disable-warning=ExperimentalWarning src/main.ts || status=$?
+          node --disable-warning=ExperimentalWarning src/main.ts --node "${NODE_22}" || status=$?
           if [ "$status" -eq 2 ]; then
             echo "::warning::A runtime could not be probed."
           elif [ "$status" -ne 0 ]; then

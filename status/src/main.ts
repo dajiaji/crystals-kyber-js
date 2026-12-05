@@ -3,18 +3,21 @@
  * Cryptography API, and probes the runtimes which are installed for it.
  *
  * The probe (probe.ts) is bundled with `@webpqc/*` (repository sources), and
- * run on Node.js, Deno, Bun, LLRT, Cloudflare Workers (workerd), the browsers
- * of Playwright, Chrome, Edge, Safari, Servo and Ladybird. The results are
- * written to results.json, and the page which shows them to dist/site.
+ * run on Node.js, Electron, Deno, Bun, LLRT, Cloudflare Workers (workerd), the
+ * browsers of Playwright, Chrome, Edge, Safari, Servo and Ladybird. The
+ * results are written to results.json, and the page which shows them to
+ * dist/site. The page also shows the sizes of the bundles which the bundle
+ * size benchmark (bench/bundle) measured, if it has been run.
  */
 
 import { execFileSync } from "node:child_process";
 import { copyFile, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { build } from "./build.ts";
-import { DIST, REPO_ROOT, RESULTS, SITE } from "./paths.ts";
+import { writeBundleData } from "./bundle.ts";
+import { BUNDLE_RESULTS, DIST, REPO_ROOT, RESULTS, SITE } from "./paths.ts";
 import type { ProbeResult } from "./probe.ts";
 import { targets } from "./runtimes.ts";
 import type { Target } from "./runtimes.ts";
@@ -23,10 +26,15 @@ const USAGE = `Usage: node src/main.ts [options]
 
 Options:
   --only <id>     Only probe the given runtime; repeatable
-                  (node | deno | bun | llrt | workerd | chrome | edge |
-                  chromium | firefox | webkit | safari | servo | ladybird).
-                  The results of the others are kept.
+                  (node | electron | deno | bun | llrt | workerd | chrome |
+                  edge | chromium | firefox | webkit | safari | servo |
+                  ladybird). The results of the others are kept.
+  --node <path>   Also probe the Node.js at <path>, of another major version
+                  than the one which runs this tool; repeatable
   --build-only    Build the page with the results which exist, without probing
+  --bundle <path> The results of the bundle size benchmark, which the page
+                  shows (default: bench/bundle/results.json); the page shows
+                  no sizes if there are none
   -h, --help      Show this help
 
 Exit status: 0 on success, 2 if the page was built but a runtime could not be
@@ -119,7 +127,9 @@ async function main(): Promise<number> {
   const { values } = parseArgs({
     options: {
       only: { type: "string", multiple: true },
+      node: { type: "string", multiple: true },
       "build-only": { type: "boolean", default: false },
+      bundle: { type: "string", default: BUNDLE_RESULTS },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -129,7 +139,12 @@ async function main(): Promise<number> {
   }
   const only = values.only?.flatMap((v) => v.split(","));
   try {
-    return await collect(only, values["build-only"]);
+    return await collect(
+      only,
+      values.node ?? [],
+      values["build-only"],
+      resolve(values.bundle),
+    );
   } catch (e: unknown) {
     // No page is left which lacks a part, and could be published.
     await rm(DIST, { recursive: true, force: true });
@@ -137,24 +152,33 @@ async function main(): Promise<number> {
   }
 }
 
-/** Builds the page, after probing the runtimes unless `buildOnly`. */
+/**
+ * Builds the page, after probing the runtimes unless `buildOnly`. `nodes` are
+ * the paths of the Node.js to probe besides the one which runs this tool,
+ * and `bundle` the results of the bundle size benchmark.
+ */
 async function collect(
   only: string[] | undefined,
+  nodes: string[],
   buildOnly: boolean,
+  bundle: string,
 ): Promise<number> {
   // Before the build, which takes longer.
   const results = await readResults();
+  // The paths are looked at only if Node.js is to be probed.
+  const node = only === undefined ||
+    only.some((id) => id.split("-")[0] === "node");
+  const probed = buildOnly ? undefined : targets(node ? nodes : []);
 
   syncSha3();
   await build();
 
   let failed = false;
-  if (!buildOnly) {
-    const { targets: all, close } = targets();
+  if (probed) {
     try {
-      failed = await probeAll(all, only, results);
+      failed = await probeAll(probed.targets, only, results);
     } finally {
-      close();
+      probed.close();
     }
     await writeResults({ runtimes: results.runtimes });
   }
@@ -165,6 +189,11 @@ async function collect(
     // No runtime has been probed yet: the page shows only the browser which
     // opens it.
     if (!isNotFound(e)) throw e;
+  }
+  if (!await writeBundleData(bundle, join(SITE, "bundle.json"))) {
+    console.log(
+      `No sizes of bundles: ${relative(process.cwd(), bundle)} does not exist`,
+    );
   }
   console.log(`\nThe page is in ${relative(process.cwd(), SITE) || "."}`);
   return failed ? EXIT_NOT_PROBED : 0;
@@ -181,8 +210,8 @@ async function probeAll(
 ): Promise<boolean> {
   let failed = false;
   for (const { id, run } of all) {
-    // `node` selects the Node.js which runs this tool, and `workerd` both of
-    // its configurations.
+    // `node` selects every Node.js, and `workerd` both of its
+    // configurations.
     if (
       only !== undefined && !only.includes(id) &&
       !only.includes(id.split("-")[0])
