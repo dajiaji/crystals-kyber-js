@@ -16,15 +16,15 @@ import type { AkpAlgorithm, AkpPrivateJwk, AkpPublicJwk } from "./types.ts";
  * @example
  *
  * ```ts
- * import { ML_DSA_65, publicKeyToJwk } from "@webpqc/jose";
+ * import { ML_DSA_65, exportPublicJwk } from "@webpqc/jose";
  * import { generateMlDsa65KeyPair } from "@webpqc/mldsa";
  *
  * const [pk, _sk] = await generateMlDsa65KeyPair();
- * const jwk = publicKeyToJwk(ML_DSA_65, pk);
+ * const jwk = exportPublicJwk(ML_DSA_65, pk);
  * // { kty: "AKP", alg: "ML-DSA-65", pub: "..." }
  * ```
  */
-export function publicKeyToJwk<A extends string>(
+export function exportPublicJwk<A extends string>(
   alg: AkpAlgorithm<A>,
   publicKey: Uint8Array,
 ): AkpPublicJwk<A> {
@@ -57,15 +57,15 @@ export function publicKeyToJwk<A extends string>(
  * @example
  *
  * ```ts
- * import { keyPairToJwk, ML_DSA_65 } from "@webpqc/jose";
+ * import { exportPrivateJwk, ML_DSA_65 } from "@webpqc/jose";
  * import { generateMlDsa65KeyPair } from "@webpqc/mldsa";
  *
  * const [pk, sk] = await generateMlDsa65KeyPair();
- * const jwk = keyPairToJwk(ML_DSA_65, pk, sk);
+ * const jwk = exportPrivateJwk(ML_DSA_65, pk, sk);
  * // { kty: "AKP", alg: "ML-DSA-65", pub: "...", priv: "..." }
  * ```
  */
-export function keyPairToJwk<A extends string>(
+export function exportPrivateJwk<A extends string>(
   alg: AkpAlgorithm<A>,
   publicKey: Uint8Array,
   privateKey: Uint8Array,

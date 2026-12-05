@@ -79,31 +79,31 @@ const ENTRIES: Entry[] = [
     maxSize: 90,
   },
   {
-    name: "publicKeyFromJwk",
+    name: "importPublicJwk",
     parts: JWK_READER,
     algorithms: ["ML-DSA-65"],
     maxSize: 1250,
   },
   {
-    name: "privateKeyFromJwk",
+    name: "importPrivateJwk",
     parts: JWK_READER,
     algorithms: ["ML-DSA-65"],
     maxSize: 1200,
   },
   {
-    name: "publicKeyToJwk",
+    name: "exportPublicJwk",
     parts: JWK_WRITER,
     algorithms: ["ML-DSA-65"],
     maxSize: 980,
   },
   {
-    name: "keyPairToJwk",
+    name: "exportPrivateJwk",
     parts: JWK_WRITER,
     algorithms: ["ML-DSA-65"],
     maxSize: 1030,
   },
   {
-    name: "jwkThumbprint",
+    name: "calculateJwkThumbprint",
     parts: [...JWK_WRITER, "thumbprint"],
     algorithms: ["ML-DSA-65"],
     maxSize: 1400,
@@ -130,14 +130,14 @@ const ENTRIES: Entry[] = [
     maxSize: 1040,
   },
   {
-    // privateKeyFromJwk and signJws: the algorithm is the one of the JWK.
+    // importPrivateJwk and signJws: the algorithm is the one of the JWK.
     name: "jwsSigner",
     parts: [...new Set([...JWK_READER, ...JWS_SIGNER])],
     algorithms: ["ML-DSA-65"],
     maxSize: 2680,
   },
   {
-    // decodeJwsHeader, publicKeyFromJwk and verifyJws, which share what
+    // decodeJwsHeader, importPublicJwk and verifyJws, which share what
     // decodes.
     name: "jwsVerifier",
     parts: [...new Set([...JWK_READER, ...JWS_VERIFIER])],

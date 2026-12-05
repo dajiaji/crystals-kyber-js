@@ -57,12 +57,12 @@ The functions take an algorithm, such as `ML_DSA_65`, and the keys as
 
 ```ts
 import {
-  jwkThumbprint,
-  keyPairToJwk,
+  calculateJwkThumbprint,
+  exportPrivateJwk,
+  exportPublicJwk,
+  importPrivateJwk,
+  importPublicJwk,
   ML_DSA_65,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
 } from "@webpqc/jose";
 import {
   createMlDsa65Signer,
@@ -75,17 +75,17 @@ const [pk, sk] = await generateMlDsa65KeyPair();
 
 // The key pair as a JWK, to store it:
 // { kty: "AKP", alg: "ML-DSA-65", pub: "...", priv: "..." }
-const privateJwk = keyPairToJwk(ML_DSA_65, pk, sk);
+const privateJwk = exportPrivateJwk(ML_DSA_65, pk, sk);
 
 // The public key as a JWK, to publish it, with its JWK Thumbprint as "kid":
 // { kty: "AKP", alg: "ML-DSA-65", pub: "...", kid: "..." }
 const publicJwk = {
-  ...publicKeyToJwk(ML_DSA_65, pk),
-  kid: await jwkThumbprint(ML_DSA_65, pk),
+  ...exportPublicJwk(ML_DSA_65, pk),
+  kid: await calculateJwkThumbprint(ML_DSA_65, pk),
 };
 
 // A signer takes the private key out of the JWK of the key pair.
-const seed = privateKeyFromJwk(ML_DSA_65, privateJwk);
+const seed = importPrivateJwk(ML_DSA_65, privateJwk);
 const signer = await createMlDsa65Signer(seed);
 const msg = new TextEncoder().encode("hello world");
 const sig = await signer.sign(msg);
@@ -93,7 +93,7 @@ signer.destroy();
 
 // A verifier takes the public key out of the JWK of the public key.
 const verifier = await createMlDsa65Verifier(
-  publicKeyFromJwk(ML_DSA_65, publicJwk),
+  importPublicJwk(ML_DSA_65, publicJwk),
 );
 const ok = await verifier.verify(sig, msg);
 // ok === true
@@ -110,13 +110,13 @@ algorithm as `alg`, which is "alg" of the JWS.
 
 ```ts
 import {
+  calculateJwkThumbprint,
   decodeJwsHeader,
-  jwkThumbprint,
-  keyPairToJwk,
+  exportPrivateJwk,
+  exportPublicJwk,
+  importPrivateJwk,
+  importPublicJwk,
   ML_DSA_65,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
   signJws,
   verifyJws,
 } from "@webpqc/jose";
@@ -127,14 +127,14 @@ import {
 } from "@webpqc/mldsa";
 
 const [pk, sk] = await generateMlDsa65KeyPair();
-const kid = await jwkThumbprint(ML_DSA_65, pk);
-const privateJwk = keyPairToJwk(ML_DSA_65, pk, sk);
-const publicJwk = { ...publicKeyToJwk(ML_DSA_65, pk), kid };
+const kid = await calculateJwkThumbprint(ML_DSA_65, pk);
+const privateJwk = exportPrivateJwk(ML_DSA_65, pk, sk);
+const publicJwk = { ...exportPublicJwk(ML_DSA_65, pk), kid };
 
 // Sign a payload with the private key of the JWK. The header of the JWS has
 // "alg" of the signer, and what the option `header` has: here, "kid".
 const signer = await createMlDsa65Signer(
-  privateKeyFromJwk(ML_DSA_65, privateJwk),
+  importPrivateJwk(ML_DSA_65, privateJwk),
 );
 // signer.alg === "ML-DSA-65"
 const jws = await signJws(signer, new TextEncoder().encode("hello world"), {
@@ -150,7 +150,7 @@ const unverified = decodeJwsHeader(jws);
 // Verify the JWS with the public key of the JWK. It has to be a JWS of the
 // algorithm of the verifier.
 const verifier = await createMlDsa65Verifier(
-  publicKeyFromJwk(ML_DSA_65, publicJwk),
+  importPublicJwk(ML_DSA_65, publicJwk),
 );
 const { header, payload } = await verifyJws(verifier, jws);
 // header: { alg: "ML-DSA-65", kid: "..." }
@@ -194,24 +194,24 @@ versions after 0.1.0.
 
 ## API
 
-| Function                                   | Description                                                |
-| ------------------------------------------ | ---------------------------------------------------------- |
-| `publicKeyToJwk(alg, publicKey)`           | Represents a public key as a JWK: `{ kty, alg, pub }`.     |
-| `keyPairToJwk(alg, publicKey, privateKey)` | Represents a key pair as a JWK: `{ kty, alg, pub, priv }`. |
-| `publicKeyFromJwk(alg, jwk)`               | Takes the public key out of a JWK which is a public key.   |
-| `privateKeyFromJwk(alg, jwk)`              | Takes the private key out of a JWK which has it.           |
-| `jwkThumbprint(alg, publicKey, opts?)`     | Resolves to the JWK Thumbprint of a public key.            |
-| `signJws(signer, payload, opts?)`          | Resolves to the JWS of a payload, which the signer signs.  |
-| `verifyJws(verifier, jws)`                 | Resolves to the header and the payload of a JWS, verified. |
-| `decodeJwsHeader(jws)`                     | Decodes the header of a JWS, without verifying the JWS.    |
+| Function                                        | Description                                                |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| `exportPublicJwk(alg, publicKey)`               | Represents a public key as a JWK: `{ kty, alg, pub }`.     |
+| `exportPrivateJwk(alg, publicKey, privateKey)`  | Represents a key pair as a JWK: `{ kty, alg, pub, priv }`. |
+| `importPublicJwk(alg, jwk)`                     | Takes the public key out of a JWK which is a public key.   |
+| `importPrivateJwk(alg, jwk)`                    | Takes the private key out of a JWK which has it.           |
+| `calculateJwkThumbprint(alg, publicKey, opts?)` | Resolves to the JWK Thumbprint of a public key.            |
+| `signJws(signer, payload, opts?)`               | Resolves to the JWS of a payload, which the signer signs.  |
+| `verifyJws(verifier, jws)`                      | Resolves to the header and the payload of a JWS, verified. |
+| `decodeJwsHeader(jws)`                          | Decodes the header of a JWS, without verifying the JWS.    |
 
-They throw `JoseError` for an invalid argument. `jwkThumbprint` returns a
-promise, as it uses the Web Cryptography API for the hash function: SHA-256, or
-the one of the option `hash` ("SHA-384" or "SHA-512"). In a browser, the Web
+They throw `JoseError` for an invalid argument. `calculateJwkThumbprint` returns
+a promise, as it uses the Web Cryptography API for the hash function: SHA-256,
+or the one of the option `hash` ("SHA-384" or "SHA-512"). In a browser, the Web
 Cryptography API is available only in a secure context (HTTPS or localhost), so
-`jwkThumbprint` does not work on a page which is served over HTTP, unlike the
-other functions. `signJws` and `verifyJws` return a promise as well, as a signer
-and a verifier may.
+`calculateJwkThumbprint` does not work on a page which is served over HTTP,
+unlike the other functions. `signJws` and `verifyJws` return a promise as well,
+as a signer and a verifier may.
 
 ### Algorithms
 
@@ -250,7 +250,7 @@ have, or another value of "alg" for the same keys, is therefore a plain object
 of the type `AkpAlgorithm`:
 
 ```ts
-import { type AkpAlgorithm, publicKeyToJwk } from "@webpqc/jose";
+import { type AkpAlgorithm, exportPublicJwk } from "@webpqc/jose";
 
 const SLH_DSA_SHA2_128S: AkpAlgorithm<"SLH-DSA-SHA2-128s"> = {
   alg: "SLH-DSA-SHA2-128s",
@@ -258,7 +258,7 @@ const SLH_DSA_SHA2_128S: AkpAlgorithm<"SLH-DSA-SHA2-128s"> = {
   privSize: 64,
 };
 
-const jwk = publicKeyToJwk(SLH_DSA_SHA2_128S, new Uint8Array(32));
+const jwk = exportPublicJwk(SLH_DSA_SHA2_128S, new Uint8Array(32));
 // { kty: "AKP", alg: "SLH-DSA-SHA2-128s", pub: "AAAA...AAA" }
 ```
 
@@ -277,7 +277,7 @@ algorithm.
 
 ### What is checked
 
-`publicKeyFromJwk` and `privateKeyFromJwk` take a JWK from anywhere, e.g. the
+`importPublicJwk` and `importPrivateJwk` take a JWK from anywhere, e.g. the
 result of `JSON.parse`, and check that:
 
 - "kty" is "AKP", and "alg", which is required for the key type, is the one of
@@ -287,7 +287,7 @@ result of `JSON.parse`, and check that:
   algorithm encode to, in base64url with no padding and no character out of the
   alphabet, and with no bit set which is not a part of the key: each key has one
   encoding alone. A string of another length is rejected without being decoded.
-- A public key has no "priv": `publicKeyFromJwk` rejects a JWK which has it.
+- A public key has no "priv": `importPublicJwk` rejects a JWK which has it.
 
 They do not check:
 
@@ -295,19 +295,19 @@ They do not check:
 - The keys themselves, which is left to what uses them: `createMlDsa65Verifier`
   rejects a public key which is not valid, for example.
 - That "pub" is the public key of "priv", which only the algorithm itself can
-  tell. This is why `privateKeyFromJwk` checks "pub" as above, as the key type
+  tell. This is why `importPrivateJwk` checks "pub" as above, as the key type
   requires it, but returns the private key alone: a public key which is not the
   one of the private key is of no use, or worse (RFC 9964, Section 7.4). The
   public key of a private key is the one which the algorithm derives from it,
   e.g. with `deriveMlDsa65KeyPair`. Compare it with "pub" to reject such a JWK,
   as the Web Cryptography API does.
 
-`publicKeyToJwk`, `keyPairToJwk` and `jwkThumbprint` check that a key is a
-`Uint8Array` of the size of the algorithm. `keyPairToJwk` does not check that
-the keys are of one key pair either. `jwkThumbprint` also rejects another hash
-function than the three above, and an algorithm whose "alg" has a character
-which JSON escapes (a quotation mark, a backslash or a control character), as
-RFC 7638 does not define the thumbprint of such a JWK.
+`exportPublicJwk`, `exportPrivateJwk` and `calculateJwkThumbprint` check that a
+key is a `Uint8Array` of the size of the algorithm. `exportPrivateJwk` does not
+check that the keys are of one key pair either. `calculateJwkThumbprint` also
+rejects another hash function than the three above, and an algorithm whose "alg"
+has a character which JSON escapes (a quotation mark, a backslash or a control
+character), as RFC 7638 does not define the thumbprint of such a JWK.
 
 A key is encoded and decoded without a table and without a branch on its value,
 so that neither a memory access nor a jump depends on a private key.
@@ -361,21 +361,21 @@ sizes of an application which uses one function, with `ML_DSA_65` where it takes
 an algorithm, bundled and minified with esbuild
 (`--bundle --format=esm --minify`), and then compressed with `gzip -9`:
 
-| Application uses                                      | Minified (bytes) | Gzipped (bytes) |
-| ----------------------------------------------------- | ---------------- | --------------- |
-| `publicKeyFromJwk`                                    | 1,179            | 676             |
-| `privateKeyFromJwk`                                   | 1,130            | 655             |
-| `publicKeyToJwk`                                      | 856              | 563             |
-| `keyPairToJwk`                                        | 896              | 580             |
-| `jwkThumbprint`                                       | 1,237            | 740             |
-| `signJws`                                             | 1,381            | 769             |
-| `verifyJws`                                           | 1,493            | 819             |
-| `decodeJwsHeader`                                     | 901              | 574             |
-| `privateKeyFromJwk` and `signJws`                     | 2,386            | 1,161           |
-| `decodeJwsHeader`, `publicKeyFromJwk` and `verifyJws` | 2,107            | 1,058           |
-| an algorithm alone (`ML_KEM_768`)                     | 75               | 89              |
-| the whole package                                     | 4,914            | 1,967           |
-| nothing of it                                         | 0                | -               |
+| Application uses                                     | Minified (bytes) | Gzipped (bytes) |
+| ---------------------------------------------------- | ---------------- | --------------- |
+| `importPublicJwk`                                    | 1,179            | 676             |
+| `importPrivateJwk`                                   | 1,130            | 655             |
+| `exportPublicJwk`                                    | 856              | 563             |
+| `exportPrivateJwk`                                   | 896              | 580             |
+| `calculateJwkThumbprint`                             | 1,237            | 741             |
+| `signJws`                                            | 1,381            | 769             |
+| `verifyJws`                                          | 1,493            | 819             |
+| `decodeJwsHeader`                                    | 901              | 574             |
+| `importPrivateJwk` and `signJws`                     | 2,386            | 1,160           |
+| `decodeJwsHeader`, `importPublicJwk` and `verifyJws` | 2,107            | 1,058           |
+| an algorithm alone (`ML_KEM_768`)                    | 75               | 89              |
+| the whole package                                    | 4,926            | 1,972           |
+| nothing of it                                        | 0                | -               |
 
 It is so because:
 

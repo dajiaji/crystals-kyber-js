@@ -35,12 +35,12 @@ import type { JwsHeader, JwsVerifier, JwsVerifyResult } from "./types.ts";
  * @example
  *
  * ```ts
- * import { ML_DSA_65, publicKeyFromJwk, verifyJws } from "@webpqc/jose";
+ * import { ML_DSA_65, importPublicJwk, verifyJws } from "@webpqc/jose";
  * import { createMlDsa65Verifier } from "@webpqc/mldsa";
  *
  * async function verify(jwk: unknown, jws: string) {
  *   const verifier = await createMlDsa65Verifier(
- *     publicKeyFromJwk(ML_DSA_65, jwk),
+ *     importPublicJwk(ML_DSA_65, jwk),
  *   );
  *   const { header, payload } = await verifyJws(verifier, jws);
  *   return { kid: header.kid, text: new TextDecoder().decode(payload) };

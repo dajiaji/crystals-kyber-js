@@ -2,13 +2,13 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { describe, it } from "@std/testing/bdd";
 
 import {
+  exportPrivateJwk,
+  exportPublicJwk,
+  importPrivateJwk,
+  importPublicJwk,
   JoseError,
   type JwsSigner,
   type JwsVerifier,
-  keyPairToJwk,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
   signJws,
   verifyJws,
 } from "../mod.ts";
@@ -127,22 +127,22 @@ describe("Web Cryptography API", () => {
         const { key_ops: _o1, ext: _e1, ...publicJwk } = native.publicJwk;
         const { key_ops: _o2, ext: _e2, ...privateJwk } = native.privateJwk;
         assertEquals(
-          { ...publicKeyToJwk(alg, native.publicKey) },
+          { ...exportPublicJwk(alg, native.publicKey) },
           publicJwk,
         );
         assertEquals(
-          { ...keyPairToJwk(alg, native.publicKey, native.privateKey) },
+          { ...exportPrivateJwk(alg, native.publicKey, native.privateKey) },
           privateJwk,
         );
       });
 
       test("should take the keys out of the JWKs which the runtime exports", () => {
         assertEquals(
-          publicKeyFromJwk(alg, native.publicJwk),
+          importPublicJwk(alg, native.publicJwk),
           native.publicKey,
         );
         assertEquals(
-          privateKeyFromJwk(alg, native.privateJwk),
+          importPrivateJwk(alg, native.privateJwk),
           native.privateKey,
         );
       });
@@ -150,7 +150,7 @@ describe("Web Cryptography API", () => {
       test("should give the JWKs which the runtime imports", async () => {
         const publicKey = await subtle.importKey(
           "jwk",
-          publicKeyToJwk(alg, native.publicKey),
+          exportPublicJwk(alg, native.publicKey),
           { name },
           true,
           native.publicUsages,
@@ -161,7 +161,7 @@ describe("Web Cryptography API", () => {
         );
         const privateKey = await subtle.importKey(
           "jwk",
-          keyPairToJwk(alg, native.publicKey, native.privateKey),
+          exportPrivateJwk(alg, native.publicKey, native.privateKey),
           { name },
           true,
           native.privateUsages,
@@ -208,7 +208,7 @@ describe("Web Cryptography API", () => {
         // The JWK of this package, as the runtime imports it.
         const publicKey = await subtle.importKey(
           "jwk",
-          publicKeyToJwk(alg, native.publicKey),
+          exportPublicJwk(alg, native.publicKey),
           { name },
           false,
           ["verify"],

@@ -11,7 +11,7 @@
  * same keys, is a plain object as well:
  *
  * ```ts
- * import { type AkpAlgorithm, publicKeyToJwk } from "@webpqc/jose";
+ * import { type AkpAlgorithm, exportPublicJwk } from "@webpqc/jose";
  *
  * const SLH_DSA_SHA2_128S: AkpAlgorithm<"SLH-DSA-SHA2-128s"> = {
  *   alg: "SLH-DSA-SHA2-128s",
@@ -19,7 +19,7 @@
  *   privSize: 64,
  * };
  *
- * const jwk = publicKeyToJwk(SLH_DSA_SHA2_128S, new Uint8Array(32));
+ * const jwk = exportPublicJwk(SLH_DSA_SHA2_128S, new Uint8Array(32));
  * // jwk.alg === "SLH-DSA-SHA2-128s"
  * ```
  */

@@ -55,19 +55,19 @@ import {
 
 import {
   type AkpAlgorithm,
+  calculateJwkThumbprint,
   decodeJwsHeader,
+  exportPrivateJwk,
+  exportPublicJwk,
+  importPrivateJwk,
+  importPublicJwk,
   JoseError,
-  jwkThumbprint,
-  keyPairToJwk,
   ML_DSA_44,
   ML_DSA_65,
   ML_DSA_87,
   ML_KEM_1024,
   ML_KEM_512,
   ML_KEM_768,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
   signJws,
   SLH_DSA_SHAKE_128F,
   SLH_DSA_SHAKE_128S,
@@ -123,11 +123,11 @@ describe("The keys of the packages of webpqc", () => {
         assertEquals(pk.length, alg.pubSize);
         assertEquals(sk.length, alg.privSize);
 
-        const publicJwk = transfer(publicKeyToJwk(alg, pk));
-        assertEquals(publicKeyFromJwk(alg, publicJwk), pk);
+        const publicJwk = transfer(exportPublicJwk(alg, pk));
+        assertEquals(importPublicJwk(alg, publicJwk), pk);
 
-        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
-        assertEquals(privateKeyFromJwk(alg, privateJwk), sk);
+        const privateJwk = transfer(exportPrivateJwk(alg, pk, sk));
+        assertEquals(importPrivateJwk(alg, privateJwk), sk);
       });
     })
   );
@@ -157,18 +157,20 @@ describe("The keys of the packages of webpqc", () => {
     ) {
       it(`should sign and verify with the keys of JWKs (${alg.alg})`, async () => {
         const [pk, sk] = await generateKeyPair();
-        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
+        const privateJwk = transfer(exportPrivateJwk(alg, pk, sk));
         const publicJwk = transfer({
-          ...publicKeyToJwk(alg, pk),
-          kid: await jwkThumbprint(alg, pk),
+          ...exportPublicJwk(alg, pk),
+          kid: await calculateJwkThumbprint(alg, pk),
         });
 
-        const seed = privateKeyFromJwk(alg, privateJwk);
+        const seed = importPrivateJwk(alg, privateJwk);
         const signer = await createSigner(seed);
         const sig = await signer.sign(msg);
         signer.destroy();
 
-        const verifier = await createVerifier(publicKeyFromJwk(alg, publicJwk));
+        const verifier = await createVerifier(
+          importPublicJwk(alg, publicJwk),
+        );
         assertEquals(await verifier.verify(sig, msg), true);
       });
     }
@@ -179,8 +181,8 @@ describe("The keys of the packages of webpqc", () => {
       const [pk, sk] = await generateMlDsa65KeyPair();
       const [other] = await generateMlDsa65KeyPair();
       for (const pub of [pk, other]) {
-        const jwk = transfer(keyPairToJwk(ML_DSA_65, pub, sk));
-        const seed = privateKeyFromJwk(ML_DSA_65, jwk);
+        const jwk = transfer(exportPrivateJwk(ML_DSA_65, pub, sk));
+        const seed = importPrivateJwk(ML_DSA_65, jwk);
         assertEquals((await deriveMlDsa65KeyPair(seed))[0], pk);
       }
     });
@@ -195,13 +197,16 @@ describe("The keys of the packages of webpqc", () => {
       for (let i = 0; i < RFC9964_EXAMPLES.length; i++) {
         const example = RFC9964_EXAMPLES[i];
         const [pk, sk] = await derive[i](hexToBytes(example.priv));
-        assertEquals({ ...keyPairToJwk(algs[i], pk, sk) }, {
+        assertEquals({ ...exportPrivateJwk(algs[i], pk, sk) }, {
           kty: example.jwk.kty,
           alg: example.jwk.alg,
           pub: example.jwk.pub,
           priv: example.jwk.priv,
         });
-        assertEquals(await jwkThumbprint(algs[i], pk), example.jwk.kid);
+        assertEquals(
+          await calculateJwkThumbprint(algs[i], pk),
+          example.jwk.kid,
+        );
       }
     });
   });
@@ -231,15 +236,15 @@ describe("The keys of the packages of webpqc", () => {
     ) {
       it(`should encapsulate and decapsulate with the keys of JWKs (${alg.alg})`, async () => {
         const [pk, sk] = await generateKeyPair();
-        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
-        const publicJwk = transfer(publicKeyToJwk(alg, pk));
+        const privateJwk = transfer(exportPrivateJwk(alg, pk, sk));
+        const publicJwk = transfer(exportPublicJwk(alg, pk));
 
         const encapsulator = await createEncapsulator(
-          publicKeyFromJwk(alg, publicJwk),
+          importPublicJwk(alg, publicJwk),
         );
         const [ct, ss] = await encapsulator.encap();
 
-        const seed = privateKeyFromJwk(alg, privateJwk);
+        const seed = importPrivateJwk(alg, privateJwk);
         const decapsulator = await createDecapsulator(seed);
         assertEquals(await decapsulator.decap(ct), ss);
         decapsulator.destroy();
@@ -252,8 +257,8 @@ describe("The keys of the packages of webpqc", () => {
       const [pk, sk] = await generateMlKem768KeyPair();
       const [other] = await generateMlKem768KeyPair();
       for (const pub of [pk, other]) {
-        const jwk = transfer(keyPairToJwk(ML_KEM_768, pub, sk));
-        const seed = privateKeyFromJwk(ML_KEM_768, jwk);
+        const jwk = transfer(exportPrivateJwk(ML_KEM_768, pub, sk));
+        const seed = importPrivateJwk(ML_KEM_768, jwk);
         assertEquals((await deriveMlKem768KeyPair(seed))[0], pk);
       }
     });
@@ -263,16 +268,16 @@ describe("The keys of the packages of webpqc", () => {
     it("should sign and verify with the keys of JWKs (SLH-DSA-SHAKE-128f)", async () => {
       const alg = SLH_DSA_SHAKE_128F;
       const [pk, sk] = await generateSlhDsaShake128fKeyPair();
-      const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
-      const publicJwk = transfer(publicKeyToJwk(alg, pk));
+      const privateJwk = transfer(exportPrivateJwk(alg, pk, sk));
+      const publicJwk = transfer(exportPublicJwk(alg, pk));
 
-      const privateKey = privateKeyFromJwk(alg, privateJwk);
+      const privateKey = importPrivateJwk(alg, privateJwk);
       const signer = await createSlhDsaShake128fSigner(privateKey);
       const sig = await signer.sign(msg);
       signer.destroy();
 
       const verifier = await createSlhDsaShake128fVerifier(
-        publicKeyFromJwk(alg, publicJwk),
+        importPublicJwk(alg, publicJwk),
       );
       assertEquals(await verifier.verify(sig, msg), true);
     });
@@ -371,12 +376,14 @@ describe("The keys of the packages of webpqc", () => {
     for (const [alg, generateKeyPair, createSigner, createVerifier] of ML_DSA) {
       it(`should sign and verify with the keys of JWKs (${alg.alg})`, async () => {
         const [pk, sk] = await generateKeyPair();
-        const kid = await jwkThumbprint(alg, pk);
-        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
-        const publicJwk = transfer({ ...publicKeyToJwk(alg, pk), kid });
+        const kid = await calculateJwkThumbprint(alg, pk);
+        const privateJwk = transfer(exportPrivateJwk(alg, pk, sk));
+        const publicJwk = transfer({ ...exportPublicJwk(alg, pk), kid });
 
         // The signer is given as it is: it has the name of its algorithm.
-        const signer = await createSigner(privateKeyFromJwk(alg, privateJwk));
+        const signer = await createSigner(
+          importPrivateJwk(alg, privateJwk),
+        );
         const jws = await signJws(signer, msg, { header: { kid } });
         signer.destroy();
 
@@ -384,7 +391,9 @@ describe("The keys of the packages of webpqc", () => {
         assertEquals(decodeJwsHeader(jws), { alg: alg.alg, kid });
 
         // And so is the verifier.
-        const verifier = await createVerifier(publicKeyFromJwk(alg, publicJwk));
+        const verifier = await createVerifier(
+          importPublicJwk(alg, publicJwk),
+        );
         const verified = await verifyJws(verifier, jws);
         assertEquals(verified.header, { alg: alg.alg, kid });
         assertEquals(verified.payload, msg);
@@ -449,7 +458,7 @@ describe("The keys of the packages of webpqc", () => {
         const example = RFC9964_EXAMPLES[i];
         const { priv: _priv, ...publicJwk } = example.jwk;
         const verifier = await createVerifier(
-          publicKeyFromJwk(alg, publicJwk),
+          importPublicJwk(alg, publicJwk),
         );
         const verified = await verifyJws(verifier, example.jws);
         assertEquals(alg.alg, example.jwk.alg);
@@ -469,7 +478,7 @@ describe("The keys of the packages of webpqc", () => {
         const [alg, , createSigner] = ML_DSA[i];
         const example = RFC9964_EXAMPLES[i];
         const signer = await createSigner(
-          privateKeyFromJwk(alg, example.jwk),
+          importPrivateJwk(alg, example.jwk),
         );
         const jws = await signJws(
           {
@@ -534,10 +543,12 @@ describe("The keys of the packages of webpqc", () => {
     ) {
       it(`should sign and verify with the keys of JWKs (${alg.alg})`, async () => {
         const [pk, sk] = await generateKeyPair();
-        const privateJwk = transfer(keyPairToJwk(alg, pk, sk));
-        const publicJwk = transfer(publicKeyToJwk(alg, pk));
+        const privateJwk = transfer(exportPrivateJwk(alg, pk, sk));
+        const publicJwk = transfer(exportPublicJwk(alg, pk));
 
-        const signer = await createSigner(privateKeyFromJwk(alg, privateJwk));
+        const signer = await createSigner(
+          importPrivateJwk(alg, privateJwk),
+        );
         const jws = await signJws(signer, msg, { header: { typ: "t" } });
         signer.destroy();
         assertEquals(
@@ -545,7 +556,9 @@ describe("The keys of the packages of webpqc", () => {
           Math.ceil(sigSizeOf(alg.alg) * 4 / 3),
         );
 
-        const verifier = await createVerifier(publicKeyFromJwk(alg, publicJwk));
+        const verifier = await createVerifier(
+          importPublicJwk(alg, publicJwk),
+        );
         const verified = await verifyJws(verifier, jws);
         assertEquals(verified.header, { alg: alg.alg, typ: "t" });
         assertEquals(verified.payload, msg);

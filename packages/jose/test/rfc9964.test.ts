@@ -3,15 +3,15 @@ import { describe, it } from "@std/testing/bdd";
 
 import {
   type AkpAlgorithm,
+  calculateJwkThumbprint,
   decodeJwsHeader,
-  jwkThumbprint,
-  keyPairToJwk,
+  exportPrivateJwk,
+  exportPublicJwk,
+  importPrivateJwk,
+  importPublicJwk,
   ML_DSA_44,
   ML_DSA_65,
   ML_DSA_87,
-  privateKeyFromJwk,
-  publicKeyFromJwk,
-  publicKeyToJwk,
 } from "../mod.ts";
 import { hexToBytes, referenceEncode } from "./utils.ts";
 import { RFC9964_EXAMPLES, RFC9964_PAYLOAD } from "./vectors/rfc9964.ts";
@@ -38,25 +38,28 @@ describe("RFC 9964, Appendix A.1", () => {
       const { kid, ...jwk } = example.jwk;
 
       it("should take the private key out of the JWK", () => {
-        assertEquals(privateKeyFromJwk(alg, example.jwk), privateKey);
+        assertEquals(importPrivateJwk(alg, example.jwk), privateKey);
       });
 
       it("should take the public key out of the JWK without priv", () => {
         const { priv: _priv, ...publicJwk } = example.jwk;
-        assertEquals(publicKeyFromJwk(alg, publicJwk), publicKey);
+        assertEquals(importPublicJwk(alg, publicJwk), publicKey);
       });
 
       it("should give the JWK for the key pair", () => {
-        assertEquals({ ...keyPairToJwk(alg, publicKey, privateKey) }, jwk);
+        assertEquals(
+          { ...exportPrivateJwk(alg, publicKey, privateKey) },
+          jwk,
+        );
       });
 
       it("should give the JWK for the public key", () => {
         const { priv: _priv, ...publicJwk } = jwk;
-        assertEquals({ ...publicKeyToJwk(alg, publicKey) }, publicJwk);
+        assertEquals({ ...exportPublicJwk(alg, publicKey) }, publicJwk);
       });
 
       it("should give kid as the JWK Thumbprint", async () => {
-        assertEquals(await jwkThumbprint(alg, publicKey), kid);
+        assertEquals(await calculateJwkThumbprint(alg, publicKey), kid);
       });
 
       // The signature of the JWS is verified by the tests which have the
@@ -82,7 +85,7 @@ describe("RFC 9964, Appendix A.1", () => {
 
   it("should have the all-zeros ML-DSA-44 JWK of Figure 1", async () => {
     // "pub" is truncated in the figure: its ends, "kid" and "priv" are not.
-    const jwk = keyPairToJwk(
+    const jwk = exportPrivateJwk(
       ML_DSA_44,
       hexToBytes(RFC9964_EXAMPLES[0].rawPublicKey),
       new Uint8Array(32),
@@ -91,9 +94,9 @@ describe("RFC 9964, Appendix A.1", () => {
     assertEquals(jwk.pub.endsWith("DZgbTP07e7gEWzw4MFRrndjbDQ"), true);
     assertEquals(jwk.priv, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     assertEquals(
-      await jwkThumbprint(
+      await calculateJwkThumbprint(
         ML_DSA_44,
-        publicKeyFromJwk(ML_DSA_44, {
+        importPublicJwk(ML_DSA_44, {
           kty: jwk.kty,
           alg: jwk.alg,
           pub: jwk.pub,
