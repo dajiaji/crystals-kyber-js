@@ -5,7 +5,11 @@ import * as slhdsa from "../mod.ts";
 import { SlhDsaError } from "../mod.ts";
 import type { WebCryptoOption } from "../mod.ts";
 import { nativeByDefault } from "../src/native.ts";
-import type { SlhDsaFunctions } from "./utils.ts";
+import {
+  createInternalSigner,
+  createRecorded,
+  type SlhDsaFunctions,
+} from "./utils.ts";
 
 const mod = slhdsa as unknown as Record<string, unknown>;
 
@@ -437,7 +441,9 @@ describe("useWebCrypto", () => {
         const [pk, sk] = await p.generateKeyPair();
         if (!(await hasNative(p.name, pk))) return;
         const sign = stub("sign");
-        const signer = await p.createSigner(sk, { useWebCrypto: true });
+        const signer = await createInternalSigner(p.set, sk, {
+          useWebCrypto: true,
+        });
         const js = await p.createVerifier(pk, { useWebCrypto: false });
         let verified = 0;
         const verifyWith = internals(signer)._verifyWith;
@@ -472,12 +478,15 @@ describe("useWebCrypto", () => {
           "sign",
           async (args) => (await js.sign(args[2] as Uint8Array)).buffer,
         );
-        const signer = await p.createSigner(sk, { useWebCrypto: true });
-        const held: Uint8Array = internals(signer)._privateKey();
+        const [signer, held] = await createRecorded(
+          sk,
+          () => createInternalSigner(p.set, sk, { useWebCrypto: true }),
+        );
+        const buffers = new Set(held.map((x) => x.buffer));
         // the properties which give access to the buffer of the private key
         const exposed = () =>
           Object.entries(signer).filter(([_name, value]) =>
-            ArrayBuffer.isView(value) && value.buffer === held.buffer
+            ArrayBuffer.isView(value) && buffers.has(value.buffer)
           ).map(([name]) => name);
         // What runs between the verification of the native signature and
         // the end of sign().

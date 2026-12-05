@@ -100,7 +100,7 @@ describe("ACVP", () => {
         const suite = getSuite(group.parameterSet);
         for (const t of group.tests) {
           const label = `tgId ${group.tgId}, tcId ${t.tcId}`;
-          const signer = await suite.createSigner(hexToBytes(t.sk));
+          const signer = await suite.createInternalSigner(hexToBytes(t.sk));
           const verifier = await suite.createVerifier(hexToBytes(t.pk));
           const rnd = group.deterministic
             ? new Uint8Array(32)
@@ -123,7 +123,7 @@ describe("ACVP", () => {
             assertEquals(verifyMu(verifier, sig, mu), true, label);
           } else {
             const msg = hexToBytes(t.message as string);
-            const sig = signInternal(signer, msg, rnd);
+            const sig = signInternal(signer, hexToBytes(t.pk), msg, rnd);
             assertEquals(sig, expected, label);
             assertEquals(verifyInternal(verifier, sig, msg), true, label);
           }

@@ -5,6 +5,8 @@ import * as vm from "node:vm";
 import * as slhdsa from "../mod.ts";
 import { SlhDsaError } from "../mod.ts";
 import {
+  createInternalSigner,
+  createRecorded,
   createSuite,
   createTestableSlhDsa,
   type SlhDsaFunctions,
@@ -430,17 +432,32 @@ DETAILED_PARAMS.forEach((p) =>
     });
 
     describe("destroy", () => {
-      // deno-lint-ignore no-explicit-any
-      const internals = (v: unknown): any => v;
+      it("should give access to nothing but sign and destroy", async () => {
+        const ctx = p.create();
+        const [_pk, sk] = await ctx.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        assertEquals(Reflect.ownKeys(signer), []);
+        assertEquals(
+          Reflect.ownKeys(Object.getPrototypeOf(signer)).sort(),
+          ["constructor", "destroy", "sign"],
+        );
+        signer.destroy();
+      });
 
       it("should not have the private key as a property", async () => {
         const ctx = p.create();
         const [_pk, sk] = await ctx.generateKeyPair();
-        const signer = await ctx.createSigner(sk);
-        const held: Uint8Array = internals(signer)._privateKey();
+        const [signer, held] = await createRecorded(
+          sk,
+          () => ctx.createSigner(sk),
+        );
         // what serializes an instance copies its properties
+        const buffers = new Set(held.map((x) => x.buffer));
         for (const value of Object.values(signer)) {
-          assertEquals(value === held, false);
+          assertEquals(
+            ArrayBuffer.isView(value) && buffers.has(value.buffer),
+            false,
+          );
         }
         // SK.seed || SK.prf: the rest of the key is the public key
         const secret = JSON.stringify(sk.subarray(0, 2 * p.n)).slice(1, -1);
@@ -451,13 +468,19 @@ DETAILED_PARAMS.forEach((p) =>
       it("should erase the private key and make sign reject", async () => {
         const ctx = p.create();
         const [_pk, sk] = await ctx.generateKeyPair();
-        const signer = await ctx.createSigner(sk);
-        const held: Uint8Array = internals(signer)._privateKey();
-        assertEquals(held, sk);
+        const [signer, held] = await createRecorded(
+          sk,
+          () => ctx.createSigner(sk),
+        );
         await signer.sign(msg);
+        for (const x of held) {
+          assertEquals(x.every((v, i) => v === sk[i]), true);
+        }
 
         signer.destroy();
-        assertEquals(held, new Uint8Array(4 * p.n));
+        for (const x of held) {
+          assertEquals(x.every((v) => v === 0), true);
+        }
         for (let i = 0; i < 2; i++) {
           await assertRejects(
             () => signer.sign(msg),
@@ -970,7 +993,7 @@ describe("zeroization of the working buffers", () => {
   ).forEach(({ p, o }) =>
     it(`${p.name} should leave nothing behind (${JSON.stringify(o)})`, async () => {
       const [pk, sk] = await p.generateKeyPair();
-      const signer = await p.createSigner(sk, o);
+      const signer = await createInternalSigner(p.set, sk, o);
       const verifier = await p.createVerifier(pk, o);
       const pair = { signer, verifier };
       assertCleared(pair);
@@ -998,7 +1021,7 @@ describe("zeroization of the working buffers", () => {
       // rejected by the private key validation
       const badSk = sk.slice();
       badSk[0] ^= 0x01;
-      const badSigner = await p.createSigner(badSk, o);
+      const badSigner = await createInternalSigner(p.set, badSk, o);
       await assertRejects(() => badSigner.sign(msg), SlhDsaError);
       assertCleared({ signer: badSigner, verifier });
       // after the private key is erased

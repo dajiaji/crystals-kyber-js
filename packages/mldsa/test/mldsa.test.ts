@@ -297,34 +297,87 @@ PARAMS.forEach((p) =>
     });
 
     describe("destroy", () => {
+      it("should give access to nothing but sign and destroy", async () => {
+        const [_pk, sk] = await p.generateKeyPair();
+        const signer = await p.createSigner(sk);
+        assertEquals(Reflect.ownKeys(signer), []);
+        assertEquals(
+          Reflect.ownKeys(Object.getPrototypeOf(signer)).sort(),
+          ["constructor", "destroy", "sign"],
+        );
+        signer.destroy();
+      });
+
       it("should not have the private key as a property", async () => {
         const [_pk, sk] = await p.generateKeyPair();
         const signer = await p.createSigner(sk);
         await signer.sign(msg);
-        const { key, tr, s1, s2, t0 } = internals(signer)._keyMaterial();
-        const held = new Set<unknown>([key, tr, s1, s2, t0]);
-        // what serializes an instance copies its properties
+        // what serializes an instance copies its properties: the work
+        // areas among them are erased after an operation
         for (const value of Object.values(signer)) {
-          assertEquals(held.has(value), false);
+          if (ArrayBuffer.isView(value)) {
+            assertEquals(isZero(value as unknown as ArrayLike<number>), true);
+          }
+          assertEquals(Array.isArray(value), false);
         }
+        const esk = await p.expandPrivateKey(sk);
         const json = JSON.stringify(signer);
-        assertEquals(json.includes(JSON.stringify(key)), false);
-        assertEquals(json.includes(JSON.stringify(s1[0])), false);
+        for (const part of [esk.subarray(32, 64), esk.subarray(64, 128)]) {
+          assertEquals(json.includes(JSON.stringify(part.slice())), false);
+          assertEquals(json.includes(JSON.stringify(Array.from(part))), false);
+        }
         signer.destroy();
       });
 
       it("should erase the private key", async () => {
         const [_pk, sk] = await p.generateKeyPair();
-        const signer = await p.createSigner(sk);
-        await signer.sign(msg);
-        const { key, tr, s1, s2, t0 } = internals(signer)._keyMaterial();
-        const secrets: ArrayLike<number>[] = [key, tr, ...s1, ...s2, ...t0];
-        // each of them has the key before it is destroyed
-        for (const secret of secrets) {
-          assertEquals(isZero(secret), false);
+        const esk = await p.expandPrivateKey(sk);
+        // A signer gives no access to what it holds, so the arrays which
+        // are allocated while it is created are recorded.
+        const bytes: Uint8Array[] = [];
+        const polys: Int32Array[] = [];
+        const originalU8 = globalThis.Uint8Array;
+        const originalI32 = globalThis.Int32Array;
+        class RecordedU8 extends originalU8 {
+          // deno-lint-ignore no-explicit-any
+          constructor(...args: any[]) {
+            super(...(args as [number]));
+            bytes.push(this);
+          }
         }
+        class RecordedI32 extends originalI32 {
+          // deno-lint-ignore no-explicit-any
+          constructor(...args: any[]) {
+            super(...(args as [number]));
+            polys.push(this);
+          }
+        }
+        let signer;
+        try {
+          // deno-lint-ignore no-explicit-any
+          (globalThis as any).Uint8Array = RecordedU8;
+          // deno-lint-ignore no-explicit-any
+          (globalThis as any).Int32Array = RecordedI32;
+          // from the expanded form, so that key generation allocates nothing
+          signer = await p.createSigner(esk);
+        } finally {
+          globalThis.Uint8Array = originalU8;
+          globalThis.Int32Array = originalI32;
+        }
+        await signer.sign(msg);
+        const same = (a: Uint8Array, b: Uint8Array) =>
+          a.length === b.length && a.every((x, i) => x === b[i]);
+        // K and tr, which are in the expanded private key
+        const key = bytes.filter((x) => same(x, esk.subarray(32, 64)));
+        const tr = bytes.filter((x) => same(x, esk.subarray(64, 128)));
+        assertEquals(key.length >= 1, true);
+        assertEquals(tr.length >= 1, true);
+        // s1, s2, t0 and the matrix A: l + 2k + k * l polynomials
+        const held = polys.filter((x) => x.length === 256 && !isZero(x));
+        const [k, l] = { 2560: [4, 4], 4032: [6, 5], 4896: [8, 7] }[p.sk]!;
+        assertEquals(held.length, l + 2 * k + k * l);
         signer.destroy();
-        for (const secret of secrets) {
+        for (const secret of [...key, ...tr, ...polys]) {
           assertEquals(isZero(secret), true);
         }
       });
@@ -769,9 +822,11 @@ describe("zeroization of the hash states", () => {
     it(`${p.name} should leave nothing behind in the hashes`, async () => {
       const [pk, sk] = await p.generateKeyPair();
       // created from a seed, and from a private key in the expanded form
-      const signer = await p.createSigner(sk);
+      const signer = await p.createInternalSigner(sk);
       assertHashesCleared(signer);
-      const signer2 = await p.createSigner(await p.expandPrivateKey(sk));
+      const signer2 = await p.createInternalSigner(
+        await p.expandPrivateKey(sk),
+      );
       assertHashesCleared(signer2);
       const verifier = await p.createVerifier(pk);
       assertHashesCleared(verifier);
@@ -805,13 +860,13 @@ describe("zeroization of the hash states", () => {
 
   it("should leave nothing behind after the internal interfaces", async () => {
     const [pk, sk] = await mlDsa44.generateKeyPair();
-    const signer = await mlDsa44.createSigner(sk);
+    const signer = await mlDsa44.createInternalSigner(sk);
     const verifier = await mlDsa44.createVerifier(pk);
     const mPrime = new Uint8Array(40).fill(0x5a);
     const rnd = new Uint8Array(32);
     const mu = new Uint8Array(64).fill(0xa5);
 
-    const sig = signInternal(signer, mPrime, rnd);
+    const sig = signInternal(signer, pk, mPrime, rnd);
     assertHashesCleared(signer);
     assertEquals(verifyInternal(verifier, sig, mPrime), true);
     assertHashesCleared(verifier);

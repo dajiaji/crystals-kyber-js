@@ -3,7 +3,7 @@ import type {
   MlDsaSignerInterface,
   MlDsaVerifierInterface,
 } from "./interfaces.ts";
-import { MlDsaSigner } from "./mlDsaSigner.ts";
+import { createSignerHandle, MlDsaSigner } from "./mlDsaSigner.ts";
 import { MlDsaVerifier } from "./mlDsaVerifier.ts";
 import { ML_DSA_87 } from "./params.ts";
 
@@ -95,7 +95,7 @@ export function createMlDsa87Signer(
   sk: Uint8Array,
   opts?: MlDsaCreateOptions,
 ): Promise<MlDsaSignerInterface> {
-  return MlDsaSigner._create(ML_DSA_87, sk, opts);
+  return createSignerHandle(ML_DSA_87, sk, opts);
 }
 
 /**
