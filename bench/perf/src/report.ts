@@ -19,7 +19,19 @@ export interface Result {
   stats: ByLib<Stats>;
 }
 
+/** A runner of GitHub Actions, from the variables which it sets. */
+export interface Runner {
+  /** `github-hosted` or `self-hosted` (`RUNNER_ENVIRONMENT`). */
+  environment: string;
+  /** The image of a hosted runner, e.g. `ubuntu24 20261130.1`. */
+  image?: string;
+  /** The page of the workflow run. */
+  url: string;
+}
+
 export interface Meta {
+  /** When the benchmark finished, as an ISO 8601 time (UTC). */
+  measuredAt: string;
   revision: string;
   build: string;
   nobleVersion: string;
@@ -27,6 +39,12 @@ export interface Meta {
   node: string;
   platform: string;
   cpu: string;
+  /** The number of logical cores which Node.js can use. */
+  cores: number;
+  /** Total memory of the machine, in bytes. */
+  memory: number;
+  /** The CI runner which ran the benchmark, if it ran on GitHub Actions. */
+  runner?: Runner;
   /** Measurement time per library, suite and operation (ms). */
   time: number;
   /** Warm-up time per library, suite and operation (ms). */
@@ -97,7 +115,14 @@ export function toMarkdown(
     "- webpqc (WebCrypto): `@webpqc/mlkem` and `@webpqc/mldsa` with `useWebCrypto: true`, which delegate encapsulation and decapsulation, and signing and verification, to the Web Cryptography API of Node.js; ML-KEM and ML-DSA only, and not `keygen`",
     `- noble: \`@noble/post-quantum@${meta.nobleVersion}\``,
     `- liboqs (wasm): \`@oqs/liboqs-js@${meta.liboqsVersion}\`, liboqs compiled to WebAssembly`,
-    `- Runtime: Node.js ${meta.node} (${meta.platform}), ${meta.cpu}`,
+    `- Runtime: Node.js ${meta.node} (${meta.platform}), ${meta.cpu}, ${meta.cores} logical cores, ${
+      (meta.memory / 2 ** 30).toFixed(1)
+    } GiB memory`,
+    ...(meta.runner === undefined ? [] : [
+      `- Runner: GitHub Actions (${meta.runner.environment}${
+        meta.runner.image === undefined ? "" : `, image ${meta.runner.image}`
+      }), ${meta.runner.url}`,
+    ]),
     `- Build: ${meta.build}; \`@oqs/liboqs-js\` is loaded from \`node_modules\``,
     `- ${meta.time} ms per library, in ${meta.rounds} alternating round(s) of ${
       +(meta.time / meta.rounds).toFixed(1)

@@ -175,9 +175,12 @@ the check of a public key, but not the decoding.
 
 Results depend on the machine and the Node.js version, so compare runs only on
 the same environment. The Markdown and JSON reports record the revision, Node.js
-version, platform, CPU and parameters. The version of V8 matters in particular:
-the benchmarks of the packages (`deno task bench`) run on Deno, which has
-another version of it, and their numbers are not comparable with the ones here.
+version, platform, CPU, the number of logical cores, the memory and parameters,
+and, on GitHub Actions, the runner: whether it is hosted, its image (`ImageOS`
+and `ImageVersion`) and the page of the workflow run. The version of V8 matters
+in particular: the benchmarks of the packages (`deno task bench`) run on Deno,
+which has another version of it, and their numbers are not comparable with the
+ones here.
 
 ## Suites
 

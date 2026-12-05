@@ -26,6 +26,8 @@ export interface Result {
 }
 
 export interface Meta {
+  /** When the benchmark finished, as an ISO 8601 time (UTC). */
+  measuredAt: string;
   revision: string;
   /** Whether the bundles were checked by running them against each other. */
   verified: boolean;
