@@ -13,6 +13,10 @@
  * does (HQC specifications v5.1): `@noble/post-quantum` has no HQC, and
  * liboqs has an earlier version, whose keys and ciphertexts differ. The HQC
  * suites are therefore measured for `@webpqc/hqc` only.
+ *
+ * `@webpqc/fndsa` implements Falcon of the round 3 submission, as FIPS 206 is
+ * not published yet. It is measured against the padded variants of the other
+ * two, which have its signature format.
  */
 
 /** A key encapsulation mechanism or a digital signature algorithm. */
@@ -34,9 +38,10 @@ export type Op = (typeof OPS)[number];
 const DSA_OPS: readonly Op[] = ["keygen", "sign", "verify"];
 /**
  * With the operations which also import the key each time. They matter for
- * ML-KEM, HQC and ML-DSA, where decoding a key takes a good part of an
+ * ML-KEM, HQC, ML-DSA and FN-DSA, where decoding a key takes a good part of an
  * operation: a decapsulator of HQC derives the key pair from the private
- * key, which is a seed. Importing an SLH-DSA key only copies it.
+ * key, which is a seed, and a signer of FN-DSA expands the private key to the
+ * LDL tree. Importing an SLH-DSA key only copies it.
  */
 const KEM_OPS: readonly Op[] = [
   "keygen",
@@ -45,7 +50,11 @@ const KEM_OPS: readonly Op[] = [
   "import+encap",
   "import+decap",
 ];
-const ML_DSA_OPS: readonly Op[] = [...DSA_OPS, "import+sign", "import+verify"];
+const IMPORT_DSA_OPS: readonly Op[] = [
+  ...DSA_OPS,
+  "import+sign",
+  "import+verify",
+];
 
 /** What the adapter of `@webpqc/*` imports from the package. */
 export interface WebpqcSpec {
@@ -83,6 +92,7 @@ export interface Suite {
 const NOBLE_ML_KEM = "@noble/post-quantum/ml-kem.js";
 const NOBLE_ML_DSA = "@noble/post-quantum/ml-dsa.js";
 const NOBLE_SLH_DSA = "@noble/post-quantum/slh-dsa.js";
+const NOBLE_FALCON = "@noble/post-quantum/falcon.js";
 const LIBOQS_KEM = "@oqs/liboqs-js/kem";
 const LIBOQS_SIG = "@oqs/liboqs-js/sig";
 
@@ -107,7 +117,7 @@ const mlDsa = (size: number): Suite => ({
   id: `mldsa${size}`,
   label: `ML-DSA-${size}`,
   kind: "dsa",
-  ops: ML_DSA_OPS,
+  ops: IMPORT_DSA_OPS,
   webpqc: {
     pkg: "@webpqc/mldsa",
     generateKeyPair: `generateMlDsa${size}KeyPair`,
@@ -148,6 +158,21 @@ const slhDsa = (name: string): Suite => ({
   wasm: [LIBOQS_SIG, `createSlhDsaShake${name}`],
 });
 
+const fnDsa = (size: number): Suite => ({
+  id: `fndsa${size}`,
+  label: `FN-DSA-${size}`,
+  kind: "dsa",
+  ops: IMPORT_DSA_OPS,
+  webpqc: {
+    pkg: "@webpqc/fndsa",
+    generateKeyPair: `generateFnDsa${size}KeyPair`,
+    createSigner: `createFnDsa${size}Signer`,
+    createVerifier: `createFnDsa${size}Verifier`,
+  },
+  noble: [NOBLE_FALCON, `falcon${size}padded`],
+  wasm: [LIBOQS_SIG, `createFalconPadded${size}`],
+});
+
 export const SUITES: readonly Suite[] = [
   mlKem(512),
   mlKem(768),
@@ -164,4 +189,6 @@ export const SUITES: readonly Suite[] = [
   slhDsa("192f"),
   slhDsa("256s"),
   slhDsa("256f"),
+  fnDsa(512),
+  fnDsa(1024),
 ];

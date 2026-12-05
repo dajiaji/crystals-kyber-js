@@ -18,6 +18,13 @@
  * does (HQC specifications v5.1): `@noble/post-quantum` has no HQC, and
  * liboqs has an earlier version, whose keys and ciphertexts differ. The HQC
  * suites are therefore measured for `@webpqc/hqc` only.
+ *
+ * `@webpqc/fndsa` implements Falcon of the round 3 submission, as FIPS 206 is
+ * not published yet. Both of the other two implement it as well: their
+ * padded variants (`falcon512padded`, `createFalconPadded512()`) have the
+ * signature format of `@webpqc/fndsa`, which has a fixed size. Their key pairs
+ * and signatures interoperate, and `@noble/post-quantum` derives the same key
+ * pair from a seed.
  */
 
 /** `[package, exportName]` */
@@ -59,6 +66,7 @@ const WEBPQC_ML_KEM = "@webpqc/mlkem";
 const WEBPQC_ML_DSA = "@webpqc/mldsa";
 const WEBPQC_HQC = "@webpqc/hqc";
 const WEBPQC_SLH_DSA = "@webpqc/slhdsa";
+const WEBPQC_FN_DSA = "@webpqc/fndsa";
 
 /** ML-KEM.KeyGen_internal takes d || z. */
 const ML_KEM_SEED_SIZE = 64;
@@ -66,6 +74,8 @@ const ML_KEM_SEED_SIZE = 64;
 const ML_DSA_SEED_SIZE = 32;
 /** HQC-KEM.Keygen derives a key pair from seed_kem. */
 const HQC_SEED_SIZE = 32;
+/** Falcon key generation seeds SHAKE256 with 48 octets. */
+const FN_DSA_SEED_SIZE = 48;
 
 /**
  * The encapsulator for `encap`, and the decapsulator for `decap`. The private
@@ -120,9 +130,18 @@ const slhDsa = (name: string) => (role: Role): Imports => [
     : `createSlhDsaShake${name}${role === "verify" ? "Verifier" : "Signer"}`,
 ];
 
+/** The signer for `sign`, and the verifier for `verify`, as ML-DSA. */
+const fnDsa = (size: number) => (role: Role): Imports => [
+  WEBPQC_FN_DSA,
+  role === "keygen"
+    ? `deriveFnDsa${size}KeyPair`
+    : `createFnDsa${size}${role === "verify" ? "Verifier" : "Signer"}`,
+];
+
 const NOBLE_ML_KEM = "@noble/post-quantum/ml-kem.js";
 const NOBLE_ML_DSA = "@noble/post-quantum/ml-dsa.js";
 const NOBLE_SLH_DSA = "@noble/post-quantum/slh-dsa.js";
+const NOBLE_FALCON = "@noble/post-quantum/falcon.js";
 const LIBOQS_KEM = "@oqs/liboqs-js/kem";
 const LIBOQS_SIG = "@oqs/liboqs-js/sig";
 
@@ -138,6 +157,16 @@ const slhDsaSuite = (name: string, n: number): Suite => ({
   webpqc: slhDsa(name),
   noble: [NOBLE_SLH_DSA, `slh_dsa_shake_${name}`],
   liboqs: [LIBOQS_SIG, `createSlhDsaShake${name}`],
+});
+
+const fnDsaSuite = (size: number): Suite => ({
+  id: `fndsa${size}`,
+  label: `FN-DSA-${size}`,
+  kind: "dsa",
+  seedSize: FN_DSA_SEED_SIZE,
+  webpqc: fnDsa(size),
+  noble: [NOBLE_FALCON, `falcon${size}padded`],
+  liboqs: [LIBOQS_SIG, `createFalconPadded${size}`],
 });
 
 export const SUITES: readonly Suite[] = [
@@ -228,4 +257,6 @@ export const SUITES: readonly Suite[] = [
   slhDsaSuite("192f", 24),
   slhDsaSuite("256s", 32),
   slhDsaSuite("256f", 32),
+  fnDsaSuite(512),
+  fnDsaSuite(1024),
 ];

@@ -9,8 +9,8 @@
  *           generate one)
  * - encap:  encapsulate to a public key          (ML-KEM, HQC)
  * - decap:  decapsulate with a private key       (ML-KEM, HQC)
- * - sign:   sign a message with a private key    (ML-DSA, SLH-DSA)
- * - verify: verify a signature with a public key (ML-DSA, SLH-DSA)
+ * - sign:   sign a message with a private key    (ML-DSA, SLH-DSA, FN-DSA)
+ * - verify: verify a signature with a public key (ML-DSA, SLH-DSA, FN-DSA)
  */
 
 import { ROLES } from "./suites.ts";

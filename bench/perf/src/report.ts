@@ -93,7 +93,7 @@ export function toMarkdown(
   const lines = [
     "# Performance benchmark",
     "",
-    `- webpqc (JS): \`@webpqc/mlkem\`, \`@webpqc/mldsa\`, \`@webpqc/hqc\` and \`@webpqc/slhdsa\`, repository sources @ \`${meta.revision}\`; ML-KEM and ML-DSA with \`useWebCrypto: false\``,
+    `- webpqc (JS): \`@webpqc/mlkem\`, \`@webpqc/mldsa\`, \`@webpqc/hqc\`, \`@webpqc/slhdsa\` and \`@webpqc/fndsa\`, repository sources @ \`${meta.revision}\`; ML-KEM and ML-DSA with \`useWebCrypto: false\``,
     "- webpqc (WebCrypto): `@webpqc/mlkem` and `@webpqc/mldsa` with `useWebCrypto: true`, which delegate encapsulation and decapsulation, and signing and verification, to the Web Cryptography API of Node.js; ML-KEM and ML-DSA only, and not `keygen`",
     `- noble: \`@noble/post-quantum@${meta.nobleVersion}\``,
     `- liboqs (wasm): \`@oqs/liboqs-js@${meta.liboqsVersion}\`, liboqs compiled to WebAssembly`,
