@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 0.2.0
+
+Released 2026-12-05
 
 - Add `alg` to a signer and a verifier: the name of their algorithm, which is
   the one of the parameter set, e.g. "SLH-DSA-SHAKE-128s", and the name of the
