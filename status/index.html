@@ -62,6 +62,8 @@
       --cell-hover: rgba(255, 255, 255, 0.04);
       --radius: 14px;
       --gutter: clamp(16px, 5vw, 64px);
+      /* How much the logos show through, on both themes. */
+      --logo-opacity: 0.32;
     }
     :root[data-theme="light"] {
       color-scheme: light;
@@ -108,6 +110,8 @@
         ),
         var(--bg);
       color: var(--fg);
+      /* The hero is as wide as the window, scrollbar included. */
+      overflow-x: clip;
       font: 15px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
@@ -156,10 +160,12 @@
     .brand span {
       transition: color 0.15s;
     }
+    /* As faded as the logo of the hero. */
     .brand img {
       display: block;
       flex: none;
       height: 36px;
+      opacity: var(--logo-opacity);
       width: auto;
     }
     .brand span {
@@ -314,20 +320,93 @@
       padding-bottom: 80px;
       padding-top: 0;
     }
+    /* The title and the lead in the middle of the hero, and the logo on the
+       left third, under the start of the title. The hero spans the whole
+       width of the window, out of the column of main, but its content is at
+       most 1440px wide, so that on a wide window the logo stays near the
+       title rather than going to the left edge. */
     .hero {
-      margin: 0 auto;
-      padding: clamp(56px, 9vw, 112px) 0 clamp(32px, 5vw, 56px);
+      align-items: center;
+      column-gap: clamp(24px, 3vw, 48px);
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      margin-left: calc(50% - 50vw);
+      margin-right: calc(50% - 50vw);
+      padding: clamp(20px, 3vw, 40px) max(var(--gutter), calc(50vw - 720px));
+    }
+    /* Whatever goes below the hero is cut off at the top of the tabs. */
+    .hero {
+      clip-path: inset(-100vh -100vw 0 -100vw);
+    }
+    /* The logo is on the inner side of its column, next to the title: 1.7
+       times min(85%, 360px) wide, with the same centre as one of that width
+       at the end of the column would have. Its top goes a little under the
+       header, and its bottom as much under the tabs. */
+    .hero-logo {
+      display: block;
+      grid-column: 1;
+      grid-row: 1;
+      align-self: start;
+      justify-self: end;
+      margin-right: max(-29.75%, -126px);
+      margin-bottom: calc(-1 * clamp(20px, 3vw, 40px) - 28px);
+      margin-top: calc(-1 * clamp(20px, 3vw, 40px) - 28px);
+      max-width: 612px;
+      width: 144.5%;
+    }
+    /* The title and the lead go over the logo, which is faded so that they
+       stay readable. */
+    .hero-logo img {
+      opacity: var(--logo-opacity);
+    }
+    .hero-logo img {
+      display: block;
+      height: auto;
+      width: 100%;
+    }
+    .hero-text {
+      container-type: inline-size;
+      grid-column: 1 / -1;
+      grid-row: 1;
+      position: relative;
       text-align: center;
     }
     .hero p {
       margin-left: auto;
       margin-right: auto;
     }
-    .hero-logo {
-      display: block;
-      height: clamp(72px, 11vw, 96px);
-      margin: 0 auto 20px;
-      width: auto;
+    /* The title on one line, as large as the width of the column lets it. */
+    .hero h1 {
+      font-size: min(4.1cqi, 76px);
+      white-space: nowrap;
+    }
+    :root[data-lang="ja"] .hero h1 {
+      font-size: min(3.05cqi, 64px);
+    }
+    .hero-text > :last-child {
+      margin-bottom: 0;
+    }
+    /* No room for two columns on a narrow screen: the logo above the text,
+       and the title on as many lines as it needs. */
+    @media (max-width: 720px) {
+      .hero {
+        grid-template-columns: 1fr;
+      }
+      .hero-logo {
+        align-self: center;
+        justify-self: center;
+        margin: 0 0 16px;
+        max-width: 160px;
+      }
+      .hero-text {
+        grid-column: 1;
+        grid-row: 2;
+      }
+      .hero h1,
+      :root[data-lang="ja"] .hero h1 {
+        font-size: clamp(30px, 8vw, 44px);
+        white-space: normal;
+      }
     }
     h1 {
       color: var(--fg);
@@ -345,12 +424,17 @@
       margin: 40px 0 0;
     }
     /* The tabs which switch between the two sets of tables. */
+    /* The line under the tabs is a shadow inside the box rather than a
+       border, so that the line of the selected tab covers it without going
+       out of the box: the tabs scroll sideways on a narrow screen, and
+       never up and down. */
     .tabs {
-      border-bottom: 1px solid var(--line);
+      box-shadow: inset 0 -1px var(--line);
       display: flex;
       gap: 4px;
       margin: 0 0 28px;
       overflow-x: auto;
+      overflow-y: hidden;
     }
     .tabs [role="tab"] {
       background: none;
@@ -362,7 +446,6 @@
       font: inherit;
       font-size: 15px;
       font-weight: 600;
-      margin-bottom: -1px;
       padding: 10px 16px 12px;
       transition: color 0.15s, border-color 0.15s;
       white-space: nowrap;
@@ -661,7 +744,7 @@
         <a class="brand" href="#" aria-hidden="true">
           <img src="./webpqc-logo.png" alt="webpqc" width="48" height="36" />
           <span data-l="en">State of PQC in Web Runtimes</span>
-          <span data-l="ja">Web ランタイムの<wbr /><span class="nobr">耐量子暗号(PQC)</span><wbr />対応状況</span>
+          <span data-l="ja">Web ランタイムの<wbr /><span class="nobr">耐量子暗号 (PQC)</span> 対応状況</span>
         </a>
         <div class="actions">
         <div class="lang-menu">
@@ -736,16 +819,19 @@
     </header>
     <main>
       <section class="hero">
-        <img
-          class="hero-logo"
-          src="./webpqc-logo.png"
-          alt="webpqc"
-          width="128"
-          height="96"
-        />
+        <picture class="hero-logo">
+          <source srcset="./webpqc-logo-hero.webp" type="image/webp" />
+          <img
+            src="./webpqc-logo.png"
+            alt="webpqc"
+            width="720"
+            height="540"
+          />
+        </picture>
+        <div class="hero-text">
         <h1>
           <span data-l="en">State of PQC in Web Runtimes</span>
-          <span data-l="ja">Web ランタイムの<wbr /><span class="nobr">耐量子暗号(PQC)</span><wbr />対応状況</span>
+          <span data-l="ja">Web ランタイムの<wbr /><span class="nobr">耐量子暗号 (PQC)</span> 対応状況</span>
         </h1>
         <p class="lead" data-l="en">
           This page tracks the
@@ -779,6 +865,7 @@
           で調査した実測データを掲載しています。<span class="nobr"
           >データは毎週更新されます。</span>
         </p>
+        </div>
       </section>
 
       <div class="tabs" role="tablist" aria-label="Status">
@@ -1203,7 +1290,7 @@
             compression: "Compression",
           },
           ja: {
-            title: "Web ランタイムの耐量子暗号(PQC)対応状況 | webpqc",
+            title: "Web ランタイムの耐量子暗号 (PQC) 対応状況 | webpqc",
             light: "ライトテーマに切り替え",
             dark: "ダークテーマに切り替え",
             lang: "言語",
@@ -1259,17 +1346,29 @@
           save("theme", root.dataset.theme);
           update();
         });
-        // The logo and the title of the header are shown once the ones of
-        // the page have gone under the header.
+        // The logo and the title of the header are shown once both the logo
+        // and the title of the page have gone under the header. Whether one
+        // has gone up is told by its top, not its bottom: the bottom of the
+        // logo is cut off by the hero, so that its box still reaches below
+        // the header when the part of it which is seen has gone.
         const brand = document.querySelector(".brand");
         const header = document.querySelector(".site-header");
-        new IntersectionObserver((entries) => {
-          const entry = entries[entries.length - 1];
-          const gone = !entry.isIntersecting &&
-            entry.boundingClientRect.bottom <= entry.rootBounds.top;
+        const shown = new Map();
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            shown.set(
+              entry.target,
+              entry.isIntersecting ||
+                entry.boundingClientRect.top >= entry.rootBounds.top,
+            );
+          }
+          const gone = [...shown.values()].every((s) => !s);
           brand.setAttribute("aria-hidden", String(!gone));
-        }, { rootMargin: `-${header.offsetHeight}px 0px 0px 0px` })
-          .observe(document.querySelector("h1"));
+        }, { rootMargin: `-${header.offsetHeight}px 0px 0px 0px` });
+        for (const el of document.querySelectorAll("h1, .hero-logo img")) {
+          shown.set(el, true);
+          observer.observe(el);
+        }
         brand.addEventListener("click", (e) => {
           e.preventDefault();
           const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
