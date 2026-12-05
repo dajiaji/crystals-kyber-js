@@ -1,4 +1,4 @@
-# Post-quantum Web Crypto status
+# State of PQC in Web Runtimes
 
 The source of <https://dajiaji.github.io/webpqc/status/>: a page which shows
 which JavaScript runtimes have ML-KEM, ML-DSA and SLH-DSA in the Web
@@ -112,6 +112,9 @@ minified). `@webpqc/*` packages are bundled with it, directly from
 | `src/page.ts`         | `dist/site/page.js`         | The page: it imports `probe.js`                |
 | `src/probe-worker.ts` | `dist/site/probe-worker.js` | A worker of the page, which probes the browser |
 | `public/`             | `dist/site/` (copied)       | The page, and the statuses to be quoted        |
+
+`public/webpqc-logo.png` is [the logo](../assets/webpqc-logo.png) scaled down to
+192 px high, for the header and the top of the page.
 
 ## Publication
 

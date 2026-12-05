@@ -39,11 +39,82 @@ interface Row {
   features: string[];
 }
 
-const SYMBOLS: Record<Status, string> = {
-  yes: "✓ yes",
-  partial: "◐ partial",
-  no: "✕ no",
+type Lang = "en" | "ja";
+
+/**
+ * The texts of the tables. The rest of the page is in index.html. The
+ * statuses are in English in both languages, as the title is.
+ */
+const TEXT = {
+  en: {
+    yes: "✓ yes",
+    partial: "◐ partial",
+    no: "✕ no",
+    thisBrowser: "this browser",
+    yourBrowser: "Your browser",
+    probing: "probing…",
+    asOf: (date: string) => `as of ${date}`,
+    withFlag: "with the flag †",
+    probeDate: "The date of the probe",
+    browsers: "Browsers",
+    servers: "Server runtimes",
+    feature: "Feature",
+    algorithm: "Algorithm",
+    on: (feature: string, runtime: string, flags: string | undefined) =>
+      `${feature} on ${runtime}${flags ? ` with ${flags}` : ""}`,
+    reported: (date: string) => `Reported as of ${date}, not probed. `,
+    source: "Source",
+    supports: (value: boolean, feature: string) =>
+      `! SubtleCrypto.supports() says ${value} for ${feature}.`,
+    notRun: "not run ‡",
+    notRunTitle: "Not run: it takes long in TypeScript",
+    failed: "failed",
+    native: "native",
+    partlyNative: "partly native",
+    works: "works",
+    groups: {} as Record<string, string>,
+  },
+  ja: {
+    yes: "✓ yes",
+    partial: "◐ partial",
+    no: "✕ no",
+    thisBrowser: "このブラウザ",
+    yourBrowser: "このブラウザ",
+    probing: "調査中…",
+    asOf: (date: string) => `${date} 時点`,
+    withFlag: "フラグ付き †",
+    probeDate: "調査日",
+    browsers: "ブラウザ",
+    servers: "サーバーランタイム",
+    feature: "機能",
+    algorithm: "アルゴリズム",
+    on: (feature: string, runtime: string, flags: string | undefined) =>
+      `${runtime}${flags ? `（${flags}）` : ""} での ${feature}`,
+    reported: (date: string) => `${date} 時点の報告で、調査はしていません。`,
+    source: "出典",
+    supports: (value: boolean, feature: string) =>
+      `! SubtleCrypto.supports() は ${feature} に ${value} を返しました。`,
+    notRun: "not run ‡",
+    notRunTitle: "未実行: TypeScript では時間がかかるため",
+    failed: "failed",
+    native: "native",
+    partlyNative: "partly native",
+    works: "works",
+    groups: {
+      "Hybrid KEMs": "ハイブリッド KEM",
+      "Methods": "メソッド",
+    } as Record<string, string>,
+  },
 };
+
+/** The language of the page, which the script in index.html sets. */
+function lang(): Lang {
+  return document.documentElement.dataset.lang === "ja" ? "ja" : "en";
+}
+
+function t(): typeof TEXT.en {
+  return TEXT[lang()];
+}
 const BROWSER_IDS = ["you", "chromium", "firefox", "webkit"];
 const SERVER_ORDER = ["node", "deno", "bun", "workerd", "llrt"];
 const WEBPQC: [group: string, names: string[]][] = [
@@ -101,7 +172,7 @@ function browserName(ua = ""): string {
   const m = /(Firefox|Edg|OPR|Chrome|Version)\/(\d+)/.exec(
     ua.replace(/Chrome\/(\d+)(?=.*(Edg|OPR)\/)/, ""),
   );
-  if (!m) return "this browser";
+  if (!m) return t().thisBrowser;
   const names: Record<string, string> = {
     Edg: "Edge",
     OPR: "Opera",
@@ -162,17 +233,17 @@ function headerCell(column: Column, index: number): HTMLElement {
   let name = r?.name ?? id;
   let sub = r?.version ?? "";
   if (kind === "you") {
-    name = "Your browser";
-    sub = data ? browserName(r?.userAgent) : "probing…";
+    name = t().yourBrowser;
+    sub = data ? browserName(r?.userAgent) : t().probing;
   } else if (kind === "reported") {
     name += "\u00a0*";
-    sub = `as of ${data.reported.asOf}`;
+    sub = t().asOf(data.reported.asOf);
   }
   const small = el("small", {}, sub);
   if (r?.flags) {
     small.append(
       el("br"),
-      el("span", { title: r.flags.join(", ") }, "with the flag †"),
+      el("span", { title: r.flags.join(", ") }, t().withFlag),
     );
   }
   // Each runtime has its own date: a run can probe only some of them.
@@ -181,7 +252,7 @@ function headerCell(column: Column, index: number): HTMLElement {
       el("br"),
       el(
         "span",
-        { class: "nowrap", title: "The date of the probe" },
+        { class: "nowrap", title: t().probeDate },
         data.probedAt.slice(0, 10),
       ),
     );
@@ -198,8 +269,8 @@ function header(table: HTMLElement, cols: Columns, first: string): void {
   const kinds = el("tr", {}, el("th", { rowspan: "2" }, first));
   const names = el("tr");
   const groups: [string, Column[]][] = [
-    ["Browsers", cols.browsers],
-    ["Server runtimes", cols.servers],
+    [t().browsers, cols.browsers],
+    [t().servers, cols.servers],
   ];
   for (const [label, list] of groups) {
     if (list.length === 0) continue;
@@ -254,17 +325,15 @@ function showDetail(row: Row, column: Column, button: HTMLElement): void {
   const name = kind === "you"
     ? browserName(r.userAgent)
     : `${r.name} ${r.version}`.trim();
-  const title = `${row.label} on ${name}${
-    r.flags ? ` with ${r.flags.join(", ")}` : ""
-  }`;
+  const title = t().on(row.label, name, r.flags?.join(", "));
   const list = el("ul");
   if (kind === "reported") {
     list.append(
       el(
         "li",
         {},
-        `Reported as of ${data.reported.asOf}, not probed. `,
-        el("a", { href: data.reported.url }, "Source"),
+        t().reported(data.reported.asOf),
+        el("a", { href: data.reported.url }, t().source),
         data.reported.note ? ` ${data.reported.note}` : undefined,
       ),
     );
@@ -292,7 +361,7 @@ function showDetail(row: Row, column: Column, button: HTMLElement): void {
           el(
             "li",
             {},
-            `! SubtleCrypto.supports() says ${feature.supports} for ${f}.`,
+            t().supports(feature.supports, f),
           ),
         );
       }
@@ -305,7 +374,11 @@ function groupRow(name: string, width: number): HTMLElement {
   return el(
     "tr",
     { class: "group" },
-    el("th", { colspan: String(width), scope: "colgroup" }, name),
+    el(
+      "th",
+      { colspan: String(width), scope: "colgroup" },
+      t().groups[name] ?? name,
+    ),
   );
 }
 
@@ -321,7 +394,7 @@ function nativeCell(row: Row, column: Column): HTMLElement {
     el(
       "span",
       { class: `cell ${value}` },
-      SYMBOLS[value] + (column[2] === "reported" ? " *" : ""),
+      t()[value] + (column[2] === "reported" ? " *" : ""),
     ),
   );
   button.addEventListener("click", () => showDetail(row, column, button));
@@ -331,7 +404,7 @@ function nativeCell(row: Row, column: Column): HTMLElement {
 function renderNative(cols: Columns): void {
   const table = byId("native");
   table.replaceChildren();
-  header(table, cols, "Feature");
+  header(table, cols, t().feature);
   const body = el("tbody");
   const width = 1 + cols.browsers.length + cols.servers.length;
   for (const group of ROWS) {
@@ -355,24 +428,26 @@ function webpqcCell(r: WebpqcResult): HTMLElement {
   if (r.notRun || r.works === null) {
     return el("span", {
       class: "cell unknown",
-      title: "Not run: it takes long in TypeScript",
-    }, "not run ‡");
+      title: t().notRunTitle,
+    }, t().notRun);
   }
   if (!r.works) {
-    return el("span", { class: "cell fail", title: r.error }, "failed");
+    return el("span", { class: "cell fail", title: r.error }, t().failed);
   }
-  if (r.native === true) return el("span", { class: "cell yes" }, "native");
+  if (r.native === true) {
+    return el("span", { class: "cell yes" }, t().native);
+  }
   if (r.native === "partial") {
     // Which operations were done by which implementation.
     const title = Object.entries(r.delegated ?? {}).map(([m, used]) =>
-      `${m}: ${used ? "native" : "TypeScript"}`
+      `${m}: ${used ? t().native : "TypeScript"}`
     ).join(", ");
-    return el("span", { class: "cell partial", title }, "partly native");
+    return el("span", { class: "cell partial", title }, t().partlyNative);
   }
   if (r.native === false) {
-    return el("span", { class: "cell no" }, "TypeScript");
+    return el("span", { class: "cell ts" }, "TypeScript");
   }
-  return el("span", { class: "cell unknown" }, "works");
+  return el("span", { class: "cell unknown" }, t().works);
 }
 
 function renderWebpqc(cols: Columns): void {
@@ -383,7 +458,7 @@ function renderWebpqc(cols: Columns): void {
   };
   const table = byId("webpqc");
   table.replaceChildren();
-  header(table, ran, "Algorithm");
+  header(table, ran, t().algorithm);
   const body = el("tbody");
   const width = 1 + ran.browsers.length + ran.servers.length;
   for (const [group, names] of WEBPQC) {
@@ -423,6 +498,17 @@ const cols = columns(
 );
 renderWebpqc(cols);
 renderNative(cols);
+
+// The tables again in the other language. The details are cleared, as they
+// were in the previous one.
+const detail = byId("detail");
+const placeholder = [...detail.childNodes];
+document.addEventListener("langchange", () => {
+  onYou.length = 0;
+  renderWebpqc(cols);
+  renderNative(cols);
+  detail.replaceChildren(...placeholder);
+});
 
 /**
  * Probes this browser in a worker, so that the page responds meanwhile: the

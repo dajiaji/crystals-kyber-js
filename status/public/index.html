@@ -1,97 +1,397 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Post-quantum Web Crypto status | webpqc</title>
+    <title>State of PQC in Web Runtimes | webpqc</title>
     <meta
       name="description"
       content="Which JavaScript runtimes have ML-KEM, ML-DSA and SLH-DSA in the Web Cryptography API, probed by calling it, and what webpqc does on each of them."
     />
+    <script>
+      {
+        const root = document.documentElement;
+        let theme = null;
+        let lang = null;
+        try {
+          theme = localStorage.getItem("theme");
+          lang = localStorage.getItem("lang");
+        } catch {
+          // storage is not available
+        }
+        if (theme === "light") root.dataset.theme = "light";
+        // The one chosen on the page, or else the one of the browser.
+        const auto = (navigator.languages ?? [navigator.language])
+            .some((l) => /^ja\b/i.test(l ?? ""))
+          ? "ja"
+          : "en";
+        root.lang = root.dataset.lang = lang === "en" || lang === "ja"
+          ? lang
+          : auto;
+      }
+    </script>
+    <link rel="icon" type="image/png" href="./webpqc-logo.png" />
     <style>
     :root {
-      color-scheme: light dark;
-      --bg: #ffffff;
-      --fg: #1b1f24;
-      --muted: #5b6470;
-      --line: #d9dee4;
-      --panel: #f5f7f9;
-      --yes-bg: #dff3e4;
-      --yes-fg: #17602f;
-      --partial-bg: #fdf0c8;
-      --partial-fg: #7a5200;
-      --no-bg: #f3f4f6;
-      --no-fg: #6b7280;
-      --fail-bg: #fde2e1;
-      --fail-fg: #9b1c1c;
-      --accent: #2f5fd0;
-      --you: #eef3ff;
+      color-scheme: dark;
+      --bg: #111214;
+      --bg-elev: #17191c;
+      --panel: #1c1f23;
+      --panel-2: #22262b;
+      --fg: #e7e9ec;
+      --muted: #8d949c;
+      --line: #2a2e34;
+      --line-soft: #23272c;
+      --accent: #3fb6ff;
+      --accent-soft: rgba(63, 182, 255, 0.12);
+      --yes-bg: rgba(52, 199, 116, 0.14);
+      --yes-fg: #6ee39b;
+      --partial-bg: rgba(240, 184, 64, 0.14);
+      --partial-fg: #f2c564;
+      --no-bg: rgba(255, 255, 255, 0.05);
+      --no-fg: #8d949c;
+      --fail-bg: rgba(248, 81, 73, 0.15);
+      --fail-fg: #ff8f87;
+      --you: rgba(63, 182, 255, 0.08);
+      --glow: rgba(63, 182, 255, 0.08);
+      --header-bg: rgba(17, 18, 20, 0.72);
+      --lead: #b9bfc6;
+      --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset,
+        0 12px 32px rgba(0, 0, 0, 0.35);
+      --row-hover: rgba(255, 255, 255, 0.02);
+      --cell-hover: rgba(255, 255, 255, 0.04);
+      --radius: 14px;
+      --gutter: clamp(16px, 5vw, 64px);
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #14171a;
-        --fg: #e6e9ec;
-        --muted: #9aa4af;
-        --line: #2c333a;
-        --panel: #1c2126;
-        --yes-bg: #173a24;
-        --yes-fg: #8fdca6;
-        --partial-bg: #45360f;
-        --partial-fg: #f0cf7a;
-        --no-bg: #20252a;
-        --no-fg: #8a939d;
-        --fail-bg: #4a1c1c;
-        --fail-fg: #f3a3a3;
-        --accent: #8fb0ff;
-        --you: #1b2540;
-      }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --bg-elev: #ffffff;
+      --panel: #f1f3f6;
+      --panel-2: #e9ecf0;
+      --fg: #16181c;
+      --muted: #5f6873;
+      --line: #dde1e6;
+      --line-soft: #e8ebef;
+      --accent: #0a84d6;
+      --accent-soft: rgba(10, 132, 214, 0.08);
+      --yes-bg: #e3f6ea;
+      --yes-fg: #17703a;
+      --partial-bg: #fdf1d3;
+      --partial-fg: #8a5a00;
+      --no-bg: #f0f2f5;
+      --no-fg: #6b7380;
+      --fail-bg: #fde4e2;
+      --fail-fg: #b42318;
+      --you: rgba(10, 132, 214, 0.06);
+      --glow: rgba(10, 132, 214, 0.07);
+      --header-bg: rgba(247, 248, 250, 0.78);
+      --lead: #4a525c;
+      --shadow: 0 1px 2px rgba(16, 24, 40, 0.04),
+        0 12px 32px rgba(16, 24, 40, 0.06);
+      --row-hover: rgba(16, 24, 40, 0.025);
+      --cell-hover: rgba(16, 24, 40, 0.05);
     }
     * {
       box-sizing: border-box;
     }
+    html {
+      background: var(--bg);
+    }
     body {
       margin: 0;
-      background: var(--bg);
+      background:
+        radial-gradient(
+          1200px 480px at 50% -200px,
+          var(--glow),
+          transparent 70%
+        ),
+        var(--bg);
       color: var(--fg);
-      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+      font: 15px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .site-header {
+      backdrop-filter: saturate(160%) blur(12px);
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--line-soft);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .site-header .bar,
+    main {
+      margin: 0 auto;
+      max-width: 1280px;
+      padding-left: var(--gutter);
+      padding-right: var(--gutter);
+    }
+    .site-header .bar {
+      align-items: center;
+      display: flex;
+      gap: 12px;
+      height: 64px;
+      justify-content: space-between;
+    }
+    .brand {
+      align-items: center;
+      color: var(--fg);
+      display: inline-flex;
+      font-weight: 600;
+      gap: 10px;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+    /* A link to the top, which is hidden until the logo and the title of the
+       page have gone under the header. It keeps its place, so that the
+       buttons stay on the right. */
+    .brand[aria-hidden="true"] {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .brand:hover span {
+      color: var(--accent);
+    }
+    .brand span {
+      transition: color 0.15s;
+    }
+    .brand img {
+      display: block;
+      flex: none;
+      height: 36px;
+      width: auto;
+    }
+    .brand span {
+      color: var(--fg);
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    /* No room for the title on a narrow screen: the logo only. */
+    @media (max-width: 680px) {
+      .brand span {
+        display: none;
+      }
+    }
+    .nobr {
+      white-space: nowrap;
+    }
+    /* The Japanese titles are broken only where they have <wbr>. */
+    :root[data-lang="ja"] h1,
+    :root[data-lang="ja"] .brand span {
+      word-break: keep-all;
+    }
+    :root[data-lang="ja"] h1 {
+      font-size: clamp(30px, 5vw, 52px);
+    }
+    /* Japanese is broken between phrases, not anywhere. */
+    :root[data-lang="ja"] .lead,
+    :root[data-lang="ja"] thead th {
+      word-break: auto-phrase;
+    }
+    .actions {
+      align-items: center;
+      display: flex;
+      gap: 8px;
+    }
+    .github,
+    .theme,
+    .lang {
+      align-items: center;
+      background: none;
+      cursor: pointer;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      display: inline-flex;
+      height: 34px;
+      justify-content: center;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      width: 34px;
+    }
+    .github:hover,
+    .github:focus-visible,
+    .theme:hover,
+    .theme:focus-visible,
+    .lang:hover,
+    .lang:focus-visible {
+      background: var(--panel);
+      border-color: var(--muted);
+      color: var(--fg);
+    }
+    .github svg,
+    .theme svg {
+      display: block;
+      fill: currentColor;
+    }
+    /* The text of the language which is not shown. */
+    :root[data-lang="ja"] [data-l="en"],
+    :root:not([data-lang="ja"]) [data-l="ja"] {
+      display: none !important;
+    }
+    .lang {
+      flex: none;
+      gap: 6px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 600;
+      width: auto !important;
+      padding: 0 10px 0 11px !important;
+    }
+    .lang svg {
+      display: block;
+      fill: currentColor;
+      flex: none;
+    }
+    .lang .chevron {
+      transition: transform 0.15s;
+    }
+    .lang[aria-expanded="true"] {
+      background: var(--panel);
+      border-color: var(--muted);
+      color: var(--fg);
+    }
+    .lang[aria-expanded="true"] .chevron {
+      transform: rotate(180deg);
+    }
+    .lang-menu {
+      position: relative;
+    }
+    .menu {
+      background: var(--bg-elev);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      list-style: none;
+      margin: 0;
+      min-width: 200px;
+      padding: 6px;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      z-index: 20;
+    }
+    .menu[hidden] {
+      display: none;
+    }
+    .menu button {
+      align-items: center;
+      background: none;
+      border: 0;
+      border-radius: 8px;
+      color: var(--fg);
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      font-size: 13px;
+      gap: 8px;
+      padding: 7px 10px;
+      text-align: left;
+      width: 100%;
+    }
+    .menu button::before {
+      content: "";
+      flex: none;
+      width: 14px;
+    }
+    .menu button[aria-checked="true"]::before {
+      color: var(--accent);
+      content: "✓";
+    }
+    .menu button:hover,
+    .menu button:focus-visible {
+      background: var(--panel);
+      outline: none;
+    }
+    /* The icon of the theme which a click switches to. */
+    :root[data-theme="dark"] .theme .moon,
+    :root[data-theme="light"] .theme .sun {
+      display: none;
     }
     main {
-      max-width: 1360px;
+      padding-bottom: 80px;
+      padding-top: 0;
+    }
+    .hero {
       margin: 0 auto;
-      padding: 32px 20px 64px;
+      padding: clamp(56px, 9vw, 112px) 0 clamp(32px, 5vw, 56px);
+      text-align: center;
+    }
+    .hero p {
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .hero-logo {
+      display: block;
+      height: clamp(72px, 11vw, 96px);
+      margin: 0 auto 20px;
+      width: auto;
     }
     h1 {
-      font-size: 28px;
-      line-height: 1.2;
-      margin: 0 0 8px;
+      color: var(--fg);
+      font-size: clamp(34px, 6vw, 60px);
+      font-weight: 750;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+      margin: 0 0 20px;
+      text-wrap: balance;
     }
     h2 {
-      font-size: 19px;
-      margin: 40px 0 6px;
+      border-top: 1px solid var(--line-soft);
+      font-size: clamp(20px, 2.4vw, 26px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 64px 0 12px;
+      padding-top: 40px;
+    }
+    .hero + h2 {
+      margin-top: 0;
     }
     p {
       margin: 0 0 12px;
-      max-width: 78ch;
+    }
+    .hero p {
+      max-width: 760px;
+    }
+    .note {
+      margin-top: 12px;
     }
     a {
       color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
     code {
-      font: 13px/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      background: var(--panel);
+      border: 1px solid var(--line-soft);
+      border-radius: 5px;
+      font: 12.5px/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas,
+        monospace;
+      padding: 1px 5px;
     }
     .lead {
-      color: var(--muted);
-      font-size: 16px;
+      color: var(--lead);
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 20px;
+      text-wrap: balance;
     }
     .meta {
       color: var(--muted);
       font-size: 13px;
     }
     .scroll {
-      overflow-x: auto;
+      background: var(--bg-elev);
       border: 1px solid var(--line);
-      border-radius: 8px;
-      margin: 12px 0 8px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin: 16px 0 10px;
+      overflow-x: auto;
     }
     table {
       border-collapse: collapse;
@@ -100,7 +400,7 @@
     }
     th,
     td {
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--line-soft);
       padding: 0;
       text-align: center;
       white-space: nowrap;
@@ -109,11 +409,15 @@
     tbody tr:last-child td {
       border-bottom: 0;
     }
+    tbody tr:hover td,
+    tbody tr:hover th[scope="row"] {
+      background-color: var(--row-hover);
+    }
     thead th {
       background: var(--panel);
       font-weight: 600;
       line-height: 1.25;
-      padding: 6px 6px;
+      padding: 8px 6px;
       vertical-align: bottom;
       white-space: normal;
     }
@@ -121,6 +425,7 @@
       display: block;
       color: var(--muted);
       font-weight: 400;
+      margin-top: 2px;
     }
     .nowrap {
       white-space: nowrap;
@@ -128,15 +433,16 @@
     thead .kind {
       border-left: 1px solid var(--line);
       color: var(--muted);
-      font-size: 12px;
-      letter-spacing: 0.04em;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
     th[scope="row"],
     thead tr:first-child th:first-child {
-      background: var(--bg);
+      background: var(--bg-elev);
       left: 0;
-      padding: 6px 12px;
+      padding: 7px 14px;
       position: sticky;
       text-align: left;
       z-index: 1;
@@ -145,11 +451,12 @@
       background: var(--panel);
     }
     tr.group th {
-      background: var(--panel);
+      background: var(--panel-2);
       color: var(--muted);
-      font-size: 12px;
-      letter-spacing: 0.04em;
-      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 6px 14px;
       text-align: left;
       text-transform: uppercase;
     }
@@ -160,17 +467,21 @@
       background: var(--you);
     }
     td.plain {
-      padding: 5px 6px;
+      padding: 6px 6px;
     }
     td button {
       background: none;
       border: 0;
+      border-radius: 6px;
       color: inherit;
       cursor: pointer;
       font: inherit;
       min-width: 64px;
-      padding: 5px 4px;
+      padding: 6px 4px;
       width: 100%;
+    }
+    td button:hover {
+      background: var(--cell-hover);
     }
     td button:focus-visible,
     td button[aria-pressed="true"] {
@@ -178,10 +489,12 @@
       outline-offset: -2px;
     }
     .cell {
-      border-radius: 4px;
+      border-radius: 999px;
       display: inline-block;
-      min-width: 52px;
-      padding: 1px 5px;
+      font-size: 12px;
+      font-weight: 500;
+      min-width: 56px;
+      padding: 2px 9px;
     }
     .yes {
       background: var(--yes-bg);
@@ -190,6 +503,10 @@
     .partial {
       background: var(--partial-bg);
       color: var(--partial-fg);
+    }
+    .ts {
+      background: var(--accent-soft);
+      color: var(--accent);
     }
     .no,
     .unknown {
@@ -205,17 +522,18 @@
       display: flex;
       flex-wrap: wrap;
       font-size: 13px;
-      gap: 6px 16px;
+      gap: 8px 18px;
       margin: 0 0 8px;
+      max-width: none;
     }
     #detail {
-      background: var(--panel);
+      background: var(--bg-elev);
       border: 1px solid var(--line);
-      border-radius: 8px;
+      border-radius: var(--radius);
       font-size: 13px;
-      margin: 8px 0 0;
-      min-height: 44px;
-      padding: 10px 14px;
+      margin: 10px 0 0;
+      min-height: 48px;
+      padding: 12px 16px;
     }
     #detail h3 {
       font-size: 14px;
@@ -227,69 +545,232 @@
       padding: 0;
     }
     #detail li {
-      margin: 2px 0;
+      margin: 3px 0;
     }
     #detail .error {
       color: var(--muted);
     }
     footer {
-      border-top: 1px solid var(--line);
+      border-top: 1px solid var(--line-soft);
       color: var(--muted);
       font-size: 13px;
-      margin-top: 48px;
-      padding-top: 16px;
+      margin-top: 56px;
+      padding-top: 20px;
+      text-align: center;
+    }
+    footer p {
+      margin: 0 0 8px;
     }
     </style>
   </head>
   <body>
-    <main>
-      <h1>Post-quantum Web Crypto status</h1>
-      <p class="lead">
-        Which JavaScript runtimes have ML-KEM, ML-DSA and SLH-DSA in the Web
-        Cryptography API, and what
-        <a href="https://github.com/dajiaji/webpqc">webpqc</a> does on each of
-        them.
-      </p>
-      <p>
-        <a href="https://wicg.github.io/webcrypto-modern-algos/"
-        >Modern Algorithms in the Web Cryptography API</a>
-        adds the post-quantum algorithms to <code>crypto.subtle</code>. The
-        tables below are not taken from documentation: a
+    <header class="site-header">
+      <div class="bar">
+        <a class="brand" href="#" aria-hidden="true">
+          <img src="./webpqc-logo.png" alt="webpqc" width="48" height="36" />
+          <span data-l="en">State of PQC in Web Runtimes</span>
+          <span data-l="ja">Web ランタイムの<wbr /><span class="nobr">耐量子暗号(PQC)</span><wbr />対応状況</span>
+        </a>
+        <div class="actions">
+        <div class="lang-menu">
+          <button
+            class="lang"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="lang-list"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.93 8ZM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96ZM4.26 14a8.2 8.2 0 0 1 0-4h3.38a16.5 16.5 0 0 0 0 4H4.26Zm.81 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.07 16Zm2.95-8H5.07a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.02 8ZM12 19.96A14.08 14.08 0 0 1 10.09 16h3.82A14.08 14.08 0 0 1 12 19.96ZM14.34 14H9.66a14.7 14.7 0 0 1 0-4h4.68a14.7 14.7 0 0 1 0 4Zm.26 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56ZM16.36 14a16.5 16.5 0 0 0 0-4h3.38a8.2 8.2 0 0 1 0 4h-3.38Z"
+              />
+            </svg>
+            <span data-l="en">English</span>
+            <span data-l="ja">日本語</span>
+            <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 15.5 5.5 9l1.4-1.4 5.1 5.1 5.1-5.1L18.5 9 12 15.5Z" />
+            </svg>
+          </button>
+          <ul id="lang-list" class="menu" role="menu" hidden>
+            <li role="none">
+              <button type="button" role="menuitemradio" data-value="auto">
+                <span data-l="en">Auto (browser)</span>
+                <span data-l="ja">自動（ブラウザの設定）</span>
+              </button>
+            </li>
+            <li role="none">
+              <button type="button" role="menuitemradio" data-value="en" lang="en">
+                English
+              </button>
+            </li>
+            <li role="none">
+              <button type="button" role="menuitemradio" data-value="ja" lang="ja">
+                日本語
+              </button>
+            </li>
+          </ul>
+        </div>
+        <button
+          class="theme"
+          type="button"
+          aria-label="Switch to the light theme"
+          title="Switch to the light theme"
+        >
+          <svg class="sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM11 1h2v3h-2V1Zm0 19h2v3h-2v-3ZM3.51 4.93l1.42-1.42 2.12 2.13-1.41 1.41L3.5 4.93Zm12.73 12.73 1.41-1.41 2.13 2.12-1.42 1.42-2.12-2.13Zm2.12-14.15 1.42 1.42-2.13 2.12-1.41-1.41 2.12-2.13ZM5.64 16.24l1.41 1.41-2.12 2.13-1.42-1.42 2.13-2.12ZM23 11v2h-3v-2h3ZM4 11v2H1v-2h3Z"
+            />
+          </svg>
+          <svg class="moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"
+            />
+          </svg>
+        </button>
         <a
-          href="https://github.com/dajiaji/webpqc/blob/main/status/src/probe.ts"
-        >probe</a> calls the API on each runtime, generates
-        keys, runs the operations, and checks the results against the
-        TypeScript implementations of webpqc.
+          class="github"
+          href="https://github.com/dajiaji/webpqc"
+          aria-label="webpqc on GitHub"
+          title="webpqc on GitHub"
+        >
+          <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+        </a>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <img
+          class="hero-logo"
+          src="./webpqc-logo.png"
+          alt="webpqc"
+          width="128"
+          height="96"
+        />
+        <h1>
+          <span data-l="en">State of PQC in Web Runtimes</span>
+          <span data-l="ja">Web ランタイムの<wbr /><span class="nobr">耐量子暗号(PQC)</span><wbr />対応状況</span>
+        </h1>
+        <p class="lead" data-l="en">
+          This page tracks the
+          <a href="https://wicg.github.io/webcrypto-modern-algos/">post-quantum cryptography
+            support in the Web Cryptography API</a>
+          of JavaScript runtimes, including web browsers. It
+          also sums up how
+          <a href="https://github.com/dajiaji/webpqc">webpqc</a> works on each
+          of them: whether it uses the Web Cryptography API or falls back to its
+          TypeScript implementation.
+        </p>
+        <p class="lead" data-l="ja">
+          Webブラウザを含む JavaScript ランタイムの
+          <a href="https://wicg.github.io/webcrypto-modern-algos/"
+          >Web Cryptography API の耐量子暗号対応</a>状況をトラッキングしているページです。あわせて、<a
+            href="https://github.com/dajiaji/webpqc"
+          >webpqc</a>
+          が各ランタイム上でどう動くか（Web Cryptography API を使うか、TypeScript
+          実装にフォールバックするか）についてもまとめています。
+        </p>
+        <p class="meta" data-l="en">
+          The data on this page is measured by
+          <a
+            href="https://github.com/dajiaji/webpqc/blob/main/.github/workflows/ci_browsers.yml"
+          >the CI of webpqc</a>, and is updated weekly.
+        </p>
+        <p class="meta" data-l="ja">
+          <a
+            href="https://github.com/dajiaji/webpqc/blob/main/.github/workflows/ci_browsers.yml"
+          >webpqc の CI</a>
+          で調査した実測データを掲載しています。<span class="nobr"
+          >データは毎週更新されます。</span>
+        </p>
+      </section>
+
+      <h2>
+        <span data-l="en">Native support in the Web Cryptography API</span>
+        <span data-l="ja">Web Cryptography API のネイティブ対応</span>
+      </h2>
+      <p class="legend" data-l="en">
+        <span><span class="cell yes">✓ yes</span> every check passed</span>
+        <span><span class="cell partial">◐ partial</span> available, but a
+          check failed</span>
+        <span><span class="cell no">✕ no</span> not available</span>
+        <span>* reported by the implementer, not probed</span>
+        <span>Select a cell for the details.</span>
       </p>
-      <p class="meta">
-        Probed by the CI of webpqc. Each column has the date on which the
-        runtime was probed.
+      <p class="legend" data-l="ja">
+        <span><span class="cell yes">✓ yes</span> すべてのチェックに合格</span>
+        <span><span class="cell partial">◐ partial</span> 使えるが、不合格のチェックあり</span>
+        <span><span class="cell no">✕ no</span> 使えない</span>
+        <span>* 実装者による報告（未調査）</span>
+        <span>セルを選ぶと詳細を表示します。</span>
+      </p>
+      <div class="scroll">
+        <table id="native"></table>
+      </div>
+      <div id="detail" aria-live="polite">
+        <span class="meta" data-l="en">Select a cell to see the checks behind
+          it.</span>
+        <span class="meta" data-l="ja">セルを選ぶと、その根拠となったチェックを表示します。</span>
+      </div>
+      <p class="meta note" data-l="en">
+        The browsers are the builds which Playwright installs, and all the
+        runtimes run with their default settings, except † Cloudflare Workers
+        with the compatibility flag <code>webcrypto_modern_algorithms</code>.
+        The columns with * quote the
+        <a href="https://github.com/WICG/webcrypto-modern-algos/issues/25"
+        >implementation status issue</a>
+        of the specification, where a status is given per algorithm family.
+      </p>
+      <p class="meta note" data-l="ja">
+        ブラウザは Playwright がインストールするビルドで、どのランタイムもデフォルト設定で動かしています。ただし
+        † の Cloudflare Workers は互換性フラグ
+        <code>webcrypto_modern_algorithms</code> を付けています。* の列は仕様の<a
+          href="https://github.com/WICG/webcrypto-modern-algos/issues/25"
+        >実装状況の issue</a>からの引用で、対応状況はアルゴリズムのファミリーごとに示されています。
       </p>
 
-      <h2>webpqc on each runtime</h2>
-      <p>
+      <h2>
+        <span data-l="en">webpqc on each runtime</span>
+        <span data-l="ja">各ランタイムでの webpqc</span>
+      </h2>
+      <p data-l="en">
         webpqc works on every runtime below. It uses the native implementation
         of the runtime where there is one which it can use, and its own
         TypeScript implementation otherwise, with the same API and the same
         results.
       </p>
-      <p class="legend">
-        <span><span class="cell yes">native</span> the Web Cryptography API
-          did the encapsulation and the decapsulation (ML-KEM), or the signing
-          and the verification (ML-DSA and SLH-DSA), with the default
-          options</span>
-        <span><span class="cell partial">partly native</span> it did only one
-          of the two</span>
-        <span><span class="cell no">TypeScript</span> ran its own
-          implementation</span>
+      <p data-l="ja">
+        webpqc は下のすべてのランタイムで動きます。使えるネイティブ実装があればそれを使い、なければ自前の
+        TypeScript 実装を使います。どちらでも API と結果は同じです。
+      </p>
+      <p class="legend" data-l="en">
+        <span><span class="cell yes">native</span> both operations in Web
+          Crypto</span>
+        <span><span class="cell partial">partly native</span> one of the
+          two</span>
+        <span><span class="cell ts">TypeScript</span> own implementation</span>
         <span><span class="cell fail">failed</span> did not work</span>
-        <span><span class="cell unknown">not run ‡</span> not known</span>
+        <span><span class="cell unknown">not run ‡</span> see below</span>
+      </p>
+      <p class="legend" data-l="ja">
+        <span><span class="cell yes">native</span> 両方の操作を Web Crypto で実行</span>
+        <span><span class="cell partial">partly native</span> 片方だけ</span>
+        <span><span class="cell ts">TypeScript</span> 自前の実装</span>
+        <span><span class="cell fail">failed</span> 動作せず</span>
+        <span><span class="cell unknown">not run ‡</span> 下記参照</span>
       </p>
       <div class="scroll">
         <table id="webpqc"></table>
       </div>
-      <p class="meta">
-        Observed by watching the calls of <code>crypto.subtle</code> which
+      <p class="meta" data-l="en">
+        The two operations are the encapsulation and the decapsulation
+        (ML-KEM), and the signing and the verification (ML-DSA and SLH-DSA),
+        with the default options of webpqc. Observed by watching the calls of
+        <code>crypto.subtle</code> which
         webpqc makes: a call counts only if it gives a result which webpqc
         takes, as webpqc falls back to TypeScript otherwise. The key generation
         is not in the table: webpqc always does it in TypeScript. HQC
@@ -300,40 +781,182 @@
         parameter sets of SLH-DSA for small signatures (<code>s</code>) takes
         long in TypeScript, so they are run only on a runtime to which webpqc delegates the signing.
       </p>
-
-      <h2>Native support in the Web Cryptography API</h2>
-      <p class="legend">
-        <span><span class="cell yes">✓ yes</span> every check passed</span>
-        <span><span class="cell partial">◐ partial</span> available, but a
-          check failed</span>
-        <span><span class="cell no">✕ no</span> not available</span>
-        <span>* reported by the implementer, not probed</span>
-        <span>Select a cell for the details.</span>
-      </p>
-      <div class="scroll">
-        <table id="native"></table>
-      </div>
-      <div id="detail" aria-live="polite">
-        <span class="meta">Select a cell to see the checks behind it.</span>
-      </div>
-      <p class="meta" style="margin-top: 12px">
-        The browsers are the builds which Playwright installs, and all the
-        runtimes run with their default settings, except † Cloudflare Workers
-        with the compatibility flag <code>webcrypto_modern_algorithms</code>.
-        The columns with * quote the
-        <a href="https://github.com/WICG/webcrypto-modern-algos/issues/25"
-        >implementation status issue</a>
-        of the specification, where a status is given per algorithm family.
+      <p class="meta" data-l="ja">
+        二つの操作とは、カプセル化と脱カプセル化（ML-KEM）、署名と検証（ML-DSA と
+        SLH-DSA）のことで、webpqc のデフォルトのオプションで調べています。webpqc
+        が行う <code>crypto.subtle</code>
+        の呼び出しを監視して判定しており、webpqc
+        が受け入れる結果を返した呼び出しだけを数えます（それ以外では webpqc は
+        TypeScript にフォールバックするため）。鍵生成は表にありません。webpqc
+        は常に TypeScript で行います。HQC（<code>@webpqc/hqc</code>）は Web
+        Cryptography API にないため、常に TypeScript で動きます。ネイティブ実装のあるランタイムでも
+        TypeScript と表示されることがあります。webpqc
+        は警告を出すネイティブ実装を使わないためです。‡ webpqc
+        を実行していません。小さい署名向けの SLH-DSA のパラメータセット（<code>s</code>）は
+        TypeScript での署名に時間がかかるため、webpqc
+        が署名をネイティブに委譲するランタイムでだけ実行しています。
       </p>
 
       <footer>
-        Part of <a href="https://github.com/dajiaji/webpqc">webpqc</a>. The
-        probe and this page are in
-        <a href="https://github.com/dajiaji/webpqc/tree/main/status"
-        ><code>status/</code></a>.
+        <p data-l="en">
+          Part of <a href="https://github.com/dajiaji/webpqc">webpqc</a>. The
+          probe and this page are in
+          <a href="https://github.com/dajiaji/webpqc/tree/main/status"
+          ><code>status/</code></a>.
+        </p>
+        <p data-l="ja">
+          <a href="https://github.com/dajiaji/webpqc">webpqc</a>
+          の一部です。プローブとこのページは
+          <a href="https://github.com/dajiaji/webpqc/tree/main/status"
+          ><code>status/</code></a> にあります。
+        </p>
+        <p>
+          © 2026 AJITOMI Daisuke (<a href="https://github.com/dajiaji"
+          >@dajiaji</a>)
+        </p>
       </footer>
     </main>
 
+    <script>
+      {
+        const root = document.documentElement;
+        const theme = document.querySelector(".theme");
+        const lang = document.querySelector(".lang");
+        const menu = document.getElementById("lang-list");
+        const items = [...menu.querySelectorAll("[role=menuitemradio]")];
+        const TEXT = {
+          en: {
+            title: "State of PQC in Web Runtimes | webpqc",
+            light: "Switch to the light theme",
+            dark: "Switch to the dark theme",
+            lang: "Language",
+          },
+          ja: {
+            title: "Web ランタイムの耐量子暗号(PQC)対応状況 | webpqc",
+            light: "ライトテーマに切り替え",
+            dark: "ダークテーマに切り替え",
+            lang: "言語",
+          },
+        };
+        const save = (key, value) => {
+          try {
+            if (value === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, value);
+          } catch {
+            // not kept
+          }
+        };
+        const chosen = () => {
+          try {
+            const value = localStorage.getItem("lang");
+            return value === "en" || value === "ja" ? value : null;
+          } catch {
+            return null;
+          }
+        };
+        const browserLang = () =>
+          (navigator.languages ?? [navigator.language])
+              .some((l) => /^ja\b/i.test(l ?? ""))
+            ? "ja"
+            : "en";
+        const update = () => {
+          const t = TEXT[root.dataset.lang] ?? TEXT.en;
+          const next = root.dataset.theme === "light" ? "dark" : "light";
+          theme.setAttribute("aria-label", t[next]);
+          theme.title = t[next];
+          lang.setAttribute("aria-label", t.lang);
+          lang.title = t.lang;
+          const current = chosen() ?? "auto";
+          for (const item of items) {
+            item.setAttribute("aria-checked", String(item.dataset.value === current));
+          }
+          document.title = t.title;
+        };
+        const setLang = (value) => {
+          if (root.dataset.lang === value) return;
+          root.lang = root.dataset.lang = value;
+          update();
+          document.dispatchEvent(new Event("langchange"));
+        };
+        update();
+        theme.addEventListener("click", () => {
+          root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+          save("theme", root.dataset.theme);
+          update();
+        });
+        // The logo and the title of the header are shown once the ones of
+        // the page have gone under the header.
+        const brand = document.querySelector(".brand");
+        const header = document.querySelector(".site-header");
+        new IntersectionObserver((entries) => {
+          const entry = entries[entries.length - 1];
+          const gone = !entry.isIntersecting &&
+            entry.boundingClientRect.bottom <= entry.rootBounds.top;
+          brand.setAttribute("aria-hidden", String(!gone));
+        }, { rootMargin: `-${header.offsetHeight}px 0px 0px 0px` })
+          .observe(document.querySelector("h1"));
+        brand.addEventListener("click", (e) => {
+          e.preventDefault();
+          const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+        });
+        // The menu of the languages.
+        const open = (focus) => {
+          menu.hidden = false;
+          lang.setAttribute("aria-expanded", "true");
+          const checked = items.findIndex((i) => i.getAttribute("aria-checked") === "true");
+          if (focus) items[Math.max(checked, 0)].focus();
+        };
+        const close = (focus) => {
+          if (menu.hidden) return;
+          menu.hidden = true;
+          lang.setAttribute("aria-expanded", "false");
+          if (focus) lang.focus();
+        };
+        lang.addEventListener("click", () => {
+          if (menu.hidden) open(false);
+          else close(false);
+        });
+        lang.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            open(true);
+          }
+        });
+        menu.addEventListener("keydown", (e) => {
+          const i = items.indexOf(document.activeElement);
+          if (e.key === "Escape") {
+            e.preventDefault();
+            close(true);
+          } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const step = e.key === "ArrowDown" ? 1 : -1;
+            items[(i + step + items.length) % items.length].focus();
+          } else if (e.key === "Home" || e.key === "End") {
+            e.preventDefault();
+            items[e.key === "Home" ? 0 : items.length - 1].focus();
+          } else if (e.key === "Tab") {
+            close(false);
+          }
+        });
+        for (const item of items) {
+          item.addEventListener("click", () => {
+            const value = item.dataset.value;
+            save("lang", value === "auto" ? null : value);
+            close(true);
+            update();
+            setLang(value === "auto" ? browserLang() : value);
+          });
+        }
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest(".lang-menu")) close(false);
+        });
+        // Follow the browser until a language is chosen on the page.
+        addEventListener("languagechange", () => {
+          if (chosen() === null) setLang(browserLang());
+        });
+      }
+    </script>
     <script type="module" src="./page.js"></script>
   </body>
 </html>
