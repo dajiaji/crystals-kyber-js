@@ -5,6 +5,11 @@
 - Fix the option `useWebCrypto: "auto"` (default) not delegating to the native
   ML-DSA on LLRT and Cloudflare Workers, which were taken for a version of
   Node.js which prints an `ExperimentalWarning`.
+- A signer gives access to nothing but `sign()` and `destroy()`. The object
+  which the functions `create*Signer` return held the implementation as
+  properties: who was given a signer could read the private key which it holds,
+  e.g. with the internal method `_keyMaterial()`, which is removed, or by
+  replacing a method which handles the key, and keep a copy after `destroy()`.
 
 ## Version 0.1.0
 

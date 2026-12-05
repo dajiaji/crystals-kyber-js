@@ -171,27 +171,6 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
   }
 
   /**
-   * What the instance holds of the private key, not copied. The tests of the
-   * internal interfaces of FIPS 204 and of destroy() need it.
-   * @internal
-   */
-  protected _keyMaterial(): {
-    key: Uint8Array;
-    tr: Uint8Array;
-    s1: Poly[];
-    s2: Poly[];
-    t0: Poly[];
-  } {
-    return {
-      key: this.#key,
-      tr: this.#tr,
-      s1: this.#s1,
-      s2: this.#s2,
-      t0: this.#t0,
-    };
-  }
-
-  /**
    * Creates a signer which holds a private key: a 32-octet seed, or a
    * private key in the expanded form of FIPS 204.
    * @internal
@@ -635,4 +614,42 @@ export class MlDsaSigner extends MlDsaBase implements MlDsaSignerInterface {
       }
     }
   }
+}
+
+/**
+ * What the factory functions return: a signer of which nothing but sign()
+ * and destroy() can be reached.
+ *
+ * The implementation is in a private field of JavaScript. Its methods and
+ * its work areas, which handle the private key, are properties which who
+ * holds the instance could read, call or replace: a signer may be given to
+ * a party which is to sign, and not to have the private key.
+ */
+class MlDsaSignerHandle implements MlDsaSignerInterface {
+  #signer: MlDsaSigner;
+
+  constructor(signer: MlDsaSigner) {
+    this.#signer = signer;
+  }
+
+  /** Signs a message: returns signature. */
+  sign(msg: Uint8Array, opts?: MlDsaSignOptions): Promise<Uint8Array> {
+    return this.#signer.sign(msg, opts);
+  }
+
+  /** Erases the private key which the instance holds. */
+  destroy(): void {
+    this.#signer.destroy();
+  }
+}
+
+/**
+ * Creates a signer which holds a private key, for a factory function.
+ */
+export async function createSignerHandle(
+  params: MlDsaParams,
+  sk: Uint8Array,
+  opts?: MlDsaCreateOptions,
+): Promise<MlDsaSignerInterface> {
+  return new MlDsaSignerHandle(await MlDsaSigner._create(params, sk, opts));
 }

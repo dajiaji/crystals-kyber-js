@@ -4,7 +4,7 @@ import type {
   SlhDsaVerifierInterface,
 } from "./interfaces.ts";
 import { SLH_DSA_SHAKE_256F } from "./params.ts";
-import { SlhDsaSigner } from "./slhDsaSigner.ts";
+import { createSignerHandle, SlhDsaSigner } from "./slhDsaSigner.ts";
 import { SlhDsaVerifier } from "./slhDsaVerifier.ts";
 
 /**
@@ -71,7 +71,7 @@ export function createSlhDsaShake256fSigner(
   sk: Uint8Array,
   opts?: SlhDsaCreateOptions,
 ): Promise<SlhDsaSignerInterface> {
-  return SlhDsaSigner._create(SLH_DSA_SHAKE_256F, sk, opts);
+  return createSignerHandle(SLH_DSA_SHAKE_256F, sk, opts);
 }
 
 /**

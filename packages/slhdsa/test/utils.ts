@@ -103,10 +103,15 @@ export function createSuite<
  * vectors for slh_sign_internal need.
  */
 export class TestableSigner extends SlhDsaSigner {
+  // PK.seed, which is public: a signer gives no access to the private key
+  // which it holds, of which it is a part.
+  #pkSeed: Uint8Array = new Uint8Array(0);
+
   static create(params: SlhDsaParams, sk: Uint8Array): TestableSigner {
     try {
       const signer = new TestableSigner(params, globalThis.crypto);
       signer._importKey(sk);
+      signer.#pkSeed = sk.slice(2 * params.n, 3 * params.n);
       return signer;
     } catch (e: unknown) {
       throw new SlhDsaError(e);
@@ -120,8 +125,7 @@ export class TestableSigner extends SlhDsaSigner {
   signInternal(msg: Uint8Array, addrnd?: Uint8Array): Uint8Array {
     try {
       // PK.seed is used in place of addrnd for the deterministic variant
-      const n = this._n;
-      const optRand = addrnd ?? this._privateKey().subarray(2 * n, 3 * n);
+      const optRand = addrnd ?? this.#pkSeed;
       return this._signInternal([msg], optRand);
     } catch (e: unknown) {
       throw new SlhDsaError(e);
@@ -223,4 +227,61 @@ export function createTestableSlhDsa(name: string): TestableSlhDsa {
     verifyInternal: (pk, sig, msg) =>
       TestableVerifier.create(params, pk).verifyInternal(sig, msg),
   };
+}
+
+/**
+ * Creates a signer, and returns it with the arrays in which it holds the
+ * private key `sk`.
+ *
+ * A signer gives no access to the private key which it holds, so the arrays
+ * which are allocated while it is created are recorded: the ones which have
+ * the key afterwards are what the signer holds.
+ */
+export async function createRecorded<T>(
+  sk: Uint8Array,
+  create: () => Promise<T>,
+): Promise<[T, Uint8Array[]]> {
+  const allocated: Uint8Array[] = [];
+  const original = globalThis.Uint8Array;
+  class Recorded extends original {
+    // deno-lint-ignore no-explicit-any
+    constructor(...args: any[]) {
+      super(...(args as [number]));
+      allocated.push(this);
+    }
+  }
+  let created: T;
+  try {
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).Uint8Array = Recorded;
+    created = await create();
+  } finally {
+    globalThis.Uint8Array = original;
+  }
+  const held = allocated.filter((x) =>
+    x.length === sk.length && x.every((v, i) => v === sk[i])
+  );
+  if (held.length === 0) {
+    throw new Error("no array has the private key");
+  }
+  return [created, held];
+}
+
+/**
+ * Creates the implementation of a signer, which the functions of the
+ * package hide: the tests of what an operation leaves behind, and of what
+ * runs inside sign(), need it.
+ *
+ * @param set The parameter set: "128s", "128f", ...
+ */
+export function createInternalSigner(
+  set: string,
+  sk: Uint8Array,
+  opts?: SlhDsaCreateOptions,
+): Promise<SlhDsaSigner> {
+  const params = PARAMS[`SLH-DSA-SHAKE-${set}`];
+  if (params === undefined) {
+    throw new Error(`unknown parameter set: ${set}`);
+  }
+  return SlhDsaSigner._create(params, sk, opts);
 }

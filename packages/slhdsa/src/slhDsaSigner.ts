@@ -200,15 +200,6 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
   }
 
   /**
-   * The private key which the instance holds, not copied. The tests of the
-   * internal interfaces of FIPS 205 and of destroy() need it.
-   * @internal
-   */
-  protected _privateKey(): Uint8Array {
-    return this.#sk;
-  }
-
-  /**
    * Creates a signer which holds a copy of a private key.
    * @internal
    */
@@ -554,4 +545,42 @@ export class SlhDsaSigner extends SlhDsaBase implements SlhDsaSignerInterface {
     deriveAddress(pkAdrs, adrs, FORS_ROOTS);
     this._hashLong(this._node, 0, pkAdrs, roots);
   }
+}
+
+/**
+ * What the factory functions return: a signer of which nothing but sign()
+ * and destroy() can be reached.
+ *
+ * The implementation is in a private field of JavaScript. Its methods and
+ * its work areas, which handle the private key, are properties which who
+ * holds the instance could read, call or replace: a signer may be given to
+ * a party which is to sign, and not to have the private key.
+ */
+class SlhDsaSignerHandle implements SlhDsaSignerInterface {
+  #signer: SlhDsaSigner;
+
+  constructor(signer: SlhDsaSigner) {
+    this.#signer = signer;
+  }
+
+  /** Signs a message: returns signature. */
+  sign(msg: Uint8Array, opts?: SlhDsaSignOptions): Promise<Uint8Array> {
+    return this.#signer.sign(msg, opts);
+  }
+
+  /** Erases the private key which the instance holds. */
+  destroy(): void {
+    this.#signer.destroy();
+  }
+}
+
+/**
+ * Creates a signer which holds a private key, for a factory function.
+ */
+export async function createSignerHandle(
+  params: SlhDsaParams,
+  sk: Uint8Array,
+  opts?: SlhDsaCreateOptions,
+): Promise<SlhDsaSignerInterface> {
+  return new SlhDsaSignerHandle(await SlhDsaSigner._create(params, sk, opts));
 }

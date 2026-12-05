@@ -19,6 +19,8 @@ import {
   type MlDsaVerifierInterface,
 } from "../mod.ts";
 import { Keccak } from "../src/deps.ts";
+import { MlDsaSigner } from "../src/mlDsaSigner.ts";
+import { ML_DSA_44, ML_DSA_65, ML_DSA_87 } from "../src/params.ts";
 
 declare const Deno: undefined;
 const isDeno = () => typeof Deno !== "undefined";
@@ -64,6 +66,15 @@ export interface MlDsaSuite {
     sk: Uint8Array,
     opts?: MlDsaCreateOptions,
   ): Promise<MlDsaSignerInterface>;
+  /**
+   * Creates the implementation of a signer, which createSigner() hides:
+   * the tests of the internal interfaces of FIPS 204, and of what an
+   * operation leaves behind, need it.
+   */
+  createInternalSigner(
+    sk: Uint8Array,
+    opts?: MlDsaCreateOptions,
+  ): Promise<MlDsaSignerInterface>;
   createVerifier(
     pk: Uint8Array,
     opts?: MlDsaCreateOptions,
@@ -80,6 +91,8 @@ export const SUITES: Record<ParameterSet, MlDsaSuite> = {
     deriveKeyPair: deriveMlDsa44KeyPair,
     expandPrivateKey: expandMlDsa44PrivateKey,
     createSigner: createMlDsa44Signer,
+    createInternalSigner: (sk, opts) =>
+      MlDsaSigner._create(ML_DSA_44, sk, opts),
     createVerifier: createMlDsa44Verifier,
   },
   "ML-DSA-65": {
@@ -91,6 +104,8 @@ export const SUITES: Record<ParameterSet, MlDsaSuite> = {
     deriveKeyPair: deriveMlDsa65KeyPair,
     expandPrivateKey: expandMlDsa65PrivateKey,
     createSigner: createMlDsa65Signer,
+    createInternalSigner: (sk, opts) =>
+      MlDsaSigner._create(ML_DSA_65, sk, opts),
     createVerifier: createMlDsa65Verifier,
   },
   "ML-DSA-87": {
@@ -102,6 +117,8 @@ export const SUITES: Record<ParameterSet, MlDsaSuite> = {
     deriveKeyPair: deriveMlDsa87KeyPair,
     expandPrivateKey: expandMlDsa87PrivateKey,
     createSigner: createMlDsa87Signer,
+    createInternalSigner: (sk, opts) =>
+      MlDsaSigner._create(ML_DSA_87, sk, opts),
     createVerifier: createMlDsa87Verifier,
   },
 };
@@ -138,14 +155,18 @@ export function signMu(
   return internals(signer)._signMu(mu, rnd);
 }
 
-/** ML-DSA.Sign_internal for a formatted message M'. */
+/**
+ * ML-DSA.Sign_internal for a formatted message M'. A signer gives no access
+ * to the private key which it holds, so tr is computed from the public key.
+ */
 export function signInternal(
   signer: MlDsaSignerInterface,
+  pk: Uint8Array,
   mPrime: Uint8Array,
   rnd: Uint8Array,
 ): Uint8Array {
-  // mu = H(tr || M', 64)
-  return signMu(signer, h64(internals(signer)._keyMaterial().tr, mPrime), rnd);
+  // tr = H(pk, 64), mu = H(tr || M', 64)
+  return signMu(signer, h64(h64(pk), mPrime), rnd);
 }
 
 /** ML-DSA.Verify_internal with an externally computed mu. */

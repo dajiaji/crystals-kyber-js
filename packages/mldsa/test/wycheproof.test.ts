@@ -111,7 +111,7 @@ PARAMETER_SETS.forEach((parameterSet) =>
             continue;
           }
           const sk = await getPrivateKey(group, suite);
-          const signer = await suite.createSigner(sk);
+          const signer = await suite.createInternalSigner(sk);
           const verifier = await suite.createVerifier(
             hexToBytes(group.publicKey as string),
           );
