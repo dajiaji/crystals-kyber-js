@@ -5,6 +5,8 @@
 <h1 align="center">@webpqc/fndsa</h1>
 
 <div align="center">
+<a href="https://jsr.io/@webpqc/fndsa"><img src="https://jsr.io/badges/@webpqc/fndsa" alt="JSR"/></a>
+<a href="https://www.npmjs.com/package/@webpqc/fndsa"><img src="https://img.shields.io/npm/v/@webpqc/fndsa?color=%23EE3214" alt="NPM"/></a>
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_browsers.yml/badge.svg" alt="Browser CI" />
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_node.yml/badge.svg" alt="Node.js CI" />
 <img src="https://github.com/dajiaji/webpqc/actions/workflows/ci_deno.yml/badge.svg" alt="Deno CI" />
@@ -18,6 +20,12 @@ An experimental FN-DSA (Falcon) implementation written in TypeScript.<br>
 </div>
 <p></p>
 
+<div align="center">
+
+[Documentation for main](https://dajiaji.github.io/webpqc/docs/fndsa/main/)
+
+</div>
+
 > [!WARNING]
 > FN-DSA is not standardized yet: FIPS 206 has not been published, even as a
 > draft. This package implements **Falcon of the round 3 submission**
@@ -29,10 +37,9 @@ An experimental FN-DSA (Falcon) implementation written in TypeScript.<br>
 > change when the draft is published.
 
 > [!WARNING]
-> This package is at an early stage, and is not published yet. The API may
-> change, and the implementation has not been audited. See also
-> [Limitations](#limitations): signing uses the floating-point arithmetic of
-> JavaScript on secret values.
+> This package is at an early stage. The API may change, and the implementation
+> has not been audited. See also [Limitations](#limitations): signing uses the
+> floating-point arithmetic of JavaScript on secret values.
 
 - ✅ Falcon-512 and Falcon-1024 of the round 3 submission, as FN-DSA-512 and
   FN-DSA-1024.
@@ -53,6 +60,21 @@ An experimental FN-DSA (Falcon) implementation written in TypeScript.<br>
   other one (`count = 82` of Falcon-1024) is of 1281 octets, which does not fit
   in the fixed size of 1280: another signature is sampled instead, as the padded
   format of the reference implementation does.
+
+## Installation
+
+`@webpqc/fndsa` is published on [JSR](https://jsr.io/@webpqc/fndsa) and
+[npm](https://www.npmjs.com/package/@webpqc/fndsa). It is an ESM-only package,
+and requires Node.js 20 or later.
+
+```sh
+# Node.js, Cloudflare Workers and Bun, using npm:
+npm install @webpqc/fndsa
+# Node.js, Cloudflare Workers and Bun, using jsr:
+npx jsr add @webpqc/fndsa
+# Deno:
+deno add jsr:@webpqc/fndsa
+```
 
 ## Usage
 
