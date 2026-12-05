@@ -54,3 +54,11 @@ export function assertBytes(value: unknown, name: string): void {
 export function copyBytes(value: Uint8Array): Uint8Array {
   return new Uint8Array(value);
 }
+
+/** The Web Cryptography API of the runtime, which gives the random values. */
+export function getCrypto(): Crypto {
+  if (globalThis.crypto === undefined) {
+    throw new Error("Web Crypto API is not available");
+  }
+  return globalThis.crypto;
+}

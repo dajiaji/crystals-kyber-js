@@ -412,9 +412,16 @@ SUITES.forEach((p) =>
         const [pk, sk] = await keyPair(p);
         const signer = await p.createSigner(sk);
         const verifier = await p.createVerifier(pk);
-        const sig = await signer.sign(msg);
+        // A signature with a padding of two octets at least, so that a part
+        // of the padding can be left. Most signatures have one: fewer than
+        // one in a hundred of FN-DSA-1024 fills the fixed size, or all but
+        // one octet of it, and another one is made then.
+        let sig = await signer.sign(msg);
+        while (unpaddedLength(sig) > p.sig - 2) {
+          sig = await signer.sign(msg);
+        }
         const end = unpaddedLength(sig);
-        assertEquals(end < p.sig, true);
+        assertEquals(end < p.sig - 1, true);
 
         // Without the padding, which is the compressed format of Falcon.
         assertEquals(await verifier.verify(sig.subarray(0, end), msg), true);

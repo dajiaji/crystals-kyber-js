@@ -35,9 +35,8 @@ An SLH-DSA (NIST FIPS 205) implementation written in TypeScript.<br>
   it, and falls back to the TypeScript implementation otherwise.
 - ✅ Deterministic key generation support.
 - ✅ No dependencies on other libraries.
-- ✅ Tree-shaking friendly: the verifier is separated from the signer, so an
-  application which only verifies signatures does not bundle the code for key
-  generation and signing.
+- ✅ Tree-shaking friendly: key generation, the signer and the verifier are
+  separated, so an application bundles only the code of the roles which it uses.
 - ✅ The same API style as [`@webpqc/mlkem`](../mlkem/) and
   [`@webpqc/mldsa`](../mldsa/).
 - ✅ Passed all the tests for the pure SLH-DSA with SHAKE published by
@@ -232,8 +231,8 @@ There are four functions for each parameter set, e.g. for SLH-DSA-SHAKE-128s:
 | `createSlhDsaShake128sSigner(sk, opts?)`   | `SlhDsaSignerInterface`, which holds the private key `sk`.  |
 | `createSlhDsaShake128sVerifier(pk, opts?)` | `SlhDsaVerifierInterface`, which holds the public key `pk`. |
 
-The signer is separated from the verifier, so that a bundler includes only the
-code of the role which an application uses.
+Key generation, the signer and the verifier are separated, so that a bundler
+includes only the code of the roles which an application uses.
 
 | Interface                 | Member                    | Description                                                 |
 | ------------------------- | ------------------------- | ----------------------------------------------------------- |

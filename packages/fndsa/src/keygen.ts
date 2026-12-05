@@ -83,11 +83,12 @@ import { computePublic } from "./vrfy.ts";
  * they are in the decreasing order.
  *
  * The table of the reference implementation (PRIMES) is computed by
- * mkPrimes() when a key pair is first generated, which takes a few
- * milliseconds, as its values are large numbers which do not compress: the
+ * mkPrimes(), as its values are large numbers which do not compress: the
  * primes are all the ones of that form from the largest one, g is
  * x^((p-1)/2048) for the smallest x which gives a primitive root, and s
- * follows from the primes.
+ * follows from the primes. Only the primes which a degree needs are
+ * computed, when a key pair of that degree is first generated: see
+ * primeCount().
  */
 const PRIMES = /* @__PURE__ */ new Uint32Array(3 * 521);
 
@@ -101,10 +102,31 @@ const PRIME_0 = 2147473409;
 const PRIME_GAPS =
   "K#'+%%&0(#=$+(&+H+&-&$;.$,1-).(*7+(%#-+5%$#61.5*#1(%$%((#.*&+.+'I:()0%#(+(%-2'(>1$1&*11()0&$)73&@10,=+'#$(+%%(+:)1%%Q>%(7*&6%&*4,'++#0#10P+$)((7'4(5-(%#+(%9%G%+*:%4+>(-+&%1+F%7-,$,$%)-1%&('&*++77%)T)4%71%-&','/+',':.%)'1/+%=*:,F1$#.$J<(,*.%%)=7C'&$1+)41'#0(2.(3)('A($)C$&01,(.R3&1+((0#'/'O,((*(#$;*&1::-#C(1?)'#'&E&7%%1*(%.#%31,%-5((+0)0%2K+5.*#3%(#T.%4.%+(@,-&+'()+*#-%#+3&+%B%/6)*(/=%.'%#L%-(&'&$%74)(.*+,%('2110#-.)*1=,('&'D$).*#',+U3,*.%+(1,1<#47('.;B(:#=(@'((%#%'%%&$&$1.7+80#%468-)%-:77&%-+1%)3#:4(.:%('(1+)'4#+386";
 
-/** Computes PRIMES. The values are public: this is not constant-time. */
-function mkPrimes(): void {
-  let p = PRIME_0;
-  for (let u = 0; u < 521; u++) {
+/** The number of the primes of PRIMES which are computed so far. */
+let primesDone = 0;
+
+/**
+ * x^e modulo p for e < 2^20, where x and the result are in the Montgomery
+ * representation. The values are public: this is not constant-time.
+ */
+function modpPow(x: number, e: number, p: number, p0i: number): number {
+  let y = modpR(p);
+  for (let i = 19; i >= 0; i--) {
+    y = modpMontymul(y, y, p, p0i);
+    if ((e >>> i) & 1) {
+      y = modpMontymul(y, x, p, p0i);
+    }
+  }
+  return y;
+}
+
+/**
+ * Computes the first `count` primes of PRIMES, after the ones which are
+ * computed already. The values are public: this is not constant-time.
+ */
+function mkPrimes(count: number): void {
+  let p = primesDone > 0 ? PRIMES[3 * (primesDone - 1)] : PRIME_0;
+  for (let u = primesDone; u < count; u++) {
     if (u > 0) {
       p -= (PRIME_GAPS.charCodeAt(u - 1) - 34) << 11;
     }
@@ -112,18 +134,12 @@ function mkPrimes(): void {
     const R = modpR(p);
     const R2 = modpR2(p, p0i);
 
-    // g = x^((p-1)/2048) has the order 2048 if g^1024 = -1.
+    // g = x^((p-1)/2048) has the order 2048 if g^1024 = -1. x = 2 never
+    // does: 2 is a square modulo p, as p = 1 mod 8.
     const e = (p - 1) >>> 11;
     let g = 0;
-    for (let x = 2; g === 0; x++) {
-      const xm = modpMontymul(x, R2, p, p0i);
-      let y = R;
-      for (let i = 19; i >= 0; i--) {
-        y = modpMontymul(y, y, p, p0i);
-        if ((e >>> i) & 1) {
-          y = modpMontymul(y, xm, p, p0i);
-        }
-      }
+    for (let x = 3; g === 0; x++) {
+      const y = modpPow(modpMontymul(x, R2, p, p0i), e, p, p0i);
       let z = y;
       for (let i = 0; i < 10; i++) {
         z = modpMontymul(z, z, p, p0i);
@@ -133,26 +149,28 @@ function mkPrimes(): void {
       }
     }
 
-    // The product of the previous primes, which are between p and 2p.
+    // The product of the previous primes, which are between p and 2p. Each
+    // multiplication divides by R: R^u, which is R2^u in the Montgomery
+    // representation, is multiplied back afterwards.
     let q = 1;
     for (let v = 0; v < u; v++) {
-      q = modpMontymul(
-        q,
-        modpMontymul(PRIMES[3 * v] - p, R2, p, p0i),
-        p,
-        p0i,
-      );
+      q = modpMontymul(q, PRIMES[3 * v] - p, p, p0i);
     }
+    q = modpMontymul(q, modpPow(R2, u, p, p0i), p, p0i);
     PRIMES[3 * u] = p;
     PRIMES[3 * u + 1] = g;
     PRIMES[3 * u + 2] = modpDiv(R, q, p, p0i, R);
   }
+  primesDone = count;
 }
 
-/** PRIMES, for the tests. */
-export function primes(): Uint32Array {
-  if (PRIMES[0] === 0) {
-    mkPrimes();
+/**
+ * PRIMES, with its first `count` primes at least: all of them by default,
+ * for the tests.
+ */
+export function primes(count: number = 521): Uint32Array {
+  if (count > primesDone) {
+    mkPrimes(count);
   }
   return PRIMES;
 }
@@ -1346,6 +1364,16 @@ const MAX_BL_SMALL = [1, 1, 2, 2, 4, 7, 14, 27, 53, 106, 209];
 const MAX_BL_LARGE = [2, 2, 5, 7, 12, 21, 40, 78, 157, 308];
 
 /**
+ * The number of the primes of PRIMES which the key generation of the degree
+ * 2^logn uses: an integer of n words is its values modulo the first n
+ * primes, and the longest integers are the ones of the depths up to logn
+ * for f and g, and up to logn - 1 for F and G.
+ */
+function primeCount(logn: number): number {
+  return Math.max(MAX_BL_SMALL[logn], MAX_BL_LARGE[logn - 1]);
+}
+
+/**
  * The average and the standard deviation of the maximum size, in bits, of
  * the coefficients of (f, g), by depth: they give the bounds for the Babai
  * reduction.
@@ -2376,7 +2404,7 @@ export function keygen(
   logn: number,
 ): void {
   const n = 1 << logn;
-  primes();
+  primes(primeCount(logn));
 
   // The size of the work area of the C code (FALCON_KEYGEN_TEMP_*), in
   // 32-bit words.

@@ -32,7 +32,8 @@ An ML-DSA (NIST FIPS 204) implementation written in TypeScript.<br>
 - ✅ Hedged and deterministic signing, with a context string.
 - ✅ Uses the native ML-DSA of the Web Cryptography API when the runtime has it,
   and falls back to the TypeScript implementation otherwise.
-- ✅ Tree-shaking friendly: the verifier is separated from the signer.
+- ✅ Tree-shaking friendly: key generation, the signer and the verifier are
+  separated, so an application bundles only the code of the roles which it uses.
 - ✅ Passed all the tests for the pure ML-DSA published by
   [usnistgov/ACVP-Server](https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files)
   and

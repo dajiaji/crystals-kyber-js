@@ -3,7 +3,12 @@ import type {
   MlDsaSignerInterface,
   MlDsaVerifierInterface,
 } from "./interfaces.ts";
-import { createSignerHandle, MlDsaSigner } from "./mlDsaSigner.ts";
+import {
+  deriveKeyPair,
+  expandPrivateKey,
+  generateKeyPair,
+} from "./mlDsaKeyGen.ts";
+import { createSignerHandle } from "./mlDsaSigner.ts";
 import { MlDsaVerifier } from "./mlDsaVerifier.ts";
 import { ML_DSA_87 } from "./params.ts";
 
@@ -37,7 +42,7 @@ import { ML_DSA_87 } from "./params.ts";
  * ```
  */
 export function generateMlDsa87KeyPair(): Promise<[Uint8Array, Uint8Array]> {
-  return MlDsaSigner._generateKeyPair(ML_DSA_87);
+  return generateKeyPair(ML_DSA_87);
 }
 
 /**
@@ -51,7 +56,7 @@ export function generateMlDsa87KeyPair(): Promise<[Uint8Array, Uint8Array]> {
 export function deriveMlDsa87KeyPair(
   seed: Uint8Array,
 ): Promise<[Uint8Array, Uint8Array]> {
-  return MlDsaSigner._deriveKeyPair(ML_DSA_87, seed);
+  return deriveKeyPair(ML_DSA_87, seed);
 }
 
 /**
@@ -65,7 +70,7 @@ export function deriveMlDsa87KeyPair(
  * @returns A promise that resolves to the private key in the expanded form.
  */
 export function expandMlDsa87PrivateKey(seed: Uint8Array): Promise<Uint8Array> {
-  return MlDsaSigner._expandPrivateKey(ML_DSA_87, seed);
+  return expandPrivateKey(ML_DSA_87, seed);
 }
 
 /**
