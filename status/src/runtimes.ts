@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server } from "node:http";
+import { createServer as createNetServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
@@ -23,11 +24,20 @@ export interface Target {
   run(): Promise<ProbeResult>;
 }
 
-const BROWSERS = {
-  chromium: "Chromium",
-  firefox: "Firefox",
-  webkit: "WebKit",
-} as const;
+/**
+ * The browsers which Playwright drives: the builds which it installs, and
+ * Chrome and Edge as they are installed on the system (`channel`).
+ */
+const BROWSERS: Record<
+  string,
+  { name: string; type: "chromium" | "firefox" | "webkit"; channel?: string }
+> = {
+  chrome: { name: "Chrome", type: "chromium", channel: "chrome" },
+  edge: { name: "Edge", type: "chromium", channel: "msedge" },
+  chromium: { name: "Chromium", type: "chromium" },
+  firefox: { name: "Firefox", type: "firefox" },
+  webkit: { name: "WebKit", type: "webkit" },
+};
 
 /**
  * The browsers which Playwright does not drive. Each is started without a
@@ -52,6 +62,11 @@ const POSTING_BROWSERS = {
     args: (dir: string) => ["--headless=manual", `--profile-path=${dir}`],
   },
 } as const;
+
+/** The driver of Safari, which macOS has. */
+const SAFARI_DRIVER = "safaridriver";
+/** How long the driver may take to start. */
+const DRIVER_TIMEOUT_MS = 30_000;
 
 /** What post.html posts: the result, or the message of an error. */
 interface Posted {
@@ -152,12 +167,18 @@ function serve(waiting: Waiting): Promise<Server> {
   });
 }
 
-async function runBrowser(
-  name: keyof typeof BROWSERS,
-  origin: string,
-): Promise<ProbeResult> {
+async function runBrowser(id: string, origin: string): Promise<ProbeResult> {
+  const { name, type, channel } = BROWSERS[id];
   const playwright = await import("playwright");
-  const browser = await playwright[name].launch();
+  const browser = await playwright[type].launch({ channel }).catch(
+    (e: unknown) => {
+      if (channel === undefined || !/is not found at/.test(String(e))) throw e;
+      // A browser of the system which is not installed is skipped, as a
+      // command which is not found is.
+      const error = new Error(`${name} is not installed`, { cause: e });
+      throw Object.assign(error, { code: "ENOENT" });
+    },
+  );
   try {
     const page = await browser.newPage();
     await page.goto(`${origin}/blank.html`);
@@ -169,7 +190,7 @@ async function runBrowser(
       };
       return await runProbe();
     });
-    result.runtime = { name: BROWSERS[name], version: browser.version() };
+    result.runtime = { name, version: browser.version() };
     return result;
   } finally {
     await browser.close();
@@ -184,6 +205,54 @@ function end(child: ChildProcess): void {
     process.kill(-child.pid, "SIGKILL");
   } catch {
     child.kill("SIGKILL");
+  }
+}
+
+/**
+ * Waits for the result which the page of `query` (public/post.html) posts,
+ * once `child` has opened it. `open` is what is still to be done for that,
+ * if starting `child` is not all. The version is what `version` matches in
+ * the user agent.
+ */
+async function resultPosted(
+  waiting: Waiting,
+  query: string,
+  child: ChildProcess,
+  runtime: { name: string; version: RegExp },
+  open?: () => Promise<void>,
+): Promise<ProbeResult> {
+  const command = child.spawnfile;
+  // The end of what it says, which is shown only if it fails.
+  let said = "";
+  child.stderr!.on("data", (chunk: Buffer) => {
+    said = (said + chunk.toString()).slice(-4096);
+  });
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const posted = await new Promise<Posted>((resolve, reject) => {
+      waiting.set(query, resolve);
+      child.on("error", reject);
+      child.on("exit", (code, signal) => {
+        reject(new Error(`${command} exited: ${code ?? signal}`));
+      });
+      timer = setTimeout(() => {
+        reject(new Error(`${command} did not post a result in time`));
+      }, TIMEOUT_MS);
+      open?.().catch(reject);
+    });
+    const result = posted.result;
+    if (result === undefined) {
+      throw new Error(posted.error ?? `${command} posted no result`);
+    }
+    const version = runtime.version.exec(result.runtime.userAgent ?? "");
+    result.runtime = { name: runtime.name, version: version?.[1] ?? "" };
+    return result;
+  } catch (e: unknown) {
+    process.stderr.write(said);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    waiting.delete(query);
   }
 }
 
@@ -202,39 +271,11 @@ async function runPosting(
     [...args(dir), `${origin}/post.html${query}`],
     { detached: true, stdio: ["ignore", "ignore", "pipe"] },
   );
-  // The end of what it says, which is shown only if it fails.
-  let said = "";
-  child.stderr!.on("data", (chunk: Buffer) => {
-    said = (said + chunk.toString()).slice(-4096);
-  });
-  let timer: NodeJS.Timeout | undefined;
   try {
-    const posted = await new Promise<Posted>((resolve, reject) => {
-      waiting.set(query, resolve);
-      child.on("error", reject);
-      child.on("exit", (code, signal) => {
-        reject(new Error(`${command} exited: ${code ?? signal}`));
-      });
-      timer = setTimeout(() => {
-        reject(new Error(`${command} did not post a result in time`));
-      }, TIMEOUT_MS);
-    });
-    const result = posted.result;
-    if (result === undefined) {
-      throw new Error(posted.error ?? `${command} posted no result`);
-    }
     // The version is in the user agent, e.g. "Servo/0.8.0".
-    const version = new RegExp(`${name}/(\\S+)`).exec(
-      result.runtime.userAgent ?? "",
-    );
-    result.runtime = { name, version: version?.[1] ?? "" };
-    return result;
-  } catch (e: unknown) {
-    process.stderr.write(said);
-    throw e;
+    const version = new RegExp(`${name}/(\\S+)`);
+    return await resultPosted(waiting, query, child, { name, version });
   } finally {
-    clearTimeout(timer);
-    waiting.delete(query);
     end(child);
     // The processes may still write to it while they end.
     await rm(dir, {
@@ -243,6 +284,106 @@ async function runPosting(
       maxRetries: 10,
       retryDelay: 100,
     });
+  }
+}
+
+/** A port which nothing listens on. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createNetServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+/**
+ * Sends a command of WebDriver to a driver, and gives the value which it
+ * answers with.
+ */
+async function drive(
+  driver: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  timeout = TIMEOUT_MS,
+): Promise<unknown> {
+  const res = await fetch(`${driver}${path}`, {
+    method,
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
+  });
+  const { value } = await res.json() as { value?: unknown };
+  if (!res.ok) {
+    const message = (value as { message?: string } | null)?.message;
+    throw new Error(message ?? `${method} ${path}: ${res.status}`);
+  }
+  return value;
+}
+
+/**
+ * Probes Safari. Only its driver starts it without the settings and the data
+ * of the user, so the driver is told to open the page which posts the result
+ * to the server, on which the browsers above are started.
+ */
+async function runSafari(
+  origin: string,
+  waiting: Waiting,
+): Promise<ProbeResult> {
+  // The driver does not choose a port by itself.
+  const port = await freePort();
+  const driver = `http://localhost:${port}`;
+  const query = `?${randomUUID()}`;
+  const child = spawn(SAFARI_DRIVER, ["--port", `${port}`], {
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let session: string | undefined;
+  const open = async () => {
+    // Until the driver listens.
+    const deadline = Date.now() + DRIVER_TIMEOUT_MS;
+    for (;;) {
+      // It could not be started, or ended, which `resultPosted` reports.
+      if (
+        child.pid === undefined || child.exitCode !== null ||
+        child.signalCode !== null
+      ) {
+        return;
+      }
+      try {
+        await drive(driver, "GET", "/status", undefined, 5_000);
+        break;
+      } catch (e: unknown) {
+        if (Date.now() > deadline) {
+          throw new Error(`${SAFARI_DRIVER} did not start in time`, {
+            cause: e,
+          });
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    const { sessionId } = await drive(driver, "POST", "/session", {
+      capabilities: { alwaysMatch: { browserName: "safari" } },
+    }) as { sessionId: string };
+    session = sessionId;
+    await drive(driver, "POST", `/session/${session}/url`, {
+      url: `${origin}/post.html${query}`,
+    });
+  };
+  try {
+    // The version is in the user agent, e.g. "Version/26.1 Safari/605.1.15".
+    const runtime = { name: "Safari", version: /Version\/(\S+)/ };
+    return await resultPosted(waiting, query, child, runtime, open);
+  } finally {
+    // The window which the driver opened is closed with the session, if
+    // the driver still answers.
+    if (session !== undefined) {
+      await drive(driver, "DELETE", `/session/${session}`, undefined, 10_000)
+        .catch(() => {});
+    }
+    child.kill();
   }
 }
 
@@ -331,10 +472,11 @@ export function targets(): { targets: Target[]; close(): void } {
         id: "workerd-flag",
         run: () => runWorkerd(["webcrypto_modern_algorithms"]),
       },
-      ...(Object.keys(BROWSERS) as (keyof typeof BROWSERS)[]).map((name) => ({
-        id: name,
-        run: async () => runBrowser(name, await origin()),
+      ...Object.keys(BROWSERS).map((id) => ({
+        id,
+        run: async () => runBrowser(id, await origin()),
       })),
+      { id: "safari", run: async () => runSafari(await origin(), waiting) },
       ...(Object.keys(POSTING_BROWSERS) as (keyof typeof POSTING_BROWSERS)[])
         .map((id) => ({
           id,
