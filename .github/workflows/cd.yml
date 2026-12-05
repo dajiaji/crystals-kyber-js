@@ -44,6 +44,10 @@ jobs:
         if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
         working-directory: ./packages/fndsa
         run: deno publish
+      - name: Run deno publish for jose
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        working-directory: ./packages/jose
+        run: deno publish
 
   publish-to-npm:
     runs-on: ubuntu-latest
@@ -120,6 +124,7 @@ jobs:
           stage_if_needed webpqc-hqc
           stage_if_needed webpqc-slhdsa
           stage_if_needed webpqc-fndsa
+          stage_if_needed webpqc-jose
           if [ ${#failed[@]} -gt 0 ]; then
             echo "::error::Failed to stage: ${failed[*]}"
             exit 1

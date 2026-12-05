@@ -11,7 +11,7 @@ This policy applies to all the packages of this repository.
 | [@webpqc/slhdsa](./packages/slhdsa/) | SLH-DSA (NIST FIPS 205)                                 | The latest published release only |
 | [@webpqc/hqc](./packages/hqc/)       | HQC (HQC specifications v5.1)                           | The latest published release only |
 | [@webpqc/fndsa](./packages/fndsa/)   | FN-DSA (experimental: Falcon of the round 3 submission) | The latest published release only |
-| [@webpqc/jose](./packages/jose/)     | JOSE (JWK and JWS) for post-quantum cryptography        | Not published yet                 |
+| [@webpqc/jose](./packages/jose/)     | JOSE (JWK and JWS) for post-quantum cryptography        | The latest published release only |
 
 The packages whose version is `0.x` are at an early stage, and their API may
 change. A security fix for them is released as a new version, and is not

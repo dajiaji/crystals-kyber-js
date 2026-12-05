@@ -1,6 +1,8 @@
 # Changes
 
-## Unreleased
+## Version 0.0.1
+
+Released 2026-12-05
 
 - Add JWK: the functions `exportPublicJwk`, `exportPrivateJwk`,
   `importPublicJwk`, `importPrivateJwk` and `calculateJwkThumbprint` for the
