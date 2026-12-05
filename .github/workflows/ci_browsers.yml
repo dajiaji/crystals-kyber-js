@@ -265,22 +265,16 @@ jobs:
           # Without a display, as the probe is run.
           QT_QPA_PLATFORM=offscreen "${RUNNER_TEMP}/squashfs-root/usr/bin/ladybird" --version
           echo "${RUNNER_TEMP}/squashfs-root/usr/bin" >> "$GITHUB_PATH"
-      - name: Install the latest Electron
-        # The latest release of its package of npm, which downloads Electron
-        # when it is run for the first time, and checks it against the digests
-        # which the package has. Electron is left out of the page if this
-        # fails.
+      - name: Install the libraries of Electron
+        # The ones which Electron is linked with. Electron itself is one of
+        # the dependencies of the tool, as workerd: its package downloads it
+        # when the tool runs it, and checks it against the digests which the
+        # package has. Electron is left out of the page if this fails.
         continue-on-error: true
         run: |
-          npm install --prefix "${RUNNER_TEMP}/electron" electron
-          # The libraries which Electron is linked with.
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libgtk-3-0t64 libnss3 libasound2t64 libgbm1
-          # As Node.js, as the probe is run: without a display.
-          ELECTRON_RUN_AS_NODE=1 "${RUNNER_TEMP}/electron/node_modules/.bin/electron" -p process.versions.electron
-          # Electron itself, which the command above has downloaded.
-          echo "${RUNNER_TEMP}/electron/node_modules/electron/dist" >> "$GITHUB_PATH"
       # Node.js 22 does not run the tool, which is given its path to probe it.
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:

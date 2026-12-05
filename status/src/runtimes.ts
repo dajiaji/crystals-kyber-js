@@ -63,6 +63,12 @@ const POSTING_BROWSERS = {
   },
 } as const;
 
+/**
+ * The command of the package of Electron, of the dependencies of this tool.
+ * It downloads Electron when it is run for the first time.
+ */
+const ELECTRON = join(TOOL_ROOT, "node_modules", "electron", "cli.js");
+
 /** The driver of Safari, which macOS has. */
 const SAFARI_DRIVER = "safaridriver";
 /** How long the driver may take to start. */
@@ -524,7 +530,8 @@ export function targets(
       // As Node.js, which its main process is, and so without a window.
       {
         id: "electron",
-        run: () => runCli("electron", [], { ELECTRON_RUN_AS_NODE: "1" }),
+        run: () =>
+          runCli(process.execPath, [ELECTRON], { ELECTRON_RUN_AS_NODE: "1" }),
       },
       { id: "deno", run: () => runCli("deno", ["run"]) },
       { id: "bun", run: () => runCli("bun", []) },

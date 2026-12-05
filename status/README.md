@@ -31,10 +31,12 @@ The probe is run on:
 - Node.js, Deno, Bun and [LLRT](https://github.com/awslabs/llrt), which are
   taken from `PATH`. Node.js is the one which runs the tool, and the ones whose
   paths are given with `--node`.
-- [Electron](https://www.electronjs.org/), which is taken from `PATH` as
-  `electron`, and run as Node.js (`ELECTRON_RUN_AS_NODE`), without a window: it
-  is the Node.js of its main process which is probed, which is built with
-  BoringSSL in place of OpenSSL. Its windows are Chromium.
+- [Electron](https://www.electronjs.org/), from `node_modules`: its package
+  downloads it when it is run for the first time. It is run as Node.js
+  (`ELECTRON_RUN_AS_NODE`), without a window: it is the Node.js of its main
+  process which is probed, which is built with BoringSSL in place of OpenSSL.
+  Its windows are Chromium. On Linux, it needs the libraries which it is linked
+  with, such as GTK and NSS.
 - Cloudflare Workers, with [workerd](https://github.com/cloudflare/workerd) from
   `node_modules`: with its default settings, and with the compatibility flag
   `webcrypto_modern_algorithms`.
@@ -155,11 +157,12 @@ minified). `@webpqc/*` packages are bundled with it, directly from
 The `pages` job of [ci_browsers.yml](../.github/workflows/ci_browsers.yml) runs
 the tool with Node.js 24 and 26, giving it the path of Node.js 22 to probe as
 well, and publishes `dist/site` to GitHub Pages, on every push to `main` and
-every week. LLRT, Electron, Servo and Ladybird are the latest releases there,
-and Deno, Bun and the browsers of Playwright are the latest ones which their
-installers give. So are Chrome and Edge, which Playwright installs in place of
-the ones of the runner: if one of them cannot be installed, the one of the
-runner is probed, or the browser is left out if there is none any more.
+every week. LLRT, Servo and Ladybird are the latest releases there, and Deno,
+Bun and the browsers of Playwright are the latest ones which their installers
+give. So are Chrome and Edge, which Playwright installs in place of the ones of
+the runner: if one of them cannot be installed, the one of the runner is probed,
+or the browser is left out if there is none any more. Electron and workerd are
+the versions which `package-lock.json` has, which Dependabot updates.
 
 Safari is probed by the `status-safari` job, on macOS: it is the Safari which
 the runner has. The job hands its `results.json` to the `pages` job, where the
