@@ -70,6 +70,14 @@ jobs:
           npm ci
           npx playwright install
           npx playwright test
+      - name: Build the test page for fndsa
+        run: deno task minify:webpqc-fndsa > packages/fndsa/test/runtimes/browsers/pages/src/fndsa.js
+      - name: Run Playwright tests against the local test page for fndsa
+        working-directory: ./packages/fndsa/test/runtimes/browsers
+        run: |
+          npm ci
+          npx playwright install
+          npx playwright test
 
   pages:
     needs: playwright-test
@@ -118,6 +126,12 @@ jobs:
           deno task minify:webpqc-slhdsa > packages/slhdsa/test/runtimes/browsers/pages/src/slhdsa.js
           mkdir pages/tests/slhdsa
           cp -rf packages/slhdsa/test/runtimes/browsers/pages/* pages/tests/slhdsa
+      - name: Build docs for fndsa
+        run: |
+          (cd packages/fndsa && typedoc --name "API reference for fndsa/main" --out ../../pages/docs/fndsa/main mod.ts)
+          deno task minify:webpqc-fndsa > packages/fndsa/test/runtimes/browsers/pages/src/fndsa.js
+          mkdir pages/tests/fndsa
+          cp -rf packages/fndsa/test/runtimes/browsers/pages/* pages/tests/fndsa
       # The status page: probes the Web Cryptography API of the runtimes.
       - uses: oven-sh/setup-bun@ecf28ddc73e819eb6fa29df6b34ef8921c743461 # v2.1.3
         with:

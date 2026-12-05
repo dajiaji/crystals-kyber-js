@@ -1,0 +1,157 @@
+<html>
+  <head>
+    <title>fndsa test</title>
+  </head>
+  <body>
+    <script type="module">
+    import {
+      createFnDsa1024Signer,
+      createFnDsa1024Verifier,
+      createFnDsa512Signer,
+      createFnDsa512Verifier,
+      deriveFnDsa1024KeyPair,
+      deriveFnDsa512KeyPair,
+      generateFnDsa1024KeyPair,
+      generateFnDsa512KeyPair,
+    } from "./src/fndsa.js";
+
+    function isEqual(x, y) {
+      if (x.length !== y.length) {
+        return false;
+      }
+      for (let i = 0; i < x.length; i++) {
+        if (x[i] !== y[i]) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    async function doFnDsa(suite) {
+      try {
+        // generateKeyPair/sign/verify
+        const [pk, sk] = await suite.generateKeyPair();
+        const signer = await suite.createSigner(sk);
+        const msg = new TextEncoder().encode("hello world");
+        const sig = await signer.sign(msg);
+        const verifier = await suite.createVerifier(pk);
+        if (!(await verifier.verify(sig, msg))) {
+          return false;
+        }
+        if (await verifier.verify(sig, new TextEncoder().encode("hello world!"))) {
+          return false;
+        }
+
+        // deriveKeyPair
+        const seed = new Uint8Array(48);
+        globalThis.crypto.getRandomValues(seed);
+        const [dPk, dSk] = await suite.deriveKeyPair(seed);
+        const [dPk2, dSk2] = await suite.deriveKeyPair(seed);
+        if (!isEqual(dPk, dPk2) || !isEqual(dSk, dSk2)) {
+          return false;
+        }
+        const dSigner = await suite.createSigner(dSk);
+        const dVerifier = await suite.createVerifier(dPk);
+        if (!(await dVerifier.verify(await dSigner.sign(msg), msg))) {
+          return false;
+        }
+        if (await dVerifier.verify(sig, msg)) {
+          return false;
+        }
+        dSigner.destroy();
+
+        // the default and useWebCrypto: false interoperate
+        const jsSigner = await suite.createSigner(sk, { useWebCrypto: false });
+        const jsVerifier = await suite.createVerifier(pk, { useWebCrypto: false });
+        if (!(await jsVerifier.verify(await signer.sign(msg), msg))) {
+          return false;
+        }
+        if (!(await verifier.verify(await jsSigner.sign(msg), msg))) {
+          return false;
+        }
+        jsSigner.destroy();
+
+        // destroy
+        signer.destroy();
+        let destroyed = false;
+        try {
+          await signer.sign(msg);
+        } catch (_e) {
+          destroyed = true;
+        }
+        if (!destroyed) {
+          return false;
+        }
+        return true;
+      } catch (e) {
+        console.error(e);
+        return false;
+      }
+    }
+
+    globalThis.run = async () => {
+      let pass = 0;
+      let fail = 0;
+
+      for (
+        const suite of [
+          {
+            generateKeyPair: generateFnDsa512KeyPair,
+            deriveKeyPair: deriveFnDsa512KeyPair,
+            createSigner: createFnDsa512Signer,
+            createVerifier: createFnDsa512Verifier,
+          },
+          {
+            generateKeyPair: generateFnDsa1024KeyPair,
+            deriveKeyPair: deriveFnDsa1024KeyPair,
+            createSigner: createFnDsa1024Signer,
+            createVerifier: createFnDsa1024Verifier,
+          },
+        ]
+      ) {
+        if (await doFnDsa(suite)) {
+          pass++;
+        } else {
+          fail++;
+        }
+      }
+      document.getElementById("pass").innerHTML = pass;
+      document.getElementById("fail").innerHTML = fail;
+    };
+
+    globalThis.reset = () => {
+      document.getElementById("pass").innerHTML = "-";
+      document.getElementById("fail").innerHTML = "-";
+    };
+    </script>
+
+    <h1>
+      <a href="https://github.com/dajiaji/webpqc"
+      >fndsa</a> test
+    </h1>
+
+    <div id="operation">
+      <button type="button" onclick="run()">run</button>
+      <button type="button" onclick="reset()">reset</button>
+    </div>
+
+    <br />
+
+    <div id="test">
+      <table>
+        <tr>
+          <th>
+            <font color="green">pass:</font>
+          </th>
+          <td id="pass">-</td>
+        </tr>
+        <tr>
+          <th>
+            <font color="red">fail:</font>
+          </th>
+          <td id="fail">-</td>
+        </tr>
+      </table>
+    </div>
+  </body>
+</html>
