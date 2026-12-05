@@ -1,10 +1,10 @@
 # Bundle size benchmark
 
 Measures minified, gzip (level 9), and brotli (quality 11) bundle sizes for
-ML-KEM, ML-DSA, HQC and SLH-DSA applications, each of which does one operation
-with one parameter set. `@webpqc/mlkem`, `@webpqc/mldsa`, `@webpqc/hqc` and
-`@webpqc/slhdsa` are bundled from the current repository sources, and
-`@noble/post-quantum` and
+ML-KEM, ML-DSA, HQC, SLH-DSA and FN-DSA applications, each of which does one
+operation with one parameter set. `@webpqc/mlkem`, `@webpqc/mldsa`,
+`@webpqc/hqc`, `@webpqc/slhdsa` and `@webpqc/fndsa` are bundled from the current
+repository sources, and `@noble/post-quantum` and
 [`@oqs/liboqs-js`](https://github.com/open-quantum-safe/liboqs-js)
 ([liboqs](https://github.com/open-quantum-safe/liboqs) compiled to WebAssembly,
 which [bench/perf](../perf/) also measures) are measured the same way for
@@ -25,6 +25,14 @@ library implements the version which `@webpqc/hqc` does (HQC specifications
 v5.1). The HQC suites are therefore measured for `@webpqc/hqc` only, and their
 bundles are verified against each other: the report has `-` for the other
 libraries.
+
+`@webpqc/fndsa` implements Falcon of the round 3 submission (Falcon
+specification v1.2), as FIPS 206 is not published yet. The other two implement
+it as well, and their padded variants (`falcon512padded` of
+`@noble/post-quantum`, and `createFalconPadded512()` of `@oqs/liboqs-js`) have
+the signature format of `@webpqc/fndsa`, which has a fixed size (666 and 1280
+octets). The FN-DSA suites are measured against those, and their key pairs and
+signatures interoperate as the others do.
 
 ### WebAssembly (`@oqs/liboqs-js`)
 
@@ -69,6 +77,7 @@ npm start -- --filter mldsa --bundler rollup
 npm start -- --filter mlkem768 --bundler esbuild --analyze
 npm start -- --filter hqc
 npm start -- --filter slhdsashake128f
+npm start -- --filter fndsa
 ```
 
 Each run writes its bundles to a directory of its own, `dist/run-*`, and removes
@@ -120,6 +129,8 @@ Each suite is measured for the roles of its kind. Definitions are in
 | `slhdsashake192f` | SLH-DSA-SHAKE-192f | `@webpqc/slhdsa`  | `keygen` / `sign` / `verify` |
 | `slhdsashake256s` | SLH-DSA-SHAKE-256s | `@webpqc/slhdsa`  | `keygen` / `sign` / `verify` |
 | `slhdsashake256f` | SLH-DSA-SHAKE-256f | `@webpqc/slhdsa`  | `keygen` / `sign` / `verify` |
+| `fndsa512`        | FN-DSA-512         | `@webpqc/fndsa`   | `keygen` / `sign` / `verify` |
+| `fndsa1024`       | FN-DSA-1024        | `@webpqc/fndsa`   | `keygen` / `sign` / `verify` |
 
 Signing with an SLH-DSA parameter set for small signatures (`s`) takes seconds
 with `@webpqc/slhdsa`, and several times longer with `@noble/post-quantum`, so
@@ -134,8 +145,9 @@ the verification of the bundles of those suites takes a while.
 The `@webpqc` applications use the functions of the parameter set, the
 `@noble/post-quantum` ones import the object of the parameter set (e.g.
 `ml_kem768`), and the `@oqs/liboqs-js` ones its factory function (e.g.
-`createMLKEM768()` from `@oqs/liboqs-js/kem`, `createMLDSA65()` and
-`createSlhDsaShake128s()` from `@oqs/liboqs-js/sig`).
+`createMLKEM768()` from `@oqs/liboqs-js/kem`, `createMLDSA65()`,
+`createSlhDsaShake128s()` and `createFalconPadded512()` from
+`@oqs/liboqs-js/sig`).
 
 | Package          | Role     | Function (e.g.)                                                  |
 | ---------------- | -------- | ---------------------------------------------------------------- |
@@ -151,18 +163,25 @@ The `@webpqc` applications use the functions of the parameter set, the
 | `@webpqc/slhdsa` | `keygen` | `deriveSlhDsaShake128sKeyPair(seed)`                             |
 | `@webpqc/slhdsa` | `sign`   | `createSlhDsaShake128sSigner(sk)`                                |
 | `@webpqc/slhdsa` | `verify` | `createSlhDsaShake128sVerifier(pk)`                              |
+| `@webpqc/fndsa`  | `keygen` | `deriveFnDsa512KeyPair(seed)`                                    |
+| `@webpqc/fndsa`  | `sign`   | `createFnDsa512Signer(sk)`                                       |
+| `@webpqc/fndsa`  | `verify` | `createFnDsa512Verifier(pk)`                                     |
 
 A private key of `@webpqc/mlkem` and `@webpqc/mldsa` is the seed (64 and 32
 octets). The `keygen` application also expands it to the form of FIPS 203 and
 204, which `@noble/post-quantum` has, so that the key pairs of both libraries
 can be compared. A private key of `@webpqc/hqc` is the seed as well (32 octets),
-which is the only form it has.
+which is the only form it has. A key pair of `@webpqc/fndsa` is derived from a
+seed of 48 octets, as `@noble/post-quantum` derives it, and its private key has
+the form of the round 3 submission.
 
 `@webpqc/mlkem` and `@webpqc/hqc` separate key generation, encapsulation and
 decapsulation, so that an application which only encapsulates does not bundle
-the code for decapsulation. `@webpqc/mldsa` and `@webpqc/slhdsa` separate the
-verifier from the signer, so that an application which only verifies signatures
-does not bundle the code for key generation and signing.
+the code for decapsulation. `@webpqc/mldsa`, `@webpqc/slhdsa` and
+`@webpqc/fndsa` separate the verifier from the signer, so that an application
+which only verifies signatures does not bundle the code for key generation and
+signing. The verifier of `@webpqc/fndsa` uses only integers: it does not bundle
+the floating-point arithmetic of signing.
 
 The applications of `@webpqc/mlkem` and `@webpqc/mldsa` use the default options,
 with which an encapsulator, a decapsulator, a signer and a verifier delegate to

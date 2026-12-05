@@ -1,6 +1,6 @@
 /**
- * Performance benchmark for `@webpqc/mlkem`, `@webpqc/mldsa`, `@webpqc/hqc`
- * and `@webpqc/slhdsa`.
+ * Performance benchmark for `@webpqc/mlkem`, `@webpqc/mldsa`, `@webpqc/hqc`,
+ * `@webpqc/slhdsa` and `@webpqc/fndsa`.
  *
  * For each parameter set (the same set as bench/bundle), an adapter for
  * `@webpqc/*` (repository sources), for `@noble/post-quantum` and for

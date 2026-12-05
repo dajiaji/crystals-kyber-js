@@ -1,8 +1,9 @@
 # Performance benchmark
 
 Compares the runtime performance of `@webpqc/mlkem`, `@webpqc/mldsa`,
-`@webpqc/hqc` and `@webpqc/slhdsa` on Node.js with two other implementations,
-using the same parameter sets as [`bench/bundle`](../bundle/README.md):
+`@webpqc/hqc`, `@webpqc/slhdsa` and `@webpqc/fndsa` on Node.js with two other
+implementations, using the same parameter sets as
+[`bench/bundle`](../bundle/README.md):
 
 - [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum), the
   pure JavaScript implementation which is most widely used.
@@ -59,6 +60,12 @@ Neither of the other two implements the version of HQC which `@webpqc/hqc` does
 earlier version, whose keys and ciphertexts differ. The HQC suites are therefore
 measured for `@webpqc/hqc` only: the report has `-` for the other sides.
 
+`@webpqc/fndsa` implements Falcon of the round 3 submission (Falcon
+specification v1.2), as FIPS 206 is not published yet. It is measured against
+the padded variants of the other two (`falcon512padded` of
+`@noble/post-quantum`, and `createFalconPadded512()` of `@oqs/liboqs-js`), which
+have its signature format, of a fixed size.
+
 ## Usage
 
 Requires Node.js >= 24, npm and Deno. The sources are TypeScript, which Node.js
@@ -96,17 +103,17 @@ the tool.
 
 ## Operations
 
-| Operation       | Suites          | Timed                                                |
-| --------------- | --------------- | ---------------------------------------------------- |
-| `keygen`        | all             | Key pair generation                                  |
-| `encap`         | ML-KEM, HQC     | Encapsulation to a public key imported beforehand    |
-| `decap`         | ML-KEM, HQC     | Decapsulation with a private key imported beforehand |
-| `import+encap`  | ML-KEM, HQC     | Importing a public key, and encapsulating to it      |
-| `import+decap`  | ML-KEM, HQC     | Importing a private key, and decapsulating with it   |
-| `sign`          | ML-DSA, SLH-DSA | Signing with a private key imported beforehand       |
-| `verify`        | ML-DSA, SLH-DSA | Verification with a public key imported beforehand   |
-| `import+sign`   | ML-DSA          | Importing a private key, and signing with it         |
-| `import+verify` | ML-DSA          | Importing a public key, and verifying with it        |
+| Operation       | Suites                  | Timed                                                |
+| --------------- | ----------------------- | ---------------------------------------------------- |
+| `keygen`        | all                     | Key pair generation                                  |
+| `encap`         | ML-KEM, HQC             | Encapsulation to a public key imported beforehand    |
+| `decap`         | ML-KEM, HQC             | Decapsulation with a private key imported beforehand |
+| `import+encap`  | ML-KEM, HQC             | Importing a public key, and encapsulating to it      |
+| `import+decap`  | ML-KEM, HQC             | Importing a private key, and decapsulating with it   |
+| `sign`          | ML-DSA, SLH-DSA, FN-DSA | Signing with a private key imported beforehand       |
+| `verify`        | ML-DSA, SLH-DSA, FN-DSA | Verification with a public key imported beforehand   |
+| `import+sign`   | ML-DSA, FN-DSA          | Importing a private key, and signing with it         |
+| `import+verify` | ML-DSA, FN-DSA          | Importing a public key, and verifying with it        |
 
 The WebAssembly module of `@oqs/liboqs-js`, the ciphertext for the decapsulation
 and the signature for the verification are prepared outside the timed loop. The
@@ -118,20 +125,21 @@ string is empty. Each library signs in its default way, which is the randomized
 ### Importing a key
 
 `@webpqc/mlkem` and `@webpqc/hqc` have an encapsulator, which holds a public
-key, and a decapsulator, which holds a private key. `@webpqc/mldsa` and
-`@webpqc/slhdsa` have a signer, which holds a private key, and a verifier, which
-holds a public key. The other two libraries take a key with each call, and
-decode it each time. `encap`, `decap`, `sign` and `verify` therefore measure an
-application which uses a key for many operations, where what holds the key of
-`@webpqc` is created once, outside the timed loop.
+key, and a decapsulator, which holds a private key. `@webpqc/mldsa`,
+`@webpqc/slhdsa` and `@webpqc/fndsa` have a signer, which holds a private key,
+and a verifier, which holds a public key. The other two libraries take a key
+with each call, and decode it each time. `encap`, `decap`, `sign` and `verify`
+therefore measure an application which uses a key for many operations, where
+what holds the key of `@webpqc` is created once, outside the timed loop.
 
 `import+encap`, `import+decap`, `import+sign` and `import+verify` measure an
 application which uses a key for one operation: what holds the key is created in
 the timed loop. For the other two libraries they time the same calls as `encap`,
-`decap`, `sign` and `verify`. They are measured for ML-KEM, HQC and ML-DSA,
-where decoding a key takes a good part of an operation (a decapsulator of HQC
-derives the key pair from the private key, which is a seed); importing an
-SLH-DSA key only copies it.
+`decap`, `sign` and `verify`. They are measured for ML-KEM, HQC, ML-DSA and
+FN-DSA, where decoding a key takes a good part of an operation (a decapsulator
+of HQC derives the key pair from the private key, which is a seed, and a signer
+of FN-DSA expands the private key to the LDL tree); importing an SLH-DSA key
+only copies it.
 
 A private key of `@webpqc/mlkem` and `@webpqc/mldsa` is the seed (64 and 32
 octets), and the other two libraries have the private key in the form of FIPS
@@ -193,3 +201,5 @@ sync with `bench/bundle`.
 | `slhdsashake192f` | SLH-DSA-SHAKE-192f | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
 | `slhdsashake256s` | SLH-DSA-SHAKE-256s | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
 | `slhdsashake256f` | SLH-DSA-SHAKE-256f | `@webpqc/slhdsa`  | -         | ✓                     | ✓                |
+| `fndsa512`        | FN-DSA-512         | `@webpqc/fndsa`   | -         | ✓                     | ✓                |
+| `fndsa1024`       | FN-DSA-1024        | `@webpqc/fndsa`   | -         | ✓                     | ✓                |
