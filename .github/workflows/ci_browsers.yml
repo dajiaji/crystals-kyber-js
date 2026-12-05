@@ -87,9 +87,49 @@ jobs:
           npx playwright install
           npx playwright test
 
+  # Safari is only on macOS: it is probed there for the status page, and the
+  # result is handed to the job which publishes the page. It also runs when
+  # the workflow is started by hand on a branch, to try it without publishing.
+  status-safari:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    # Safari is left out of the page if this fails, or takes longer than the
+    # tool lets a runtime take: the job which publishes the page waits for it.
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb # v2.0.3
+        with:
+          deno-version: 2.x
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 24.x
+      - name: Probe Safari
+        working-directory: ./status
+        run: |
+          # Safari takes the commands of its driver only once this is done.
+          sudo safaridriver --enable
+          npm ci
+          status=0
+          node --disable-warning=ExperimentalWarning src/main.ts --only safari || status=$?
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::Safari could not be probed."
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-safari
+          path: status/results.json
+          if-no-files-found: error
+          retention-days: 1
   pages:
-    needs: playwright-test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [playwright-test, status-safari]
+    # Whether or not Safari was probed.
+    if: ${{ !cancelled() && needs.playwright-test.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -230,6 +270,13 @@ jobs:
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: 24.x
+      # The result of Safari, to which the tool adds those of the other
+      # runtimes. Safari is left out of the page if there is none.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: status-safari
+          path: status
       - name: Probe the runtimes
         working-directory: ./status
         # The tool exits with 2 if it built the page but could not probe a
@@ -238,6 +285,13 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps
+          # The latest stable Chrome and Edge, in place of the ones which the
+          # runner has. If one cannot be installed, the one of the runner is
+          # probed, or it is left out of the page if there is none any more.
+          for browser in chrome msedge; do
+            npx playwright install "$browser" ||
+              echo "::warning::The latest ${browser} could not be installed."
+          done
           npm run typecheck
           status=0
           node --disable-warning=ExperimentalWarning src/main.ts || status=$?

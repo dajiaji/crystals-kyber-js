@@ -97,10 +97,14 @@ function lang(): Lang {
 function t(): typeof TEXT.en {
   return TEXT[lang()];
 }
+// A browser before the build of its engine which Playwright installs.
 const BROWSER_IDS = [
   "you",
+  "chrome",
+  "edge",
   "chromium",
   "firefox",
+  "safari",
   "webkit",
   "servo",
   "ladybird",

@@ -4,8 +4,8 @@
  *
  * The probe (probe.ts) is bundled with `@webpqc/*` (repository sources), and
  * run on Node.js, Deno, Bun, LLRT, Cloudflare Workers (workerd), the browsers
- * of Playwright, Servo and Ladybird. The results are written to results.json,
- * and the page which shows them to dist/site.
+ * of Playwright, Chrome, Edge, Safari, Servo and Ladybird. The results are
+ * written to results.json, and the page which shows them to dist/site.
  */
 
 import { execFileSync } from "node:child_process";
@@ -23,9 +23,9 @@ const USAGE = `Usage: node src/main.ts [options]
 
 Options:
   --only <id>     Only probe the given runtime; repeatable
-                  (node | deno | bun | llrt | workerd | chromium | firefox |
-                  webkit | servo | ladybird). The results of the others are
-                  kept.
+                  (node | deno | bun | llrt | workerd | chrome | edge |
+                  chromium | firefox | webkit | safari | servo | ladybird).
+                  The results of the others are kept.
   --build-only    Build the page with the results which exist, without probing
   -h, --help      Show this help
 

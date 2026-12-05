@@ -33,11 +33,18 @@ The probe is run on:
 - Cloudflare Workers, with [workerd](https://github.com/cloudflare/workerd) from
   `node_modules`: with its default settings, and with the compatibility flag
   `webcrypto_modern_algorithms`.
-- Chromium, Firefox and WebKit, with [Playwright](https://playwright.dev/).
+- Chromium, Firefox and WebKit, with [Playwright](https://playwright.dev/): the
+  builds which it installs.
+- Chrome and Edge, as they are installed on the system, also with Playwright
+  (its channels `chrome` and `msedge`).
 - [Servo](https://servo.org/) and [Ladybird](https://ladybird.org/), which are
   taken from `PATH` as `servoshell` and `ladybird`. Playwright does not drive
   them: each is started without a window on a page which runs the probe and
   posts the result to the tool ([`public/post.html`](./public/post.html)).
+- Safari, on macOS. Its driver (`safaridriver`, which macOS has) is told to open
+  the same page with [WebDriver](https://www.w3.org/TR/webdriver2/), as only the
+  driver starts Safari without the settings and the data of the user. Safari
+  takes its commands once `safaridriver --enable` has been run.
 - The browser which opens the page.
 
 A runtime which is not installed is skipped.
@@ -121,4 +128,13 @@ The `pages` job of [ci_browsers.yml](../.github/workflows/ci_browsers.yml) runs
 the tool with Node.js 24 and 26, and publishes `dist/site` to GitHub Pages, on
 every push to `main` and every week. LLRT, Servo and Ladybird are the latest
 releases there, and Deno, Bun and the browsers of Playwright are the latest ones
-which their installers give.
+which their installers give. So are Chrome and Edge, which Playwright installs
+in place of the ones of the runner: if one of them cannot be installed, the one
+of the runner is probed, or the browser is left out if there is none any more.
+
+Safari is probed by the `status-safari` job, on macOS: it is the Safari which
+the runner has. The job hands its `results.json` to the `pages` job, where the
+tool adds the results of the other runtimes to it. The `pages` job waits for it
+for 15 minutes at most, and leaves Safari out of the page if there is no result.
+The job also runs when the workflow is started by hand, on any branch, so that
+it can be tried without publishing the page.
