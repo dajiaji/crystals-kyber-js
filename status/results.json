@@ -2,7 +2,7 @@
   "runtimes": {
     "node-24": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:54:41.564Z",
+      "probedAt": "2026-12-05T05:25:42.496Z",
       "runtime": {
         "name": "Node.js",
         "version": "24.22.3"
@@ -306,7 +306,7 @@
     },
     "deno": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:56:01.701Z",
+      "probedAt": "2026-12-05T05:26:52.106Z",
       "runtime": {
         "name": "Deno",
         "version": "2.9.8"
@@ -658,7 +658,7 @@
     },
     "bun": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:56:42.523Z",
+      "probedAt": "2026-12-05T05:27:31.967Z",
       "runtime": {
         "name": "Bun",
         "version": "1.4.5"
@@ -955,7 +955,7 @@
     },
     "llrt": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:56:45.233Z",
+      "probedAt": "2026-12-05T05:27:34.734Z",
       "runtime": {
         "name": "LLRT",
         "version": "0.10.0-beta"
@@ -1259,7 +1259,7 @@
     },
     "workerd": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:58:47.217Z",
+      "probedAt": "2026-12-05T05:29:40.872Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1"
@@ -1508,7 +1508,7 @@
     },
     "workerd-flag": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:58:48.853Z",
+      "probedAt": "2026-12-05T05:29:42.579Z",
       "runtime": {
         "name": "Cloudflare Workers",
         "version": "workerd 1.20261201.1",
@@ -1809,7 +1809,7 @@
     },
     "chromium": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:58:50.956Z",
+      "probedAt": "2026-12-05T05:29:44.756Z",
       "runtime": {
         "name": "Chromium",
         "version": "159.0.8154.6"
@@ -2107,7 +2107,7 @@
     },
     "firefox": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:58:54.273Z",
+      "probedAt": "2026-12-05T05:29:47.937Z",
       "runtime": {
         "name": "Firefox",
         "version": "159.0"
@@ -2356,7 +2356,7 @@
     },
     "webkit": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:58:59.117Z",
+      "probedAt": "2026-12-05T05:29:52.754Z",
       "runtime": {
         "name": "WebKit",
         "version": "27.2"
@@ -2603,9 +2603,612 @@
         }
       }
     },
+    "servo": {
+      "probeVersion": 9,
+      "probedAt": "2026-12-05T05:29:54.872Z",
+      "runtime": {
+        "name": "Servo",
+        "version": "0.8.0"
+      },
+      "features": {
+        "ML-KEM-512": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-KEM-768": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-KEM-1024": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-DSA-44": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "sign / verify": true,
+            "context": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-DSA-65": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "sign / verify": true,
+            "context": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-DSA-87": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "sign / verify": true,
+            "context": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "SLH-DSA-SHA2-128s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHA2-128s"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-128f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHA2-128f"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-192s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHA2-192s"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-192f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHA2-192f"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-256s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHA2-256s"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-256f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHA2-256f"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHAKE-128s"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHAKE-128f"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHAKE-192s"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHAKE-192f"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHAKE-256s"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: SLH-DSA-SHAKE-256f"
+          },
+          "supports": false
+        },
+        "MLKEM768-X25519": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true
+          },
+          "supports": true
+        },
+        "MLKEM768-P256": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: MLKEM768-P256"
+          },
+          "supports": false
+        },
+        "MLKEM1024-P384": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Unsupported algorithm: MLKEM1024-P384"
+          },
+          "supports": false
+        },
+        "encapsulateBits / decapsulateBits": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        },
+        "encapsulateKey / decapsulateKey": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        },
+        "getPublicKey": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        },
+        "SubtleCrypto.supports": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        }
+      },
+      "webpqc": {
+        "ML-KEM-512": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "encapsulateBits": true,
+            "decapsulateBits": true
+          }
+        },
+        "ML-KEM-768": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "encapsulateBits": true,
+            "decapsulateBits": true
+          }
+        },
+        "ML-KEM-1024": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "encapsulateBits": true,
+            "decapsulateBits": true
+          }
+        },
+        "ML-DSA-44": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "ML-DSA-65": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "ML-DSA-87": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        }
+      }
+    },
+    "ladybird": {
+      "probeVersion": 9,
+      "probedAt": "2026-12-05T05:29:56.984Z",
+      "runtime": {
+        "name": "Ladybird",
+        "version": "2026.49.1"
+      },
+      "features": {
+        "ML-KEM-512": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-KEM-768": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-KEM-1024": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "encapsulateBits / decapsulateBits": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-DSA-44": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "sign / verify": true,
+            "context": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-DSA-65": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "sign / verify": true,
+            "context": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "ML-DSA-87": {
+          "native": "yes",
+          "checks": {
+            "generateKey": true,
+            "sign / verify": true,
+            "context": true,
+            "raw-seed": true,
+            "raw-public": true,
+            "interoperates with webpqc": true
+          },
+          "supports": true
+        },
+        "SLH-DSA-SHA2-128s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHA2-128s' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-128f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHA2-128f' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-192s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHA2-192s' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-192f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHA2-192f' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-256s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHA2-256s' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHA2-256f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHA2-256f' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHAKE-128s' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHAKE-128f' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHAKE-192s' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHAKE-192f' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHAKE-256s' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'SLH-DSA-SHAKE-256f' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "MLKEM768-X25519": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'MLKEM768-X25519' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "MLKEM768-P256": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'MLKEM768-P256' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "MLKEM1024-P384": {
+          "native": "no",
+          "checks": {
+            "generateKey": "NotSupportedError: Algorithm 'MLKEM1024-P384' is not supported for operation 'generateKey'"
+          },
+          "supports": false
+        },
+        "encapsulateBits / decapsulateBits": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        },
+        "encapsulateKey / decapsulateKey": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        },
+        "getPublicKey": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        },
+        "SubtleCrypto.supports": {
+          "native": "yes",
+          "checks": {
+            "available": true,
+            "works": true
+          }
+        }
+      },
+      "webpqc": {
+        "ML-KEM-512": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "encapsulateBits": true,
+            "decapsulateBits": true
+          }
+        },
+        "ML-KEM-768": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "encapsulateBits": true,
+            "decapsulateBits": true
+          }
+        },
+        "ML-KEM-1024": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "encapsulateBits": true,
+            "decapsulateBits": true
+          }
+        },
+        "ML-DSA-44": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "ML-DSA-65": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "ML-DSA-87": {
+          "works": true,
+          "native": true,
+          "delegated": {
+            "sign": true,
+            "verify": true
+          }
+        },
+        "SLH-DSA-SHAKE-128s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-128f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-192s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-192f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        },
+        "SLH-DSA-SHAKE-256s": {
+          "works": null,
+          "native": null,
+          "notRun": true
+        },
+        "SLH-DSA-SHAKE-256f": {
+          "works": true,
+          "native": false,
+          "delegated": {
+            "sign": false,
+            "verify": false
+          }
+        }
+      }
+    },
     "node-26": {
       "probeVersion": 9,
-      "probedAt": "2026-12-05T02:59:04.771Z",
+      "probedAt": "2026-12-05T05:30:05.097Z",
       "runtime": {
         "name": "Node.js",
         "version": "26.13.1"

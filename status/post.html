@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- The page on which a browser that Playwright does not drive (Servo and
+     Ladybird) is started: it runs the probe, and posts the result to the
+     server which serves it (src/runtimes.ts). The query names the run. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>webpqc status probe</title>
+  </head>
+  <body>
+    <script type="module">
+      const post = (message) =>
+        fetch(`./posted${location.search}`, {
+          method: "POST",
+          body: JSON.stringify(message),
+        });
+      try {
+        const { runProbe } = await import("./probe.js");
+        await post({ result: await runProbe() });
+      } catch (e) {
+        await post({ error: e instanceof Error ? e.message : String(e) });
+      }
+    </script>
+  </body>
+</html>
